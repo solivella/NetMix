@@ -38,6 +38,9 @@
 #' @param x,keep_const Internal arguments for matrix scaling.
 #' @param y,d_id,pi_mat,directed Internal arguments for blockmodel approximation.
 #' @param soc_mats,dyads,edges,nodes_pp,dyads_pp,n.blocks,periods,ctrl Internal arguments for MM computation.
+#' @param bipartite Boolean. Does the network have two families of nodes (senders and receivers)?
+#' @param fit_period Function of a period index and a seed that fits a static model to that period; used to 
+#'                   initialize mixed-memberships of bipartite networks observed over several periods.
 #' @param all_phi,beta_coef,n.sim,n.blk,n.hmm,n.nodes,n.periods,mu.beta,var.beta,est_kappa,t_id_n, Additional internal arguments for covariance estimation.
 #' @param ... Numeric vectors; vectors of potentially different length to be cbind-ed.
 #' 
@@ -52,10 +55,8 @@
 #'       \item{.compute.alpha}{List of predicted alpha matrices, one element per HMM state.}
 #'       \item{.e.pi}{Matrix of predicted mixed-membership vectors along its rows, with expectation computed over marginal 
 #'                     distribution over HMM states for each time period.}
-#'       \item{.missing}{Transformed data.frame with missing values list-wise deleted, or expanded
-#'                       with missing indicator variables.}
-#'       \item{.createSocioB}{List of sociomatrices.}
-#'       \item{.vertboot2}{List of bootstrapped sociomatrices.}
+#'       \item{.initPi}{List of matrices of initial mixed-membership vectors (blocks along rows), one per family of nodes.}
+#'       \item{.vcovBeta}{Approximate variance-covariance matrix of the monadic coefficients of one family of nodes.}
 #'     }
 #' 
 #' @rdname auxfuns
@@ -255,8 +256,6 @@
       }
       tot_in_state <- rowSums(s_matrix)
       if(any(tot_in_state == 0.0)){
-        which_empty_s <- which(tot_in_state < 1.0)
-        
         warning("Some HMM states are empty; no standard errors will be returned for coefficients associated with them.")
       }  
       hess_tmp <- optimHess(c(beta_vec),alphaLBound,alphaGrad,
@@ -286,8 +285,8 @@
     SIMPLIFY=FALSE)
   vcov_monad <- Reduce("+", hessBeta_list)/n.sim
   
-  colnames(vcov_monad) <- rownames(vcov_monad) <- paste(rep(paste("State",1:n.hmm), each = prod(dim(beta_coef)[1:2])), #beta_coef used to be fbeta_coef??
-                                                        rep(colnames(beta_coef), each = nrow(beta_coef), times = n.hmm),#beta_coef used to be fbeta_coef??
+  colnames(vcov_monad) <- rownames(vcov_monad) <- paste(rep(paste("State",1:n.hmm), each = prod(dim(beta_coef)[1:2])),
+                                                        rep(colnames(beta_coef), each = nrow(beta_coef), times = n.hmm),
                                                         rep(rownames(beta_coef), times = n.blk*n.hmm),
                                                         sep=":")
   return(vcov_monad)
@@ -314,111 +313,250 @@
   }
 }
 
-#' @rdname auxfuns
-.initPi <- function(soc_mats,
-                    dyads,
-                    edges,
-                    nodes_pp,
-                    dyads_pp,
-                    n.blocks, periods, directed, ctrl){
-  res <- vector("list", 2L)
-  temp_res <- vector("list", periods)
-  for(i in 1:periods){
-    if(!ctrl$init_gibbs) {
-      mn <- ncol(soc_mats[[i]])
-      if(directed){
-        D_o <- 1/sqrt(.rowSums(soc_mats[[i]], mn, mn) + 1)
-        D_i <- 1/sqrt(.colSums(soc_mats[[i]], mn, mn) + 1)
-        C_o <- t(D_o * soc_mats[[i]])
-        C_i <- t(D_i * t(soc_mats[[i]]))
-        U <- t(C_o * D_i) %*% C_o +
-          t(C_i * D_o) %*% C_i
-      } else {
-        D <- 1/sqrt(.rowSums(soc_mats[[i]], mn, mn) + 1)
-        U <- t(D * soc_mats[[i]]) * D
-      }
-      if(ctrl$spectral) {
-        n_elem <- n.blocks[1] + 1
-        res <- eigen(U)
-        sel_val <- order(abs(res$values), decreasing = TRUE)[1:n_elem] 
-        eta <- res$vectors[,sel_val] %*% diag(res$values[sel_val])
-        target <- eta[,2:n_elem] / (eta[,1] + 1e-8)
-        sig <- 1 - (res$values[n_elem] / (res$values[n.blocks[1]]))
-        sig <- ifelse(is.finite(sig), sig, 0)
-        if(abs(sig) > 0.1){
-          target <- target[,1:(n_elem - 2), drop = FALSE]
-        }
-      } else {
-        target <- U
-      }
-      if(nrow(unique(target)) > n.blocks[1]){
-        clust_internal <- fitted(kmeans(x = target,
-                                        centers = n.blocks[1],
-                                        iter.max = 15,
-                                        nstart = 10), "classes")
-        
-      } else {
-        init_c <- sample(1:nrow(target), n.blocks[1], replace = FALSE)
-        cents <- jitter(target[init_c, ])
-        clust_internal <- fitted(suppressWarnings(kmeans(x = target,
-                                                         centers = cents,
-                                                         iter.max = 15,
-                                                         algorithm = "Lloyd",
-                                                         nstart = 1)), "classes")
-      }
-      
-      phi_internal <- model.matrix(~ factor(clust_internal, 1:n.blocks[1]) - 1)
-      phi_internal <- .transf(phi_internal)
-      rownames(phi_internal) <- rownames(soc_mats[[i]])
-      colnames(phi_internal) <- 1:n.blocks[1]
-      MixedMembership <- t(phi_internal)
-      int_dyad_id <- apply(dyads[[i]][,c("(sid)","(rid)")],
-                           2,
-                           function(x)match(x, colnames(MixedMembership)) - 1)
-      BlockModel <- approxB(edges[[i]], int_dyad_id, MixedMembership)
-      temp_res[[i]] <- list(BlockModel = BlockModel,
-                            MixedMembership = MixedMembership)
-      
-    } else {
-      n_prior <- (dyads_pp[i] - nodes_pp[i]) * .05
-      a <- plogis(ctrl$mu_block) * n_prior
-      b <- n_prior - a
-      lda_beta_prior <- lapply(list(b,a),
-                               function(prior){
-                                 mat <- matrix(prior[2], n.blocks[1], n.blocks[1])
-                                 diag(mat) <- prior[1]
-                                 return(mat)
-                               })
-      ret <- lda::mmsb.collapsed.gibbs.sampler(network = soc_mats[[i]],
-                                               K = n.blocks[1],
-                                               num.iterations = 75L,
-                                               burnin = 25L,
-                                               alpha = ctrl$alpha,
-                                               beta.prior = lda_beta_prior)
-      MixedMembership <- prop.table(ret$document_expects, 2)
-      colnames(MixedMembership) <- colnames(soc_mats[[i]])
-      int_dyad_id <- apply(dyads[[i]][,c("(sid)","(rid)")], 2,
-                           function(x)match(x, colnames(MixedMembership)) - 1)
-      BlockModel <- approxB(edges[[i]], int_dyad_id, MixedMembership)
-      if(any(is.nan(BlockModel))){
-        BlockModel[is.nan(BlockModel)] <- 0.0
-      }
-      temp_res[[i]] <- list(BlockModel = BlockModel,
-                            MixedMembership = MixedMembership)
-      
-      
-    }
-  }
-  block_models <- lapply(temp_res, function(x)x$BlockModel)
-  target_ind <- which.max(sapply(soc_mats, ncol))
-  perms_temp <- .findPerm(block_models, target_mat = block_models[[target_ind]], use_perms = ctrl$permute)
-  phis_temp <- lapply(temp_res, function(x)x$MixedMembership)
-  phi.ord <- as.numeric(lapply(phis_temp, function(x)strsplit(colnames(x), "@")[[1]][2])) # to get correct temporal order
-  mm_init_t <- do.call(cbind,mapply(function(phi,perm){perm %*% phi},
-                                    phis_temp[order(phi.ord)], perms_temp, SIMPLIFY = FALSE))
-  rownames(mm_init_t) <- 1:n.blocks[1]
-  res[[1]] <- mm_init_t 
-return(res)
+
+## ---------------------------------------------------------------------------------------------
+## Node families
+## ---------------------------------------------------------------------------------------------
+## A fitted model has one family of nodes (unipartite networks: every node can send and
+## receive) or two (bipartite networks: senders, then receivers). Node-level components of a
+## unipartite fit carry no suffix (`MixedMembership`, `MonadCoef`, ...); those of a bipartite
+## fit end in the number of the family (`MixedMembership1`, `MixedMembership2`, ...). Methods
+## read them through these accessors, and so need not know which kind of model they are given.
+
+## Number of node families
+.nfam <- function(x){
+  if(isTRUE(x$bipartite)) 2L else 1L
 }
 
+## Family that the receivers of a dyad belong to
+.rfam <- function(x){
+  .nfam(x)
+}
 
+.checkFam <- function(x, f){
+  if(!(length(f) == 1L && f %in% seq_len(.nfam(x)))){
+    stop("Model has ", .nfam(x), " node famil", ifelse(.nfam(x) == 1L, "y", "ies"), 
+         "; 'f' must be a single value in 1:", .nfam(x), ".")
+  }
+}
+
+## Node-level component of family `f`, e.g. .fam(fit, "MixedMembership", 2)
+.fam <- function(x, field, f = 1){
+  .checkFam(x, f)
+  if(.nfam(x) == 1L) x[[field]] else x[[paste0(field, f)]]
+}
+
+## Monadic model frame of family `f`
+.famdata <- function(x, f = 1){
+  .checkFam(x, f)
+  if(.nfam(x) == 1L) x$monadic.data else x$monadic.data[[f]]
+}
+
+## Monadic formula of family `f`, as a formula object (NULL if the model has none)
+.famform <- function(x, f = 1){
+  .checkFam(x, f)
+  form <- if(.nfam(x) == 1L) x$forms$formula.monad else x$forms$formula.monad[[f]]
+  if(!is.null(form) && !inherits(form, "formula")) form <- stats::as.formula(eval(form))
+  form
+}
+
+## Name of the node identifier in the monadic data of family `f`
+.famnode <- function(x, f = 1){
+  .checkFam(x, f)
+  if(.nfam(x) == 1L) x$forms$nodeID else x$forms$nodeID[[f]]
+}
+
+## Value of a per-family argument or control as a list with one element per family: a list
+## is taken to hold one element per family, anything else is used for every family.
+.perFamily <- function(x, n_fam, what){
+  if(is.list(x) && !is.data.frame(x)){
+    if(length(x) != n_fam){
+      stop("'", what, "' must be a single value or a list with one element per family of nodes (", n_fam, ").")
+    }
+    return(x)
+  }
+  rep(list(x), n_fam)
+}
+
+## Per-family results under the names used in fitted objects: unsuffixed when there is
+## a single family, suffixed with the family number otherwise.
+.flattenFam <- function(fit, fields){
+  res <- list()
+  for(nm in names(fit)){
+    if((nm %in% fields) && (length(fit[[nm]]) > 1L)){
+      res[paste0(nm, seq_along(fit[[nm]]))] <- as.list(fit[[nm]])
+    } else if(nm %in% fields){
+      res[nm] <- as.list(fit[[nm]])
+    } else {
+      res[nm] <- list(fit[[nm]])
+    }
+  }
+  return(res)
+}
+
+## ---------------------------------------------------------------------------------------------
+## Data preparation
+## ---------------------------------------------------------------------------------------------
+## Missing values in the predictors of one dataset. "indicator method": missing values are set
+## to zero, and an indicator `<variable>_missing` is added to the data and to the formula.
+## "listwise deletion": incomplete observations are dropped.
+.missHandle <- function(form, dat, method){
+  pred <- all.vars(form[[length(form)]])
+  if((length(pred) == 0L) || is.null(dat)){
+    return(list(form = form, dat = dat))
+  }
+  if(identical(method, "indicator method")){
+    miss <- apply(as.matrix(dat[,pred, drop = FALSE]), 2, function(x){length(na.omit(x))}) < nrow(dat)
+    mvars <- names(miss[miss])
+    if(length(mvars) > 0){
+      m.ind <- apply(as.data.frame(dat[,mvars]), 2, function(x){
+        ifelse(is.na(x), 1, 0)
+      })
+      colnames(m.ind) <- paste(mvars, "_missing", sep="")
+      filled <- apply(as.data.frame(dat[,mvars]), 2, function(x){
+        x[is.na(x)] <- 0
+        return(x)
+      })
+      two_sided <- length(form) == 3L
+      ## Fitted objects have always stored a single zero-filled dyadic predictor as a
+      ## one-column matrix with this column name, and monadic ones as plain vectors;
+      ## kept so that the stored model frames do not change
+      if(two_sided){
+        if(length(mvars) == 1L){
+          colnames(filled) <- "data.dyad[, md]"
+        }
+        dat[,mvars] <- filled
+      } else {
+        dat[,mvars] <- as.vector(filled)
+      }
+      dat <- cbind(dat, m.ind)
+      rhs <- paste(c(if(two_sided) all.vars(form)[-1] else all.vars(form), colnames(m.ind)), collapse = " + ")
+      fc <- if(two_sided) paste(as.character(form[[2]]), "~", rhs) else paste("~", rhs)
+      form <- as.formula(fc, env = environment(form))
+    }
+  }
+  if(identical(method, "listwise deletion")){
+    dat <- dat[apply(as.matrix(dat[,pred]), 1, function(x){!any(is.na(x))}),]
+  }
+  return(list(form = form, dat = dat))
+}
+
+## Model frame of the nodes of one family, restricted to the node-periods found in the dyadic
+## data (`dntid`), and its "node@time" identifiers.
+.monadData <- function(form, dat, timeID, nodeID, dntid, verbose){
+  mfm <- do.call(model.frame, list(formula = form,
+                                   data = dat,
+                                   drop.unused.levels = TRUE,
+                                   tid = as.name(timeID),
+                                   nid = as.name(nodeID)))
+  if(anyDuplicated(mfm[,c("(tid)","(nid)")])){
+    stop("timeID and nodeID do not uniquely identify observations in data.monad.")
+  }
+  ntid <- do.call(paste, c(mfm[c("(nid)","(tid)")], sep="@"))
+  if(!all(dntid %in% ntid))
+    stop("Nodes in data.dyad missing from data.monad. Are node and time identifiers identical in data.dyad and data.monad?")
+  match_ids <- ntid %in% dntid
+  if(any(!match_ids)){
+    if(verbose){
+      cat("\tSome nodes in data.monad not present in data.dyad; dropping them.\n")
+    }
+    mfm <- mfm[match_ids, ]
+    ntid <- do.call(paste, c(mfm[c("(nid)","(tid)")], sep="@"))
+  }
+  return(list(mf = mfm, id = ntid))
+}
+
+## ---------------------------------------------------------------------------------------------
+## Post-processing
+## ---------------------------------------------------------------------------------------------
+## Monadic coefficients of one family on the original scale of the predictors: slopes are
+## divided by the scale used to standardize, and the intercept is shifted accordingly.
+.transfBeta <- function(coefs, n.hmm, mean_vec, sd_vec, n.blk, pred_names){
+  res <- vapply(1:n.hmm,
+                function(ind, coefs, sd_vec, mean_vec){
+                  mat <- coefs[,,ind, drop=FALSE]
+                  constx <- 1
+                  mat[-constx, , 1] <- mat[-constx, , 1] / sd_vec[-constx]
+                  if(length(constx)!=0){
+                    mat[constx, ,1] <- mat[constx, ,1] - mean_vec[-constx] %*% mat[-constx, , 1]
+                  }
+                  return(mat)
+                },
+                array(0.0, c(length(pred_names), n.blk)),
+                coefs = coefs,
+                sd_vec = sd_vec,
+                mean_vec = mean_vec)
+  rownames(res) <- pred_names
+  colnames(res) <- paste("Group",1:n.blk)
+  return(res)
+}
+
+## Approximate variance-covariance matrix of blockmodel and dyadic coefficients, averaged over
+## `n.sim` draws of the block memberships realized in each dyad. Each draw uses a random subset
+## of the dyads (at least `min_samp`, or ten percent of them). `block_model` has sender blocks
+## along its rows; `var_block` holds the matching prior variances. Returns the matrices of the
+## two sets of parameters (that of the dyadic coefficients is NULL if there are none).
+.vcovTheta <- function(send_phi, rec_phi, block_model, dyad_coef, Z, trials,
+                       var_block, var_gamma, directed, n.sim, min_samp){
+  z_samples <- replicate(n.sim, getZ(send_phi), simplify = FALSE)
+  w_samples <- replicate(n.sim, getZ(rec_phi), simplify = FALSE)
+  
+  group_mat <- matrix(seq_along(block_model), nrow(block_model), ncol(block_model))
+  lambda_vec <- c(c(var_block), var_gamma)
+  mod_gamma <- c(c(block_model), dyad_coef)
+  if(!directed){
+    ## Blocks g,h and h,g share one parameter
+    group_mat[upper.tri(group_mat)] <- group_mat[lower.tri(group_mat)]
+    lambda_vec <- c(c(var_block[lower.tri(var_block, TRUE)]), var_gamma)
+    mod_gamma <- c(c(block_model[lower.tri(block_model, TRUE)]), dyad_coef)
+  } 
+  Z_d <- t(Z)
+  has_pred <- any(Z_d!=0)
+  hessTheta_list <- mapply(
+    function(send_samp, rec_samp)
+    {
+      n_samp <- min(ncol(Z_d), max(min_samp, floor(ncol(Z_d)*0.10)))
+      samp_ind <- sample(1:ncol(Z_d), n_samp)
+      tries <- 0
+      if(has_pred){  
+        while(any(apply(Z_d[,samp_ind,drop=FALSE], 1, stats::sd) == 0.0) & (tries < 100)){
+          samp_ind <- sample(1:ncol(Z_d), n_samp)
+          tries <- tries + 1
+        }
+      }
+      if(tries >= 100){
+        stop("Bad sample for dyadic vcov computation; too little variation in dyadic covariates.")
+      }
+      group_vec <- model.matrix(~factor(diag(t(send_samp[, samp_ind]) %*% group_mat %*% rec_samp[,samp_ind]), levels = unique(c(group_mat)))-1)
+      mod_Z <- group_vec
+      if(has_pred){
+        mod_Z <- cbind(mod_Z, t(Z_d[,samp_ind, drop=FALSE]))
+      }
+      s_eta <- plogis(mod_Z %*% mod_gamma)
+      D_mat <- diag(c(trials[samp_ind]*s_eta*(1-s_eta)))
+      hess_tmp <- ((t(mod_Z) %*% D_mat %*% mod_Z) - diag(1/lambda_vec))*(ncol(Z_d)/n_samp)
+      vc_tmp <- Matrix::forceSymmetric(solve(hess_tmp)) 
+      ev <- eigen(vc_tmp)$value
+      if(any(ev<0)){
+        vc_tmp <- vc_tmp - diag(min(ev) - 1e-4, ncol(vc_tmp))
+      }
+      ch_vc <- chol(vc_tmp)
+      return(t(ch_vc) %*% ch_vc)
+    },
+    z_samples, w_samples,
+    SIMPLIFY = FALSE)
+  vcovTheta <- Reduce("+", hessTheta_list)/n.sim
+  
+  n_b_par <- length(unique(c(group_mat)))
+  res <- list(blockmodel = vcovTheta[1:n_b_par, 1:n_b_par, drop = FALSE],
+              dyad = NULL)
+  bm_names <- outer(rownames(block_model), colnames(block_model), paste, sep=":")
+  colnames(res$blockmodel) <- rownames(res$blockmodel) <- if(directed){c(bm_names)}else{c(bm_names[lower.tri(bm_names, TRUE)])}
+  if(length(dyad_coef) > 0){
+    res$dyad <- vcovTheta[(n_b_par + 1):nrow(vcovTheta),
+                          (n_b_par + 1):ncol(vcovTheta),
+                          drop = FALSE]
+    colnames(res$dyad) <- rownames(res$dyad) <- names(dyad_coef)
+  }
+  return(res)
+}
