@@ -119,7 +119,7 @@
     int_dyad_id <- apply(dyads[[i]][,c("(sid)","(rid)")],
                          2,
                          function(x)match(x, colnames(MixedMembership)) - 1)
-    BlockModel <- approxB(edges[[i]], int_dyad_id, MixedMembership)
+    BlockModel <- approxB(edges[[i]], int_dyad_id, MixedMembership, directed)
     if(ctrl$init_gibbs && any(is.nan(BlockModel))){
       BlockModel[is.nan(BlockModel)] <- 0.0
     }
