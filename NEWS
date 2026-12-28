@@ -298,6 +298,13 @@ Input checking
   with a warning that lists them; one-mode calls dropped them without
   notice. This includes nstarts, which had a default but was never used.
 
+- Controls of an initializer that the model does not use are ignored with
+  a warning that names them; they were ignored without notice. These are
+  spectral, init_gibbs, alpha and permute in bipartite models, and
+  init_nstarts, init_svi, init_batch_size, init_vi_iter, init_conv_tol
+  and init_parallel in one-mode models and in bipartite models of a
+  single period.
+
 - batch_size must be a single proportion, greater than zero and at most
   one (one per family of nodes in bipartite models): batch_size = 0, which
   meant one node per batch, and vectors now stop, and a proportion below

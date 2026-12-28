@@ -114,6 +114,22 @@ test_that("names that are not controls are ignored with a warning", {
   expect_warning(fit_bip(list(batchsize = 0.2)), "not control parameters: batchsize")
 })
 
+test_that("controls of an initializer that the model does not use are ignored with a warning", {
+  ## Those of the one-mode initializer in a bipartite model
+  expect_warning(fit <- fit_bip(list(init_gibbs = TRUE, alpha = 0.1)),
+                 "do not apply to bipartite networks observed in a single time period: init_gibbs, alpha")
+  expect_equal(fit$MixedMembership1, fit_bip()$MixedMembership1)
+  ## Those of the period-by-period fits in a one-mode model, and in a bipartite model of one period
+  expect_warning(fit_uni(list(init_nstarts = c(2, 2), init_svi = FALSE)), "do not apply to one-mode networks: init_nstarts, init_svi")
+  expect_warning(fit_bip(list(init_nstarts = c(2, 2))), "single time period: init_nstarts")
+  ## Used where they apply, without a warning
+  expect_warning(fit_uni(list(spectral = FALSE, permute = FALSE)), NA)
+  args <- test_call("bi_dynamic", list(hessian = FALSE, init_nstarts = c(1, 1), init_vi_iter = 50))
+  expect_warning(do.call(mmsbm, args), NA)
+  args$mmsbm.control$spectral <- FALSE
+  expect_warning(do.call(mmsbm, args), "do not apply to bipartite networks: spectral")
+})
+
 test_that("controls of stochastic variational inference are checked", {
   for(fit_fun in list(fit_uni, fit_bip)){
     expect_error(fit_fun(list(svi = TRUE, batch_size = 0)), "must be a single proportion of nodes, greater than zero and at most one")

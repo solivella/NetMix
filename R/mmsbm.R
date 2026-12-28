@@ -576,7 +576,19 @@ mmsbm <- function(formula.dyad,
     if((n.hmmstates > 1) && is.null(mmsbm.control[["eta"]])){
       ctrl$eta <- periods/n.hmmstates 
     }
-  } else if(n.hmmstates > 1){
+  }
+  ## Controls of an initializer that this kind of model does not use
+  refit_ctrl <- c("init_nstarts", "init_svi", "init_batch_size", "init_vi_iter", "init_conv_tol", "init_parallel")
+  unused_ctrl <- intersect(names(mmsbm.control),
+                           if(bipartite) c("spectral", "init_gibbs", "alpha", "permute", if(periods == 1) refit_ctrl) else refit_ctrl)
+  if(length(unused_ctrl) > 0){
+    warning("Ignoring controls that do not apply to ", 
+            if(!bipartite) "one-mode networks" else if(periods == 1) "bipartite networks observed in a single time period" else "bipartite networks", 
+            ": ", paste(unused_ctrl, collapse = ", "), ". ",
+            "spectral, init_gibbs, alpha and permute set up the initial values of one-mode models; the controls that start ",
+            "with init_ (other than init_gibbs), those of bipartite models observed over several time periods.", call. = FALSE)
+  }
+  if((periods == 1) && (n.hmmstates > 1)){
     warning("A single time period is observed, so the ", n.hmmstates, " hidden Markov states cannot be told apart: ",
             "they are given the same probability, and there are no transitions between periods to estimate. ",
             "Use n.hmmstates = 1 for a network observed once.", call. = FALSE)
