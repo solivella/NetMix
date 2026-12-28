@@ -39,9 +39,12 @@ List of length \code{nsim} of simulated networks.
         If \code{new.data.dyad = NULL}, each element is a vector of length \code{nrow(object$dyadic.data)}. 
         Else, vector of length \code{nrow(new.data.dyad)}. Elements are zero or one or, for models with a 
         binomial outcome (\code{trialsID}), a number of successes out of the trials of each dyad. 
-        They are \code{NA} for the dyads of a node whose mixed-membership cannot be computed: one with missing values 
-        in its predictors in \code{new.data.monad}, for a model estimated with \code{missing = "listwise deletion"} 
-        (\code{\link{predict.mmsbm}} returns \code{NA} for the same dyads). 
+        They are \code{NA} for dyads of \code{new.data.dyad} that lack a value of a dyadic predictor (or their number 
+        of trials), and for the dyads of a node that lacks a value of a monadic predictor in \code{new.data.monad}, 
+        whose mixed-membership cannot be computed. A missing value of a predictor has this effect unless the model 
+        has an indicator of missing values for that predictor; it has none when it was estimated with 
+        \code{missing = "listwise deletion"}, or when the predictor had no missing values in the data it was 
+        estimated on. \code{\link{predict.mmsbm}} returns \code{NA} for the same dyads. 
         If \code{seed} is not NULL, return object includes its value as attribute "seed".
 }
 \description{

@@ -114,6 +114,8 @@ test_that("gof() reports the degrees of senders and of receivers of a bipartite 
     expect_equal(fam$Observed[seq_along(observed)], observed)
     expect_identical(fam$Val[1], 0)
   }
+  ## A statistic that is named twice is reported once, as for one-mode networks
+  expect_identical(gof(fit, gof_stat = c("Degree", "Degree"), samples = 3, seed = 1)$data, stats)
 })
 
 test_that("gof() takes new data for out-of-sample checks", {
@@ -202,6 +204,20 @@ test_that("dyads of nodes without memberships are left out of the observed and s
     rest <- gof(fit, gof_stat = "Degree", samples = 3, seed = 1,
                 new.data.dyad = d$dyad[!affected, ], new.data.monad = args$data.monad)$data
     expect_equal(observed(stats), observed(rest))
+    ## So are dyads of new data without the observed tie or without a dyadic predictor (no
+    ## monadic data are given here, and the warning does not blame them)
+    fit <- test_fit(name)
+    for(column in c("y", "z")){
+      holed <- d$dyad
+      holed[c(2, 5, 9), column] <- NA
+      w <- tryCatch(gof(fit, gof_stat = "Degree", samples = 3, seed = 1, new.data.dyad = holed), warning = conditionMessage)
+      expect_match(w, paste("3 of", nrow(d$dyad), "dyads are left out"), info = paste(name, column))
+      expect_false(grepl("monadic", w), info = paste(name, column))
+      stats <- suppressWarnings(gof(fit, gof_stat = "Degree", samples = 3, seed = 1, new.data.dyad = holed))$data
+      rest <- gof(fit, gof_stat = "Degree", samples = 3, seed = 1, new.data.dyad = d$dyad[-c(2, 5, 9), ])$data
+      expect_false(anyNA(stats), info = paste(name, column))
+      expect_equal(observed(stats), observed(rest), info = paste(name, column))
+    }
   }
 })
 
@@ -221,7 +237,14 @@ test_that("numeric identifiers of the nodes of other periods add no nodes to a p
     fit <- mmsbm(y ~ z, ~ x, senderID = "sender", receiverID = "receiver", nodeID = "node", timeID = "time",
                  data.dyad = dyad, data.monad = monad, n.blocks = 2,
                  mmsbm.control = list(seed = 123, svi = FALSE, hessian = FALSE))
-    gof(fit, gof_stat = "Degree", samples = 3, seed = 1)$data
+    res <- gof(fit, gof_stat = "Degree", samples = 3, seed = 1)$data
+    ## (the observed distributions: every node of a period has a tie in it here, while a
+    ## simulated network can have a node without ties, which is counted for numbers only)
+    res <- res[res$Observed > 0, c("GOF", "Val", "Observed")]
+    res <- res[order(res$GOF, res$Val), ]
+    rownames(res) <- NULL
+    res
   })
   expect_identical(stats[[2]], stats[[1]])
+  expect_gt(nrow(stats[[1]]), 0)
 })

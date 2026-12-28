@@ -32,9 +32,8 @@
 #' counted, up to the last node that has one; the identifiers themselves need not be consecutive, or whole numbers. The function is only available for models of 
 #' binary edges.  
 #' 
-#' Dyads for which \code{\link{simulate.mmsbm}} returns no tie (those of nodes with missing values in the predictors of 
-#' \code{new.data.monad}, for models estimated with \code{missing = "listwise deletion"}) are left out of the observed and of the 
-#' simulated networks, with a warning.
+#' Dyads for which \code{\link{simulate.mmsbm}} returns no tie (see its Value), and dyads of \code{new.data.dyad} 
+#' whose observed tie is missing, are left out of the observed and of the simulated networks, with a warning.
 #'  
 #'  
 #' @param x An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.
@@ -157,13 +156,13 @@ gof.mmsbm <- function(x,
     if(x$forms$directed & ("Degree"%in%gof_stat)){
       gof_stat <- c(gof_stat[-which(gof_stat=="Degree")],"Indegree","Outdegree")
     }
-    ## (a statistic asked for twice, as "Indegree" next to "Degree" or in "all", is computed once)
-    gof_stat <- unique(gof_stat)
     undefined <- intersect(gof_stat, c("Indegree", "Outdegree", "3-Motifs", "Incoming K-stars"))
     if((length(undefined) > 0) && !x$forms$directed){
       stop("Requested statistic not meaningful for undirected networks: ", paste(undefined, collapse = ", "), ".")
     }
   }
+  ## (a statistic asked for twice, as "Indegree" next to "Degree" or in "all", is computed once)
+  gof_stat <- unique(gof_stat)
   if(any(c("Dyad Shared Partners", "Edge Shared Partners","Incoming K-stars")%in%gof_stat)){
     .needPackage(c("ergm", "network"))
     message("Resorting to third-party package \"ergm\"; expect substantial increase in computation time.\n")
@@ -304,17 +303,18 @@ gof.mmsbm <- function(x,
     obs_y <- x$Y
   }
   ## simulate() returns no tie (NA) for the dyads of a node without a mixed-membership (missing
-  ## predictor values in new monadic data): these dyads are in none of the networks, observed 
-  ## or simulated
-  no_sim <- Reduce("|", lapply(el, is.na))
+  ## predictor values in new monadic data) and for dyads without a value of a dyadic predictor;
+  ## new dyadic data can also lack the observed tie. These dyads are in none of the networks,
+  ## observed or simulated
+  no_sim <- Reduce("|", lapply(el, is.na)) | is.na(obs_y)
   if(any(no_sim)){
     if(all(no_sim)){
-      stop("No ties could be simulated: every dyad has a node without a mixed-membership ",
-           "(missing values in the predictors of the new monadic data).")
+      stop("No dyad has both an observed and a simulated tie: check the new data for missing values in the outcome ",
+           "and in the predictors of nodes and dyads.")
     }
     warning(sum(no_sim), " of ", length(no_sim), " dyads are left out of the observed and of the simulated networks: ",
-            "they have a node without a mixed-membership (missing values in the predictors of the new monadic data), ",
-            "for which no ties can be simulated.", call. = FALSE)
+            "their observed tie is missing, or no tie can be simulated for them (a node without a mixed-membership ",
+            "or a missing dyadic predictor: check the predictors in the new data for missing values).", call. = FALSE)
     el <- lapply(el, function(i)i[!no_sim])
     obs_dyad <- obs_dyad[!no_sim, , drop = FALSE]
     obs_y <- obs_y[!no_sim]

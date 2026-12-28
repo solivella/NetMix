@@ -88,9 +88,8 @@ by numbers, the nodes of each time period are taken in the order of their identi
 counted, up to the last node that has one; the identifiers themselves need not be consecutive, or whole numbers. The function is only available for models of 
 binary edges.  
 
-Dyads for which \code{\link{simulate.mmsbm}} returns no tie (those of nodes with missing values in the predictors of 
-\code{new.data.monad}, for models estimated with \code{missing = "listwise deletion"}) are left out of the observed and of the 
-simulated networks, with a warning.
+Dyads for which \code{\link{simulate.mmsbm}} returns no tie (see its Value), and dyads of \code{new.data.dyad} 
+whose observed tie is missing, are left out of the observed and of the simulated networks, with a warning.
 }
 \examples{
 library(NetMix)

@@ -283,7 +283,7 @@ Methods and other functions
   "3-Motifs"; it was an error of ergm. On a directed fit, "all" (and
   "Degree" given together with "Indegree" or "Outdegree") returned the
   rows of the indegree and outdegree distributions four times; they are
-  returned once.
+  returned once, as is any statistic that is named more than once.
 
 - gof() takes numeric node identifiers of one-mode networks as labels.
   They were taken as positions of nodes, so that identifiers other than
@@ -299,12 +299,16 @@ Methods and other functions
 
 - simulate() returns NA for the dyads of a node whose mixed-membership
   cannot be computed (missing values in its predictors in new monadic
-  data, for a model estimated with missing = "listwise deletion"), as
+  data, when the model has no indicator of missing values for them: it
+  has none when estimated with missing = "listwise deletion", or when
+  the predictor had no missing values in the estimation data), as
   predict() does; it returned ties drawn for an arbitrary group. gof()
   leaves these dyads out of the observed and of the simulated networks,
-  with a warning that says how many. The exported getZ() no longer
-  writes outside its matrix when a column of probabilities is not
-  finite or sums to less than one.
+  with a warning that says how many, together with the dyads of new
+  dyadic data that lack the observed tie, or a dyadic predictor for
+  which the model has no indicator of missing values. The exported
+  getZ() no longer writes outside its matrix when a column of
+  probabilities is not finite or sums to less than one.
 
 - Fitted objects store in forms the formulas that were used (formula
   objects, with the indicators of missing values, and ~1 where
