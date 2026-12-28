@@ -544,10 +544,13 @@
 ## Approximate variance-covariance matrix of blockmodel and dyadic coefficients, averaged over
 ## `n.sim` draws of the block memberships realized in each dyad. Each draw uses a random subset
 ## of the dyads (at least `min_samp`, or ten percent of them). `block_model` has sender blocks
-## along its rows; `var_block` holds the matching prior variances. Returns the matrices of the
-## two sets of parameters (that of the dyadic coefficients is NULL if there are none).
+## along its rows; `var_block` holds the matching prior variances. `Z`, `block_model`, `dyad_coef`
+## and the prior variances are those of the standardized dyadic predictors, centered at `z_mean`
+## and divided by `z_sd`; the result is for the coefficients on the original scale of the
+## predictors. Returns the matrices of the two sets of parameters (that of the dyadic
+## coefficients is NULL if there are none).
 .vcovTheta <- function(send_phi, rec_phi, block_model, dyad_coef, Z, trials,
-                       var_block, var_gamma, directed, n.sim, min_samp){
+                       var_block, var_gamma, directed, n.sim, min_samp, z_mean, z_sd){
   z_samples <- replicate(n.sim, getZ(send_phi), simplify = FALSE)
   w_samples <- replicate(n.sim, getZ(rec_phi), simplify = FALSE)
   
@@ -602,6 +605,14 @@
   vcovTheta <- Reduce("+", hessTheta_list)/n.sim
   
   n_b_par <- length(group_par)
+  ## On the original scale, a dyadic coefficient is that of the standardized predictor over
+  ## its scale, and every blockmodel parameter is shifted by the centers times these
+  if(length(dyad_coef) > 0){
+    jac <- diag(c(rep(1, n_b_par), 1 / z_sd), n_b_par + length(z_sd))
+    jac[seq_len(n_b_par), n_b_par + seq_along(z_sd)] <- rep(-z_mean / z_sd, each = n_b_par)
+    vcovTheta <- jac %*% vcovTheta %*% t(jac)
+    vcovTheta <- (vcovTheta + t(vcovTheta)) / 2
+  }
   res <- list(blockmodel = vcovTheta[1:n_b_par, 1:n_b_par, drop = FALSE],
               dyad = NULL)
   bm_names <- outer(rownames(block_model), colnames(block_model), paste, sep=":")

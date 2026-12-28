@@ -698,14 +698,14 @@ mmsbm <- function(formula.dyad,
   fit[["BlockModel"]] <- t(fit[["BlockModel"]])
   
   
-  ## Rescale and name coefficients
+  ## Rescale and name coefficients (those of the standardized predictors are kept for the
+  ## computation of standard errors)
+  theta_std <- list(block = fit[["BlockModel"]], dyad = c(fit[["DyadCoef"]])[seq_along(Z_sd)])
   fit[["DyadCoef"]] <- c(fit[["DyadCoef"]]) / Z_sd
   if(length(fit[["DyadCoef"]])){
-    Z <- t(t(Z) * Z_sd + Z_mean)
     fit[["BlockModel"]] <- fit[["BlockModel"]] - c(Z_mean %*% fit[["DyadCoef"]])
     names(fit[["DyadCoef"]]) <- colnames(Z) 
   }
-  ## (the monadic coefficients of the standardized predictors are kept for their standard errors)
   beta_std <- fit[["MonadCoef"]]
   fit[["MonadCoef"]] <- lapply(fams, function(f){
     .transfBeta(fit[["MonadCoef"]][[f]], n.hmmstates, X_mean[[f]], X_sd[[f]], K[f], colnames(X[[f]]))
@@ -744,11 +744,13 @@ mmsbm <- function(formula.dyad,
       .transfVcovBeta(vc, X_mean[[f]], X_sd[[f]], K[f], n.hmmstates)
     })
     
-    ## and for blockmodel and dyadic coefficients
+    ## and for blockmodel and dyadic coefficients, likewise
+    dimnames(theta_std$block) <- dimnames(fit[["BlockModel"]])
+    names(theta_std$dyad) <- names(fit[["DyadCoef"]])
     vcov_theta <- .vcovTheta(fit[["SenderPhi"]], fit[["ReceiverPhi"]],
-                             fit[["BlockModel"]], fit[["DyadCoef"]], Z, trials,
+                             theta_std$block, theta_std$dyad, Z, trials,
                              t(var_block), ctrl$var_gamma, directed,
-                             ctrl$se_sim, ctrl$dyad_vcov_samp)
+                             ctrl$se_sim, ctrl$dyad_vcov_samp, Z_mean, Z_sd)
     fit$vcov_blockmodel <- vcov_theta$blockmodel
     fit$vcov_dyad <- vcov_theta$dyad
     
