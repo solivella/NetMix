@@ -1,4 +1,4 @@
-#include <RcppArmadillo.h>
+#include "AuxFuns.h"
 
 //' @rdname auxfuns
 // [[Rcpp::export()]]
@@ -89,9 +89,9 @@ double alphaLBound(arma::vec par,
         }
         linpred = exp(linpred);
         row_sum += linpred;
-        res_int += (lgamma(linpred + c_t(g, p)) - lgamma(linpred));
+        res_int += lgammaDiff(linpred, c_t(g, p));
       }
-      res_int += (lgamma(row_sum) - lgamma(row_sum + tot_nodes[p]));
+      res_int += -lgammaDiff(row_sum, tot_nodes[p]);
       res += res_int * s_mat(m, t_id[p]);
     }
   }
@@ -148,9 +148,14 @@ arma::vec alphaGrad(arma::vec par,
         res = 0.0;
 #pragma omp parallel for reduction(+:res)
         for(arma::uword p = 0; p < N_NODE; ++p){
-            res += (R::digamma(alpha_row(p, m)) - R::digamma(alpha_row(p,m) + tot_nodes[p])
-                      + R::digamma(alpha(g, p, m) + c_t(g, p)) - R::digamma(alpha(g, p, m)))
-              * s_mat(m, t_id[p]) * alpha(g, p, m) * x_t(x, p);
+            if(alpha_row(p, m) < LARGE_ALPHA){
+              res += (R::digamma(alpha_row(p, m)) - R::digamma(alpha_row(p,m) + tot_nodes[p])
+                        + R::digamma(alpha(g, p, m) + c_t(g, p)) - R::digamma(alpha(g, p, m)))
+                * s_mat(m, t_id[p]) * alpha(g, p, m) * x_t(x, p);
+            } else {
+              res += (digammaDiff(alpha(g, p, m), c_t(g, p)) - digammaDiff(alpha_row(p, m), tot_nodes[p]))
+                * s_mat(m, t_id[p]) * alpha(g, p, m) * x_t(x, p);
+            }
           }
         prior_gr = (par[x + N_MONAD_PRED * (g + N_BLK * m)] - mu_beta(x, g, m)) / var_beta(x, g, m);
         gr[x + N_MONAD_PRED * (g + N_BLK * m)] = -(res - prior_gr);

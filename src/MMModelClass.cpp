@@ -341,9 +341,9 @@ double MMModel::alphaLB(arma::uword f, bool all)
         for(arma::uword g = 0; g < fm.N_BLK; ++g){
           alpha_val = fm.alpha(g, p, m);
           alpha_row += alpha_val;
-          res_int += (lgamma(alpha_val + fm.e_c_t(g, p)) - lgamma(alpha_val));
+          res_int += lgammaDiff(alpha_val, fm.e_c_t(g, p));
         }
-        res_int += (lgamma(alpha_row) - lgamma(alpha_row + fm.tot_nodes[p]));
+        res_int += -lgammaDiff(alpha_row, fm.tot_nodes[p]);
         res += res_int * kappa_t(m, fm.time_id_node[p]);
       }
     }
@@ -384,9 +384,14 @@ void MMModel::alphaGr(arma::uword f, int N_PAR, double *gr)
             for(arma::uword h = 0; h < fm.N_BLK; ++h){
               alpha_row += fm.alpha(h, p, m);
             }
-            res += (R::digamma(alpha_row) - R::digamma(alpha_row + fm.tot_nodes[p])
-                      + R::digamma(fm.alpha(g, p, m) + fm.e_c_t(g, p)) - R::digamma(fm.alpha(g, p, m)))
-              * kappa_t(m, fm.time_id_node[p]) * fm.alpha(g, p, m) * fm.x_t(x, p);
+            if(alpha_row < LARGE_ALPHA){
+              res += (R::digamma(alpha_row) - R::digamma(alpha_row + fm.tot_nodes[p])
+                        + R::digamma(fm.alpha(g, p, m) + fm.e_c_t(g, p)) - R::digamma(fm.alpha(g, p, m)))
+                * kappa_t(m, fm.time_id_node[p]) * fm.alpha(g, p, m) * fm.x_t(x, p);
+            } else {
+              res += (digammaDiff(fm.alpha(g, p, m), fm.e_c_t(g, p)) - digammaDiff(alpha_row, fm.tot_nodes[p]))
+                * kappa_t(m, fm.time_id_node[p]) * fm.alpha(g, p, m) * fm.x_t(x, p);
+            }
           }
         }
         res *= (1. * fm.N_NODE) / fm.N_NODE_BATCH;
@@ -423,9 +428,9 @@ void MMModel::computeAlpha(arma::uword f, bool all)
           linpred = exp(linpred);
           row_sum += linpred;
           fm.alpha(g, p, m) = linpred;
-          fm.alpha_term(m, fm.time_id_node[p]) += correct_fact * (lgamma(linpred + fm.e_c_t(g, p)) - lgamma(linpred));
+          fm.alpha_term(m, fm.time_id_node[p]) += correct_fact * lgammaDiff(linpred, fm.e_c_t(g, p));
         }
-        fm.alpha_term(m, fm.time_id_node[p]) += correct_fact * (lgamma(row_sum) - lgamma(row_sum + fm.tot_nodes[p]));
+        fm.alpha_term(m, fm.time_id_node[p]) += correct_fact * -lgammaDiff(row_sum, fm.tot_nodes[p]);
       }
     }
   }
