@@ -19,12 +19,19 @@
 #'                                  For bipartite networks, nodes are those of the chosen family, and the name of the component ends in "(Family 1)" or "(Family 2)".}
 #'       \item{Avg. Effect by Dyad}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each node dyad.}
 #'       \item{Avg. Effect Dyad-Time}{Vector of estimated effects of the covariate shift on the predicted probability of edge formation for each node dyad-time unit.}
-#'       \item{Node New Avg Predicted, Node Orig Avg Predicted}{Bipartite networks only: vectors of average predicted probabilities of edge formation 
-#'                                  for each node of the chosen family, after and before the covariate shift, named after the nodes.}
+#'       \item{Node New Avg Predicted, Node Orig Avg Predicted}{Vectors of average predicted probabilities of edge formation 
+#'                                  for each node (of the chosen family, for bipartite networks), after and before the covariate shift, named after the nodes.}
 #'     }
 #'     
-#' @details Probabilities before the shift are those predicted for the data used in estimation; probabilities after the shift 
-#'          are predicted from the shifted monadic data, as \code{\link{predict.mmsbm}} does for new monadic data. 
+#' @details The effect of the shift is the difference between two sets of predicted probabilities of edge formation, for the dyads used 
+#'          in estimation: those predicted from the shifted monadic data, and those predicted from the monadic data as they are. 
+#'          Both are obtained as \code{\link{predict.mmsbm}} does for new monadic data: the mixed-memberships of the nodes whose 
+#'          covariate is shifted are those implied by their monadic predictors alone (not their fitted values, which are also informed by 
+#'          the ties of each node, and which a shift in a covariate would leave almost unchanged). The two sets thus differ only 
+#'          because of the shift, and a shift of zero has no effect. In bipartite networks, the nodes of the other family keep their 
+#'          fitted mixed-memberships in both sets.
+#'          Note that \code{"Node Orig Avg Predicted"} holds averages of those predictions from the monadic predictors, which are 
+#'          not the in-sample predictions returned by \code{predict(fm, type = "response")}.
 #' 
 #' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
 #' 
@@ -63,28 +70,33 @@ covFX <- function(fm, cov, shift, max.val=FALSE, family=1){
   if(!(is.numeric(monadic.data[,cov]) || is.logical(monadic.data[,cov]))){
     stop("'", cov, "' is not a numeric predictor, so it cannot be shifted.")
   }
-  predict.ties <- predict(fm, type="response")
   monadic.data2 <- monadic.data
   monadic.data2[,cov] <- monadic.data[,cov] + shift
   if(!isFALSE(max.val)){
     monadic.data2[which(monadic.data[,cov] == max(monadic.data[,cov])),cov] <- max.val
   }
-  new.data.monad <- vector("list", .nfam(fm))
-  new.data.monad[[family]] <- monadic.data2
-  predict.ties2 <- predict(fm, new.data.monad=new.data.monad, type="response")
-  FX <- list(mean(predict.ties2 - predict.ties), #avg
-             tapply(predict.ties2-predict.ties, fm$dyadic.data[,"(tid)"], mean), #time
-             .nodeAvg(fm, predict.ties2-predict.ties, family), #node
-             tapply(predict.ties2-predict.ties, paste(fm$dyadic.data[,"(sid)"], fm$dyadic.data[,"(rid)"], sep="_"), mean),#dyad
-             predict.ties2 - predict.ties) #dyad-time
-  names(FX[[5]]) <- paste(fm$dyadic.data[,"(sid)"], fm$dyadic.data[,"(rid)"], sep="_")
+  ## Probabilities before and after the shift are predicted in the same way, from the monadic
+  ## predictors of the nodes of the family, so that they differ only because of the shift
+  predict.ties <- lapply(list(monadic.data, monadic.data2), function(dat){
+    new.data.monad <- vector("list", .nfam(fm))
+    new.data.monad[[family]] <- dat
+    predict(fm, new.data.monad=new.data.monad, type="response")
+  })
+  effect <- predict.ties[[2]] - predict.ties[[1]]
+  dyad_names <- paste(fm$dyadic.data[,"(sid)"], fm$dyadic.data[,"(rid)"], sep="_")
+  FX <- list(mean(effect), #avg
+             tapply(effect, fm$dyadic.data[,"(tid)"], mean), #time
+             .nodeAvg(fm, effect, family), #node
+             tapply(effect, dyad_names, mean),#dyad
+             effect, #dyad-time
+             .nodeAvg(fm, predict.ties[[2]], family),
+             .nodeAvg(fm, predict.ties[[1]], family))
+  names(FX[[5]]) <- dyad_names
   names(FX) <- c(paste("Overall Avg. Effect of", cov), paste("Avg. Effect of", cov, "by Time"),
                  paste("Avg. Effect of", cov, "by Node"), paste("Avg. Effect of", cov, "by Dyad"),
-                 paste("Effect of", cov, "by Dyad-Time"))
+                 paste("Effect of", cov, "by Dyad-Time"), "Node New Avg Predicted", "Node Orig Avg Predicted")
   if(.nfam(fm) > 1L){
     names(FX)[3] <- paste0(names(FX)[3], " (Family ", family, ")")
-    FX <- c(FX, list("Node New Avg Predicted" = .nodeAvg(fm, predict.ties2, family),
-                     "Node Orig Avg Predicted" = .nodeAvg(fm, predict.ties, family)))
   }
   return(FX)
 }

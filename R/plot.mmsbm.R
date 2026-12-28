@@ -13,10 +13,8 @@
 #' showing the estimated effect of a shift in monadic covariate values. "\code{effectchange}" plots the average predicted probability of edge
 #' formation of each node before and after such a shift. "\code{hmm}" plots the estimated probability of each hidden Markov state by time period.
 #' @param FX with \code{type == "effect"} or \code{type == "effectchange"}; a list resulting from a call to \code{covFX}.
-#' For \code{type == "effectchange"}, its elements \code{"Node New Avg Predicted"} and \code{"Node Orig Avg Predicted"} (as returned by 
-#' \code{covFX} for bipartite models) are the average predicted probabilities of edge formation of each node after and before the shift, 
-#' named by node or in the order of the node-level effects. Without them, the averages before the shift are those of the in-sample predictions 
-#' of the model, and the node-level effects are added to them.
+#' Type \code{"effectchange"} uses its elements \code{"Node New Avg Predicted"} and \code{"Node Orig Avg Predicted"}: the average predicted 
+#' probabilities of edge formation of each node after and before the shift.
 #' @param node with \code{type == "membership"}; identifier(s) of the node(s) for which group membership should be plotted. Defaults to all nodes.
 #' @param family for bipartite models, with \code{type == "membership"}, \code{type == "effect"} or \code{type == "effectchange"}; integer indicating
 #' the family of nodes to be plotted: 1 (the default) for senders, 2 for receivers.
@@ -291,26 +289,12 @@ plot.mmsbm <- function(x, type="groups", FX=NULL, node=NULL, family=1, nodelabel
 
 ## Average predicted probability of edge formation of each node before (gray) and after
 ## (black) a shift in a monadic covariate, with nodes sorted by the effect of the shift.
-## Averages that `FX` does not hold follow from the model: those before the shift are the
-## averages of its in-sample predictions, and the shift adds the node-level effects to them.
 .plotEffectChange <- function(x, FX, family, nodelabel){
   nodes <- names(.nodeEffects(x, FX, family))
-  ## Averages without names are taken to be in the order of the node-level effects
-  predicted <- lapply(c("Node Orig Avg Predicted", "Node New Avg Predicted"), function(el){
-    p <- FX[[el]]
-    if(!is.null(p) && is.null(names(p))){
-      if(length(p) != length(FX[[3]])){
-        stop("Element \"", el, "\" of 'FX' must have one value per node.")
-      }
-      names(p) <- names(FX[[3]])
-    }
-    p
-  })
-  if(is.null(predicted[[1]])){
-    predicted[[1]] <- .nodeAvg(x, predict(x, type = "response"), family)
-  }
-  if(is.null(predicted[[2]])){
-    predicted[[2]] <- predicted[[1]][nodes] + FX[[3]][nodes]
+  predicted <- FX[c("Node Orig Avg Predicted", "Node New Avg Predicted")]
+  if(any(vapply(predicted, function(p)is.null(p) || !all(nodes %in% names(p)), TRUE))){
+    stop("'FX' must hold the average predicted probabilities of every node before and after the shift, ",
+         "as returned by covFX() (elements \"Node Orig Avg Predicted\" and \"Node New Avg Predicted\").")
   }
   orig_nodes <- predicted[[1]][nodes]
   predicted_nodes <- predicted[[2]][nodes]
