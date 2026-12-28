@@ -35,7 +35,6 @@
 #' @param des.mat Numeric matrix. Design matrix corresponding to transformed object.
 #' @param nblock Number of groups in model, defaults to \code{NULL}.
 #' @param nstate Number of hidden Markov states in model, defaults to \code{NULL}.
-#' @param what Character string; name of the control parameter that holds \code{orig}, used in messages.
 #' @param x,keep_const Internal arguments for matrix scaling.
 #' @param y,d_id,pi_mat,directed Internal arguments for blockmodel approximation.
 #' @param soc_mats,dyads,edges,nodes_pp,dyads_pp,n.blocks,periods,ctrl Internal arguments for MM computation.
@@ -43,6 +42,7 @@
 #' @param fit_period Function of a period index (periods in increasing order of time) and a seed that fits a static model 
 #'                   to that period; used to initialize mixed-memberships of bipartite networks observed over several periods.
 #' @param all_phi,beta_coef,n.sim,n.blk,n.hmm,n.nodes,n.periods,mu.beta,var.beta,est_kappa,t_id_n, Additional internal arguments for covariance estimation.
+#' @param what Character string; how the parameters or the control at hand are called in messages.
 #' @param ... Numeric vectors; vectors of potentially different length to be cbind-ed.
 #' 
 #' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
@@ -249,7 +249,7 @@
 
 #' @rdname auxfuns
 .vcovBeta <- function(all_phi, beta_coef, n.sim, n.blk, n.hmm, n.nodes, n.periods,
-                      mu.beta, var.beta, est_kappa, t_id_n, X){
+                      mu.beta, var.beta, est_kappa, t_id_n, X, what = "the monadic coefficients"){
   sampleC_perm <- do.call(rbind,
                           lapply(all_phi,
                          function(mat){
@@ -277,13 +277,7 @@
                             t_id = tidn,
                             var_beta = vbeta,
                             mu_beta = mbeta)
-      vc_tmp <- Matrix::forceSymmetric(solve(hess_tmp))
-      ev <- eigen(vc_tmp)$value
-      if(any(ev<0)){
-        vc_tmp <- vc_tmp - diag(min(ev)-1e-4, ncol(vc_tmp))
-      }
-      ch_vc <- chol(vc_tmp)
-      return(t(ch_vc) %*% ch_vc)
+      return(.pdInverse(hess_tmp))
     },
     C_samples, S_samples,
     MoreArgs = list(tidn = t_id_n,
@@ -294,7 +288,8 @@
                     mbeta = mu.beta,
                     periods = n.periods),
     SIMPLIFY=FALSE)
-  vcov_monad <- Reduce("+", hessBeta_list)/n.sim
+  .warnRepaired(hessBeta_list, what)
+  vcov_monad <- Reduce("+", lapply(hessBeta_list, function(x)x$vc))/n.sim
   
   colnames(vcov_monad) <- rownames(vcov_monad) <- paste(rep(paste("State",1:n.hmm), each = prod(dim(beta_coef)[1:2])),
                                                         rep(colnames(beta_coef), each = nrow(beta_coef), times = n.hmm),
@@ -304,6 +299,33 @@
 }
 
 
+
+## Inverse of the Hessian `hess` of a negative log posterior, as a covariance matrix. Where
+## the inverse is not positive definite (the point the Hessian was computed at is not a
+## minimum, given the draw of the latent variables behind it), it is made so by adding to
+## every variance what the lowest eigenvalue lacks; `repaired` tells whether that was done.
+.pdInverse <- function(hess){
+  vc <- Matrix::forceSymmetric(solve(hess))
+  ev <- eigen(vc)$value
+  repaired <- any(ev < 0)
+  if(repaired){
+    vc <- vc - diag(min(ev) - 1e-4, ncol(vc))
+  }
+  ch_vc <- chol(vc)
+  list(vc = t(ch_vc) %*% ch_vc, repaired = repaired)
+}
+
+## Warns if any of the covariance matrices in `draws` (results of .pdInverse(), one per draw
+## of the latent variables) had to be made positive definite; `what` names the parameters
+.warnRepaired <- function(draws, what){
+  n_repaired <- sum(vapply(draws, function(x)x$repaired, TRUE))
+  if(n_repaired > 0){
+    warning("The inverse Hessian of ", what, " was not positive definite in ", n_repaired, " of the ", length(draws),
+            " draws of the latent variables used to approximate their covariance matrix (control 'se_sim'). ",
+            "In those draws it was made so by adding a constant to every variance: the standard errors of these ",
+            "coefficients are inflated, by an amount that depends on the draws.", call. = FALSE)
+  }
+}
 
 #' @rdname auxfuns
 .e.pi <- function(alpha_list, kappa, C_mat){
@@ -619,17 +641,12 @@
       D_mat <- diag(c(trials[samp_ind]*s_eta*(1-s_eta)))
       ## Information in the sampled dyads, scaled up to all of them, plus the prior precision
       hess_tmp <- (t(mod_Z) %*% D_mat %*% mod_Z) * (ncol(Z_d)/n_samp) + diag(1/lambda_vec, length(lambda_vec))
-      vc_tmp <- Matrix::forceSymmetric(solve(hess_tmp)) 
-      ev <- eigen(vc_tmp)$value
-      if(any(ev<0)){
-        vc_tmp <- vc_tmp - diag(min(ev) - 1e-4, ncol(vc_tmp))
-      }
-      ch_vc <- chol(vc_tmp)
-      return(t(ch_vc) %*% ch_vc)
+      return(.pdInverse(hess_tmp))
     },
     z_samples, w_samples,
     SIMPLIFY = FALSE)
-  vcovTheta <- Reduce("+", hessTheta_list)/n.sim
+  .warnRepaired(hessTheta_list, "the blockmodel and the dyadic coefficients")
+  vcovTheta <- Reduce("+", lapply(hessTheta_list, function(x)x$vc))/n.sim
   
   n_b_par <- length(group_par)
   ## On the original scale, a dyadic coefficient is that of the standardized predictor over

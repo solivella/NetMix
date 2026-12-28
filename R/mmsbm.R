@@ -181,7 +181,10 @@
 #'       \item{vcov_blockmodel}{If \code{hessian=TRUE}, variance-covariance matrix of parameters in blockmodel, ordered in column-major order.}
 #'       \item{MonadCoef*}{Array of estimated coefficient values for monadic covariates. Has \code{n.blocks} columns,
 #'                        and \code{n.hmmstates} slices.}
-#'       \item{vcov_monad*}{If \code{hessian=TRUE}, variance-covariance matrix of monadic coefficients.}                  
+#'       \item{vcov_monad*}{If \code{hessian=TRUE}, variance-covariance matrix of monadic coefficients. It is the average, over \code{se_sim} draws 
+#'                         of the latent variables, of the inverse Hessian of the negative log posterior of the coefficients given each draw. An inverse 
+#'                         that is not positive definite is made so by adding a constant to all its variances, which inflates the standard errors; a warning 
+#'                         then says in how many draws this was needed.}                  
 #'       \item{DyadCoef}{Vector estimated coefficient values for dyadic covariates.}
 #'       \item{vcov_dyad}{If \code{hessian=TRUE}, variance-covariance matrix of dyadic coefficients.}
 #'       \item{TransitionKernel}{Matrix of estimated HMM transition probabilities.}
@@ -761,7 +764,8 @@ mmsbm <- function(formula.dyad,
       dimnames(coefs) <- dimnames(fit[["MonadCoef"]][[f]])
       vc <- .vcovBeta(all_phi, coefs, ctrl$se_sim, K[f],
                       n.hmmstates, fit[["TotNodes"]][[f]], periods,
-                      ctrl$mu_beta[[f]], ctrl$var_beta[[f]], fit[["Kappa"]], t_id_n[[f]], X_t[[f]])
+                      ctrl$mu_beta[[f]], ctrl$var_beta[[f]], fit[["Kappa"]], t_id_n[[f]], X_t[[f]],
+                      paste0("the monadic coefficients", if(n_fam > 1L) paste(" of family", f)))
       .transfVcovBeta(vc, X_mean[[f]], X_sd[[f]], K[f], n.hmmstates)
     })
     
