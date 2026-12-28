@@ -422,8 +422,9 @@
 ## Data preparation
 ## ---------------------------------------------------------------------------------------------
 ## Missing values in the predictors of one dataset. "indicator method": missing values are set
-## to zero, and an indicator `<variable>_missing` is added to the data and to the formula.
-## "listwise deletion": incomplete observations are dropped.
+## to zero, and an indicator `<variable>_missing` is added to the data and, as one more term, to
+## the formula (whose own terms are kept as written). "listwise deletion": incomplete
+## observations are dropped.
 .missHandle <- function(form, dat, method){
   pred <- all.vars(form[[length(form)]])
   if((length(pred) == 0L) || is.null(dat)){
@@ -441,22 +442,22 @@
         x[is.na(x)] <- 0
         return(x)
       })
-      two_sided <- length(form) == 3L
-      ## Fitted objects have always stored a single zero-filled dyadic predictor as a
-      ## one-column matrix with this column name, and monadic ones as plain vectors;
-      ## kept so that the stored model frames do not change
-      if(two_sided){
-        if(length(mvars) == 1L){
-          colnames(filled) <- "data.dyad[, md]"
-        }
-        dat[,mvars] <- filled
-      } else {
-        dat[,mvars] <- as.vector(filled)
-      }
+      dat[,mvars] <- as.vector(filled)
       dat <- cbind(dat, m.ind)
-      rhs <- paste(c(if(two_sided) all.vars(form)[-1] else all.vars(form), colnames(m.ind)), collapse = " + ")
-      fc <- if(two_sided) paste(as.character(form[[2]]), "~", rhs) else paste("~", rhs)
-      form <- as.formula(fc, env = environment(form))
+      new_terms <- paste(sprintf("`%s`", colnames(m.ind)), collapse = " + ")
+      form <- update(form, as.formula(paste(if(length(form) == 3L) ". ~ . +" else "~ . +", new_terms)))
+      ## A transformation in the formula must be able to take the zeros
+      tt <- stats::delete.response(terms(form))
+      evaluated <- model.frame(tt, dat, na.action = stats::na.pass)
+      vars <- as.list(attr(tt, "variables"))[-1L]
+      for(j in seq_along(vars)){
+        filled_vars <- intersect(mvars, all.vars(vars[[j]]))
+        if((length(filled_vars) > 0) && is.numeric(evaluated[[j]]) && !all(is.finite(evaluated[[j]]))){
+          stop("The indicator method sets missing values of ", paste(filled_vars, collapse = ", "),
+               " to zero, which gives non-finite values of ", names(evaluated)[j], ". Transform the variable in the data ",
+               "instead of in the formula, or use missing = \"listwise deletion\".")
+        }
+      }
     }
   }
   if(identical(method, "listwise deletion")){
