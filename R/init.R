@@ -313,7 +313,9 @@
       times[[f]][new] <- 1
     }
   }
-  common <- .alignBlocks(Reduce("+", aligned) / periods, prior)$perm
+  ## The prior only tells the main diagonal from the rest: labellings that differ by an exchange
+  ## of groups in both families are equally close to it, and one of them is taken by a fixed rule
+  common <- .alignBlocks(Reduce("+", aligned) / periods, prior, canonical = TRUE)$perm
   lapply(perms, function(x)list(x[[1]][common[[1]]], x[[2]][common[[2]]]))
 }
 
@@ -321,8 +323,9 @@
 ## brings it closest, in Frobenius norm, to a target. With `joint = TRUE` rows and columns are
 ## the blocks of one family of nodes, and are given the same order. All orders are tried,
 ## unless `exhaustive = FALSE` (for a single family only): the blocks are then matched by graph
-## matching, which is faster for many blocks but may miss the closest order.
-.alignBlocks <- function(block, target, joint = FALSE, exhaustive = TRUE){
+## matching, which is faster for many blocks but may miss the closest order. `canonical = TRUE`
+## is for targets that several orders fit equally well (see below).
+.alignBlocks <- function(block, target, joint = FALSE, exhaustive = TRUE, canonical = FALSE){
   if(joint && !exhaustive){
     P <- as.matrix(igraph::match_vertices(plogis(block), plogis(target),
                                           m = 0, start = diag(ncol(block)), iteration = 10)$P)
@@ -331,16 +334,23 @@
   }
   row_perms <- gtools::permutations(nrow(block), nrow(block))
   col_perms <- gtools::permutations(ncol(block), ncol(block))
-  best <- list(perm = list(row_perms[1,], col_perms[1,]), dist = Inf)
+  best <- list(perm = list(row_perms[1,], col_perms[1,]), dist = Inf, first = -Inf)
+  ## Permutations at the same distance from the target differ in their computed distances by
+  ## rounding error only, which depends on such things as the order of the rows of the data.
+  ## With `canonical`, the one whose larger elements come first is taken among them instead.
+  tol <- if(canonical) 1e-8 else 0.0
+  weight <- array(rev(seq_along(block)), dim(block))
   for(i in seq_len(nrow(row_perms))){
     for(j in if(joint) i else seq_len(nrow(col_perms))){
-      dist <- base::norm(block[row_perms[i,], col_perms[j,], drop = FALSE] - target, type = "f")
-      if(isTRUE(dist < best$dist)){
-        best <- list(perm = list(row_perms[i,], col_perms[j,]), dist = dist)
+      cand <- block[row_perms[i,], col_perms[j,], drop = FALSE]
+      dist <- base::norm(cand - target, type = "f")
+      first <- if(canonical) sum(weight * cand) else 0.0
+      if(isTRUE(dist < best$dist - tol) || (canonical && isTRUE(abs(dist - best$dist) <= tol) && isTRUE(first > best$first))){
+        best <- list(perm = list(row_perms[i,], col_perms[j,]), dist = dist, first = first)
       }
     }
   }
-  return(best)
+  return(best[c("perm", "dist")])
 }
 
 ## Initial memberships supplied by the user for one node family (`what` is how they are
