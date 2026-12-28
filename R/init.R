@@ -124,9 +124,8 @@
   target_ind <- which.max(sapply(soc_mats, ncol))
   perms_temp <- .findPerm(block_models, target_mat = block_models[[target_ind]], use_perms = ctrl$permute)
   phis_temp <- lapply(temp_res, function(x)x$MixedMembership)
-  phi.ord <- as.numeric(lapply(phis_temp, function(x)strsplit(colnames(x), "@")[[1]][2])) # to get correct temporal order
   mm_init_t <- do.call(cbind,mapply(function(phi,perm){perm %*% phi},
-                                    phis_temp[order(phi.ord)], perms_temp, SIMPLIFY = FALSE))
+                                    phis_temp, perms_temp, SIMPLIFY = FALSE))
   rownames(mm_init_t) <- 1:n.blocks[1]
   return(mm_init_t)
 }

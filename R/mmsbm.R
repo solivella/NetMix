@@ -120,9 +120,7 @@
 #'                           Although initial values need not be provided for all nodes, column names must have a \code{nodeID@timeID} format to 
 #'                           avoid ambiguity (columns with other names are ignored). When only one year is observed, names should be \code{"nodeID@1"}. 
 #'                           A matrix without column names must have a column for every node and year in the model, in the order of the 
-#'                           mixed-memberships that are returned. Given per family (also accepted as \code{mm_init_t1} and \code{mm_init_t2}). 
-#'                           In bipartite models columns are matched to nodes by name; in unipartite models, a matrix that covers every node is used 
-#'                           in the order it is given.}
+#'                           mixed-memberships that are returned. Given per family (also accepted as \code{mm_init_t1} and \code{mm_init_t2}).}
 #'        \item{kappa_init_t}{Matrix, \code{n.hmmstates} by number of years. Optional initial values for variational 
 #'                       parameters for state probabilities. Columns must follow the order in which years first appear in \code{data.dyad}, 
 #'                       and sum to one.}
@@ -626,11 +624,8 @@ mmsbm <- function(formula.dyad,
   } else {
     mm_init_t <- mm_user
   }
-  ## Initial values are matched to nodes by name. Those of one-mode networks are still
-  ## taken in the order they come in, as earlier versions of the package did
-  if(bipartite){
-    mm_init_t <- lapply(fams, function(f)mm_init_t[[f]][,ntid[[f]],drop = FALSE])
-  }
+  ## Initial values are matched to nodes by name
+  mm_init_t <- lapply(fams, function(f)mm_init_t[[f]][,ntid[[f]],drop = FALSE])
   
   if(is.null(ctrl[["gamma_init"]])){
     if(ncol(Z) > 0){
