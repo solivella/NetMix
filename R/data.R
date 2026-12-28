@@ -38,3 +38,42 @@
 #' @source \url{https://github.com/Z-co/networkdata/blob/master/networkdata/data/lazega.rda}
 "lazega_monadic"
 
+#' Bipartite network of U.S. business elites and their presidential campaign donations
+#' 
+#' A dataset containing edges of a network formed by U.S. presidential campaign donations made 
+#' by 26 people who sat on two or more boards of economic policy-making groups. The data come from 
+#' Domhoff 2016, via the \code{migraph} package, subset to only include presidential candidates during the 2008 election. 
+#' 
+#' The network is two-mode (bipartite). Its senders are the 26 members of the business elite and its 
+#' receivers are the 6 presidential campaigns; an edge from an elite to a campaign is a donation. The data 
+#' frame has one row for each of the 156 pairs of an elite and a campaign, 44 of which are donations, 
+#' and no node-level or dyad-level predictors. To model it with \code{\link{mmsbm}}, use \code{bipartite = TRUE}, 
+#' \code{senderID = "Elite"} and \code{receiverID = "Campaign"}.
+#' 
+#' @format A data frame with 156 rows and 3 variables:
+#' \describe{
+#'   \item{Donated}{value of edge in network: 1 if the elite donated to the campaign, 0 otherwise; numeric}
+#'   \item{Campaign}{name of presidential campaign (Clinton, Dodd, Giuliani, McCain, Obama or Romney), 
+#'         the receiver of the edge; character}
+#'   \item{Elite}{name of business elite, the sender of the edge; character}
+#' }
+#' @usage data(elite_bipartite)
+#' @source William Domhoff, 2016 \emph{"Who Rules America? Power Elite Database."}.
+#' @source \url{https://CRAN.R-project.org/package=migraph}
+#' @examples
+#' library(NetMix)
+#' data("elite_bipartite")
+#' ## Estimate a bipartite model with 2 groups of elites (senders)
+#' ## and 2 groups of campaigns (receivers)
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      data.dyad = elite_bipartite,
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#' 
+#' ## Membership of the campaigns in each group of campaigns, in decreasing order
+#' head(elite_mmsbm, family = 2)
+"elite_bipartite"
