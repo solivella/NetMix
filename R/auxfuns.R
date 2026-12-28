@@ -546,7 +546,7 @@
   mod_gamma <- c(c(block_model), dyad_coef)
   if(!directed){
     ## Blocks g,h and h,g share one parameter
-    group_mat[upper.tri(group_mat)] <- group_mat[lower.tri(group_mat)]
+    group_mat[upper.tri(group_mat)] <- t(group_mat)[upper.tri(group_mat)]
     lambda_vec <- c(c(var_block[lower.tri(var_block, TRUE)]), var_gamma)
     mod_gamma <- c(c(block_model[lower.tri(block_model, TRUE)]), dyad_coef)
   } 
