@@ -440,6 +440,18 @@
 ## ---------------------------------------------------------------------------------------------
 ## Data preparation
 ## ---------------------------------------------------------------------------------------------
+## Time periods among the values `x` of a time variable, in the order in which the Markov chain
+## runs through them: increasing, unless they are labels without an order of their own
+## (character strings, factors that are not ordered), which are taken in the order in which
+## they first appear
+.periodOrder <- function(x){
+  ut <- unique(x)
+  if(!(is.character(ut) || (is.factor(ut) && !is.ordered(ut)))){
+    ut <- sort(ut)
+  }
+  ut
+}
+
 ## Missing values in the predictors of one dataset. "indicator method": missing values are set
 ## to zero (in a predictor that is not numeric, to a category of their own, "0"), and an
 ## indicator `<variable>_missing` is added to the data and, as one more term, to the formula
@@ -801,29 +813,48 @@
        r = node_ind(dyad$rid, monad[[2]]))
 }
 
-## Probabilities of the HMM states in each of the periods in `times` (a list of vectors),
-## along columns named after the periods. When forecasting, periods follow the last one in
-## the model, `forecast` steps of the Markov chain apart.
-.predKappa <- function(object, times, forecast){
-  periods <- unique(unlist(lapply(times, as.character)))
-  if(!forecast){
-    unknown <- setdiff(periods, colnames(object$Kappa))
-    if(length(unknown) > 0){
-      stop("Time periods not in the estimated model: ", paste(unknown, collapse = ", "),
-           ". Use 'forecast' to predict periods after the last one.")
+## Probabilities of the HMM states in each of the periods in `times` (a list with the periods of
+## the nodes of each family), along columns named after the periods. Periods of the model
+## have the probabilities estimated for them. Periods after its last one are reached by running
+## the Markov chain forward from it: taken in their order (that of .periodOrder(), over all
+## families), each is one step of the chain after the one before, whatever their labels; gaps
+## between labels are ignored, as they are in estimation. `forecast` says which periods these
+## are: "none" (a period that is not in the model is then an error), "all", or "new", those
+## that are not in the model.
+.predKappa <- function(object, times, forecast = c("none", "all", "new")){
+  forecast <- match.arg(forecast)
+  periods <- .periodOrder(do.call(c, unname(times)))
+  labels <- as.character(periods)
+  in_model <- labels %in% colnames(object$Kappa)
+  ahead <- switch(forecast, none = rep(FALSE, length(labels)), all = rep(TRUE, length(labels)), new = !in_model)
+  if(any(!ahead & !in_model)){
+    stop("Time periods not in the estimated model: ", paste(labels[!ahead & !in_model], collapse = ", "),
+         ". Use 'forecast' to predict periods after the last one.")
+  }
+  if(forecast == "new"){
+    ## Labels that have an order must come after the last period of the model
+    last <- colnames(object$Kappa)[ncol(object$Kappa)]
+    before <- if(is.numeric(periods)){
+      periods < suppressWarnings(as.numeric(last))
+    } else if(inherits(periods, "Date")){
+      periods < as.Date(last)
+    } else {
+      rep(FALSE, length(labels))
     }
-    return(object$Kappa[,periods, drop = FALSE])
+    if(any(ahead & before, na.rm = TRUE)){
+      stop("Backcasting not supported: time periods that are not in the estimated model must follow its last one (", last, 
+           "). Not in the model: ", paste(labels[ahead & before], collapse = ", "), ".")
+    }
   }
-  kappa <- matrix(1, nrow(object$Kappa), length(periods), dimnames = list(NULL, periods))
-  if(nrow(kappa) == 1L){
-    ## A single state has probability one in every period (and no transition kernel)
-    return(kappa)
-  }
-  step <- .mpower(object$TransitionKernel, forecast)
-  last_kappa <- object$Kappa[,ncol(object$Kappa)]
-  for(t in seq_along(periods)){
-    last_kappa <- last_kappa %*% step
-    kappa[,t] <- last_kappa
+  kappa <- matrix(1, nrow(object$Kappa), length(labels), dimnames = list(NULL, labels))
+  kappa[,!ahead] <- object$Kappa[,labels[!ahead]]
+  ## A single state has probability one in every period (and no transition kernel)
+  if(nrow(kappa) > 1L){
+    last_kappa <- object$Kappa[,ncol(object$Kappa)]
+    for(t in which(ahead)){
+      last_kappa <- last_kappa %*% object$TransitionKernel
+      kappa[,t] <- last_kappa
+    }
   }
   kappa
 }

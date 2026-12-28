@@ -374,10 +374,7 @@ mmsbm <- function(formula.dyad,
   ## Time periods, in the order in which the Markov chain runs through them: increasing, unless
   ## they are labels without an order of their own (character strings, factors that are not
   ## ordered), which are taken in the order in which they first appear in the dyadic data
-  ut <- unique(mfd[["(tid)"]])
-  if(!(is.character(ut) || (is.factor(ut) && !is.ordered(ut)))){
-    ut <- sort(ut)
-  }
+  ut <- .periodOrder(mfd[["(tid)"]])
   periods <- length(ut)
   if(periods > 1){
     ctrl$times <- periods

@@ -17,8 +17,16 @@
 #'          a mixed-membership vector for every node (from its posterior distribution given the sampled state or, for 
 #'          nodes in \code{new.data.monad}, from the distribution implied by their monadic predictors), the 
 #'          groups that the sender and the receiver of every dyad instantiate, and the edges themselves. This holds for
-#'          nodes of both families in bipartite networks. Time periods after the last one used to estimate the model 
-#'          can be simulated if time is numeric.
+#'          nodes of both families in bipartite networks. 
+#'          
+#'          Time periods in the data that are not among those used to estimate the model are taken to come after the last of them, 
+#'          and their hidden Markov states are drawn by running the chain forward: the first such period is one step of the 
+#'          chain after the last period of the model, the second two steps after it, and so on. They are taken in increasing order (in the 
+#'          order in which they appear if they are character strings or factors that are not ordered), over the data of both 
+#'          families of nodes in bipartite networks; as in estimation, gaps between the labels of periods are ignored. 
+#'          This is the rule \code{\link{predict.mmsbm}} follows with \code{forecast = TRUE}, which treats every period in its 
+#'          new data as coming after the model's last one. Numeric periods or dates that are not in the model and precede its last 
+#'          period are an error. 
 #' 
 #' @return List of length \code{nsim} of simulated networks. 
 #'         If \code{new.data.dyad = NULL}, each element is a vector of length \code{nrow(object$dyadic.data)}. 
@@ -82,32 +90,14 @@ simulate.mmsbm <- function(object,
     .compute.alpha(monad[[f]]$X, .fam(object, "MonadCoef", f))
   })
   
-  ## One hidden Markov chain for all families of nodes. Periods after the last one 
-  ## in the model are reached by running the chain forward.
-  times <- lapply(monad, function(m)m$data[,m$tid])
-  unique_t <- unique(do.call(c, times))
-  last_t <- colnames(object$Kappa)[ncol(object$Kappa)]
-  draw_state <- function(x){
-    if(as.character(x) %in% colnames(object$Kappa)){
-      return(rmultinom(1, 1, object$Kappa[,as.character(x)]))
-    }
-    if(n_states == 1L){
-      return(1)
-    }
-    steps <- suppressWarnings(as.numeric(as.character(x)) - as.numeric(last_t))
-    if(is.na(steps)){
-      stop("Time periods that are not in the estimated model can only be simulated if time is numeric.")
-    }
-    if(steps < 0){
-      stop("Backcasting not supported.")
-    }
-    new_kappa <- object$Kappa[,ncol(object$Kappa)] %*% .mpower(round(object$TransitionKernel, 10), steps)
-    return(rmultinom(1, 1, new_kappa))
-  }
+  ## One hidden Markov chain for all families of nodes. Periods that are not in the model 
+  ## are reached by running the chain forward from its last period.
+  times <- lapply(monad, function(m)as.character(m$data[,m$tid]))
+  unique_t <- unique(unlist(times))
+  kappa <- .predKappa(object, lapply(monad, function(m)m$data[,m$tid]), "new")[,unique_t, drop = FALSE]
   
   res <- lapply(seq_len(nsim), function(n){
-    states <- matrix(unlist(lapply(seq_along(unique_t), function(i)draw_state(unique_t[i]))),
-                     nrow = n_states)
+    states <- matrix(apply(kappa, 2, function(prob)rmultinom(1, 1, prob)), nrow = n_states)
     p <- lapply(fams, function(f){
       n_blk <- .fam(object, "n_blocks", f)
       states_ind <- states[,match(times[[f]], unique_t), drop = FALSE]

@@ -14,9 +14,12 @@
 #'     such as \code{poly()}, \code{scale()} or splines, are evaluated with the constants obtained from the data used 
 #'     to estimate the model, as \code{predict.lm} does: a row of new data gives the same values of the predictors 
 #'     whatever the other rows are. 
-#' @param forecast Boolean. Should prediction forecast one step into the future? Defaults to FALSE. If \code{TRUE},
-#'     the time periods in the monadic data are taken to follow, in the order in which they appear, the last period
-#'     used in estimation.
+#' @param forecast Boolean. Should prediction forecast into the future? Defaults to FALSE. If \code{TRUE},
+#'     every time period in the monadic data (the new data, if given) is taken to come after the last period used in 
+#'     estimation, whatever its label: the first of them one step of the hidden Markov chain after that last period, 
+#'     the second two steps after it, and so on. Periods are taken in increasing order (in the order in which they appear if they are 
+#'     character strings or factors that are not ordered), over the data of both families of nodes in bipartite networks. As in estimation, 
+#'     gaps between the labels of periods are ignored. \code{\link{simulate.mmsbm}} counts steps in the same way.
 #' @param type Character string. The default is to use the linear predictor of edges. The alternative
 #'     "response" returns predicted probabilities. The alternative "mm" returns predicted mixed-membership vectors.
 #' @param samples Integer. If larger than 1, number of predictions based on as many draws of the monadic and dyadic
@@ -69,6 +72,9 @@ predict.mmsbm <- function(object,
                           ...)
 {
   type <- match.arg(type)
+  if(!(isTRUE(forecast) || isFALSE(forecast))){
+    stop("'forecast' must be TRUE or FALSE.")
+  }
   if(!((length(samples) == 1L) && is.numeric(samples) && (samples >= 1) && (samples %% 1 == 0))){
     stop("'samples' must be a positive integer.")
   }
@@ -82,7 +88,7 @@ predict.mmsbm <- function(object,
   beta <- lapply(fams, function(f){
     .coefDraws(.fam(object, "MonadCoef", f), .fam(object, "vcov_monad", f), samples)
   })
-  kappa <- .predKappa(object, lapply(monad, function(m)m$data[,m$tid]), forecast)
+  kappa <- .predKappa(object, lapply(monad, function(m)m$data[,m$tid]), if(forecast) "all" else "none")
   p <- lapply(fams, function(f){
     kappa_f <- kappa[,as.character(monad[[f]]$data[,monad[[f]]$tid]), drop = FALSE]
     lapply(beta[[f]], function(b){
