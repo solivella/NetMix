@@ -194,7 +194,11 @@
 #'       \item{Y}{Vector of edge values.}
 #'       \item{forms}{Values of selected formal arguments used by other methods. Formulas are stored as they were used in estimation: 
 #'                    \code{formula} objects, with the indicators of missing values added by \code{missing = "indicator method"}. 
-#'                    For bipartite networks, its elements \code{formula.monad} and \code{nodeID} are lists of two, and \code{n.blocks} has two elements.}
+#'                    Elements \code{predvars.dyad} and \code{predvars.monad} hold the predictors of each formula as they were evaluated 
+#'                    (the \code{"predvars"} attribute of the terms of a model frame), so that transformations that depend on the data, such as 
+#'                    \code{poly()}, \code{scale()} or splines, are applied to new data with the constants computed in estimation.
+#'                    For bipartite networks, its elements \code{formula.monad}, \code{predvars.monad} and \code{nodeID} are lists of two, 
+#'                    and \code{n.blocks} has two elements.}
 #'       \item{seed}{The value of RNG seed used during estimation.}
 #'       \item{call}{Original (unevaluated) function call.}
 #'       \item{bipartite}{Was a bipartite model estimated?}
@@ -781,6 +785,14 @@ mmsbm <- function(formula.dyad,
     if(n_fam == 1L) x[[1]] else x
   }
   
+  ## Variables of the formulas as they were evaluated: transformations that depend on the data
+  ## (e.g. poly(), scale(), splines) with the constants computed from the data used here
+  predvars <- function(mf){
+    attr(stats::delete.response(terms(mf)), "predvars")
+  }
+  predvars.dyad <- predvars(mfd)
+  predvars.monad <- lapply(mfm, predvars)
+  
   ## Include used data 
   mfm <- lapply(mfm, function(x){
     attr(x, "terms") <- NULL
@@ -805,7 +817,9 @@ mmsbm <- function(formula.dyad,
                     n.blocks = one_or_all(K),
                     hessian = ctrl$hessian,
                     formula.dyad = formula.dyad,
-                    formula.monad = one_or_all(formula.monad))
+                    formula.monad = one_or_all(formula.monad),
+                    predvars.dyad = predvars.dyad,
+                    predvars.monad = one_or_all(predvars.monad))
   fit$forms$trialsID <- trialsID
   
   ## Include used seed

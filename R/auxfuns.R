@@ -387,6 +387,13 @@
   form
 }
 
+## Variables of the monadic formula of family `f` as they were evaluated in estimation (NULL
+## in objects fitted with versions of the package that did not keep them)
+.fampredvars <- function(x, f = 1){
+  .checkFam(x, f)
+  if(.nfam(x) == 1L) x$forms$predvars.monad else x$forms$predvars.monad[[f]]
+}
+
 ## Name of the node identifier in the monadic data of family `f`
 .famnode <- function(x, f = 1){
   .checkFam(x, f)
@@ -704,14 +711,20 @@
 
 ## Design matrix of the predictors in `form`, with the columns `coef_names`. `dat` holds
 ## either the variables in the formula or, as the model frames stored in fitted objects do,
-## its evaluated terms (e.g. a column named "log(x)"). Categorical predictors are given the
-## levels they have in `stored`, the model frame used in estimation, so that `dat` need not
-## include all of them. Missing values are handled as they were in estimation if the model
+## its evaluated terms (e.g. a column named "log(x)"). Terms are evaluated as they were in
+## estimation: transformations that depend on the data they are given (e.g. poly(), scale(),
+## splines) use the constants computed then (`predvars`, the "predvars" attribute of the
+## terms of the model frame used in estimation, without the response), not ones recomputed
+## from `dat`; and categorical predictors are given the levels they have in `stored`, that
+## model frame, so that `dat` need not include all of them. Missing values are handled as they were in estimation if the model
 ## has indicators for them; otherwise rows with missing values are kept, with missing
 ## values: rows of the result match those of `dat`.
-.designMatrix <- function(form, dat, stored, coef_names, what){
+.designMatrix <- function(form, dat, stored, coef_names, what, predvars = NULL){
   dat <- .missIndicators(dat, coef_names)
   tt <- stats::delete.response(terms(form))
+  if(length(predvars) == length(attr(tt, "variables"))){
+    attr(tt, "predvars") <- predvars
+  }
   term_vars <- vapply(as.list(attr(tt, "variables"))[-1L],
                       function(x){
                         paste(deparse(x, width.cutoff = 500L,
@@ -754,7 +767,8 @@
     res$sid <- .newID(res$data, object$forms$senderID, "(sid)")
     res$rid <- .newID(res$data, object$forms$receiverID, "(rid)")
   }
-  res$X <- .designMatrix(.dyadform(object), res$data, object$dyadic.data, c("(Intercept)", names(object$DyadCoef)), "dyadic")
+  res$X <- .designMatrix(.dyadform(object), res$data, object$dyadic.data, c("(Intercept)", names(object$DyadCoef)), "dyadic",
+                         object$forms$predvars.dyad)
   if(!is.null(object$forms$trialsID)){
     res$trials <- res$data[[.newID(res$data, object$forms$trialsID, "(trialid)")]]
   }
@@ -773,7 +787,8 @@
     res$nid <- .newID(res$data, .famnode(object, f), "(nid)")
     res$C_mat <- matrix(0, ncol = .fam(object, "n_blocks", f), nrow = nrow(res$data))
   }
-  res$X <- .designMatrix(.famform(object, f), res$data, .famdata(object, f), rownames(coefs), "monadic")
+  res$X <- .designMatrix(.famform(object, f), res$data, .famdata(object, f), rownames(coefs), "monadic",
+                         .fampredvars(object, f))
   res
 }
 

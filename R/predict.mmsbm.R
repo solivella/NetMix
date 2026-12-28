@@ -10,6 +10,10 @@
 #' @param new.data.monad An optional \code{data.frame} object with monadic predictors, and node (and time) identifiers.
 #'     For bipartite networks, a list with one \code{data.frame} (or \code{NULL}) per family of nodes, senders first.
 #'     Mixed-memberships of nodes with new monadic data are predicted from the monadic predictors alone.
+#'     In new data (dyadic or monadic), terms of the formulas that depend on the data they are computed from, 
+#'     such as \code{poly()}, \code{scale()} or splines, are evaluated with the constants obtained from the data used 
+#'     to estimate the model, as \code{predict.lm} does: a row of new data gives the same values of the predictors 
+#'     whatever the other rows are. 
 #' @param forecast Boolean. Should prediction forecast one step into the future? Defaults to FALSE. If \code{TRUE},
 #'     the time periods in the monadic data are taken to follow, in the order in which they appear, the last period
 #'     used in estimation.
