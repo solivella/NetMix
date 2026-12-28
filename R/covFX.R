@@ -6,7 +6,8 @@
 #' @param cov Character string identifying the monadic covariate to be shifted: a numeric predictor, named as in the 
 #'            monadic data stored in the fitted model.  
 #' @param shift Numeric value specifying the desired increase or decrease in the monadic covariate.  The monadic predictor will be shifted by this value for all nodes and time periods.
-#' @param max.val An optional numeric value specifying the maximum possible value for the monadic covariate.
+#' @param max.val An optional numeric value specifying the maximum possible value for the monadic covariate: shifted values 
+#'                above it are set to it.
 #' @param family Integer. For bipartite networks, family of nodes the covariate belongs to: \code{1} for senders (the default), 
 #'               \code{2} for receivers. 
 #'
@@ -73,7 +74,7 @@ covFX <- function(fm, cov, shift, max.val=FALSE, family=1){
   monadic.data2 <- monadic.data
   monadic.data2[,cov] <- monadic.data[,cov] + shift
   if(!isFALSE(max.val)){
-    monadic.data2[which(monadic.data[,cov] == max(monadic.data[,cov])),cov] <- max.val
+    monadic.data2[,cov] <- pmin(monadic.data2[,cov], max.val)
   }
   ## Probabilities before and after the shift are predicted in the same way, from the monadic
   ## predictors of the nodes of the family, so that they differ only because of the shift
