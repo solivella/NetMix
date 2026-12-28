@@ -27,7 +27,9 @@
 #' has an observed frequency of zero, and one found only in the observed network, a simulated frequency of zero.
 #' 
 #' For bipartite networks, and for networks whose nodes are identified by character strings, structural features are computed on the nodes 
-#' that have at least one connection in the corresponding (observed or simulated) network. The function is only available for models of 
+#' that have at least one connection in the corresponding (observed or simulated) network. In unipartite networks whose nodes are identified 
+#' by numbers, nodes are taken in the order of their identifiers, and those without a connection are also counted, up to the last node 
+#' that has one; the identifiers themselves need not be consecutive, or whole numbers. The function is only available for models of 
 #' binary edges.  
 #'  
 #'  
@@ -257,6 +259,13 @@ gof.mmsbm <- function(x,
   ## as they may share identifiers (no edges, no nodes). 
   edge_net <- function(edges){
     if(!bipartite){
+      if(is.numeric(edges[,1]) && is.numeric(edges[,2])){
+        ## graph_from_edgelist() takes numbers as positions of vertices, and makes a vertex
+        ## for every whole number up to the largest one: numeric identifiers are replaced
+        ## by their rank among the identifiers of the model, so that identifiers other than
+        ## 1, 2, ... add no vertices (and identifiers 1, 2, ... are left as they are)
+        edges <- cbind(match(edges[,1], node_ids), match(edges[,2], node_ids))
+      }
       return(igraph::graph_from_edgelist(as.matrix(edges), x$forms$directed))
     }
     ids <- list(paste0(edges[,1], "fam_1", recycle0 = TRUE), paste0(edges[,2], "fam_2", recycle0 = TRUE))
@@ -293,6 +302,7 @@ gof.mmsbm <- function(x,
 
 
   ## Convert to igraph objects
+  node_ids <- sort(unique(c(obs_dyad[,1], obs_dyad[,2])))
   nets_sim <- lapply(el,
                  function(i){
                    x_full <- cbind(obs_dyad, i)

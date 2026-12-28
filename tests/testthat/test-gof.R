@@ -40,6 +40,27 @@ test_that("degree statistics are reported at the degrees they belong to", {
   expect_equal(sum(stats$Observed), 1)
 })
 
+test_that("numeric node identifiers are labels, not positions of nodes", {
+  skip_if_not_installed("ggplot2")
+  d <- test_data("uni_static")
+  nodes <- d$monad$node
+  stats <- lapply(list(0, 1000, 0.5), function(shift){
+    dyad <- transform(d$dyad, sender = match(sender, nodes) + shift, receiver = match(receiver, nodes) + shift)
+    monad <- transform(d$monad, node = match(node, nodes) + shift)
+    fit <- mmsbm(y ~ z, ~ x, senderID = "sender", receiverID = "receiver", nodeID = "node",
+                 data.dyad = dyad, data.monad = monad, n.blocks = 2,
+                 mmsbm.control = list(seed = 123, svi = FALSE, hessian = FALSE))
+    gof(fit, samples = 3, seed = 1)$data
+  })
+  ## Identifiers 1001, 1002, ... add no nodes without ties, and identifiers that are not whole
+  ## numbers are accepted
+  expect_identical(stats[[2]], stats[[1]])
+  expect_identical(stats[[3]], stats[[1]])
+  ## At most 20 nodes: a node without ties is a twentieth of them or more
+  indegree <- stats[[2]][stats[[2]]$GOF == "Indegree", ]
+  expect_true(all(indegree$Observed == 0 | indegree$Observed >= 1 / 20 - 1e-12))
+})
+
 test_that("gof() treats an observed network without ties as an empty network", {
   skip_if_not_installed("ggplot2")
   fit <- test_fit("uni_static")

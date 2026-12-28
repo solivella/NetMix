@@ -230,6 +230,14 @@ Methods and other functions
   as empty networks; plots of ergm statistics have their values on the x
   axis.
 
+- gof() takes numeric node identifiers of one-mode networks as labels.
+  They were taken as positions of nodes, so that identifiers other than
+  1, 2, ... added a node without ties for every whole number up to the
+  largest identifier (with identifiers 1001 to 1040, 96% of the nodes
+  in the observed and in the simulated networks had degree zero), and
+  identifiers that are not whole numbers were an error. Results for
+  identifiers 1, 2, ... and for character identifiers are unchanged.
+
 - Fitted objects store in forms the formulas that were used (formula
   objects, with the indicators of missing values, and ~1 where
   formula.monad was not given) and new elements predvars.dyad and
