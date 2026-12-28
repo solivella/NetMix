@@ -34,6 +34,50 @@ test_that("malformed descriptions of the network are refused", {
   expect_error(do.call(mmsbm, args), "Variable not found in data.monad: time")
 })
 
+test_that("the sizes of the model must be whole numbers of at least one", {
+  for(k in list(0, -1, 2.5, "2", NA, numeric(0))){
+    expect_error(fit_uni(n.blocks = k), "n.blocks must be a whole number of groups, at least one")
+  }
+  expect_error(fit_bip(n.blocks = c(2, 0)), "n.blocks must be a whole number of groups, at least one \\(a single number, or one per family")
+  for(m in list(0, 1.5, "2", NA, c(1, 2))){
+    expect_error(fit_uni(n.hmmstates = m), "n.hmmstates must be a single whole number of hidden Markov states")
+  }
+})
+
+test_that("data that cannot be used say why", {
+  d <- test_data("uni_static")
+  expect_error(fit_uni(data.dyad = d$dyad[0, ]), "data.dyad has no rows")
+  expect_error(fit_uni(data.monad = d$monad[0, ]), "data.monad has no rows")
+  expect_error(fit_uni(nodeID = NULL), "nodeID must name the node identifier in data.monad")
+  ## A list of controls in the place of 'bipartite', where 0.2.0.4 had mmsbm.control
+  expect_error(mmsbm(y ~ z, ~ x, "sender", "receiver", "node", NULL, d$dyad, d$monad, 2, 1, TRUE, list(seed = 1)),
+               "must be passed by name \\(mmsbm.control = \\)")
+  ## Date-times are not time periods
+  args <- test_call("uni_dynamic", list(hessian = FALSE))
+  origin <- as.POSIXct("2001-01-01", tz = "UTC")
+  args$data.dyad$time <- origin + args$data.dyad$time
+  args$data.monad$time <- origin + args$data.monad$time
+  expect_error(do.call(mmsbm, args), "holds date-times \\(class POSIXct\\), which are not supported")
+})
+
+test_that("dyads with missing edge values or identifiers are left out with a message", {
+  d <- test_data("uni_static")
+  dyad <- d$dyad
+  dyad$y[c(3, 30)] <- NA
+  dyad$sender[7] <- NA
+  expect_message(fit <- fit_uni(data.dyad = dyad), "3 of 380 dyads were left out of the model")
+  expect_identical(nrow(fit$dyadic.data), 377L)
+  expect_error(fit_uni(data.dyad = transform(d$dyad, y = NA_real_)), "No dyad in data.dyad is free of missing values")
+})
+
+test_that("a dyadic predictor without variation is reported before estimation", {
+  d <- test_data("uni_static")
+  flat <- transform(d$dyad, z = 3)
+  ## With standard errors, which cannot be computed, it is an error; without, a warning
+  expect_error(fit_uni(list(hessian = TRUE), data.dyad = flat), "Dyadic predictor without variation: z")
+  expect_warning(fit_uni(data.dyad = flat), "Dyadic predictor without variation: z.*not an estimate")
+})
+
 test_that("edge values and numbers of trials are checked", {
   d <- test_data("uni_static")
   expect_error(fit_uni(data.dyad = transform(d$dyad, y = as.character(y))), "must be a numeric variable")

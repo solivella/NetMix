@@ -37,7 +37,8 @@
 #'     used for both).
 #' @param timeID Character string. Quoted name of the variable in both \code{data.dyad} and
 #'     \code{data.monad} indicating the time in which network (and corresponding nodal attributes)
-#'     were observed: typically integers (such as years), although dates, character strings and factors are also accepted. 
+#'     were observed: typically integers (such as years), although dates (class \code{Date}), character strings and factors are 
+#'     also accepted; date-times (class \code{POSIXct}) are not. 
 #'     Cannot contain special character "`@`".
 #'     Time periods are taken in increasing order of this variable, whatever the order of the rows of the data (if it holds 
 #'     character strings, or is a factor that is not ordered, in the order in which its values first appear in \code{data.dyad}). 
@@ -413,7 +414,19 @@ mmsbm <- function(formula.dyad,
   ## and receivers (2) in bipartite networks. Everything node-level is kept in lists
   ## with one element per family.
   if(!(isTRUE(bipartite) || isFALSE(bipartite))){
-    stop("bipartite must be TRUE or FALSE.")
+    stop("bipartite must be TRUE or FALSE.",
+         if(is.list(bipartite)) paste(" A list was given: the arguments bipartite and trialsID come before",
+                                      "mmsbm.control, so the list of controls must be passed by name (mmsbm.control = )."))
+  }
+  whole <- function(x){
+    is.numeric(x) && (length(x) > 0L) && !anyNA(x) && all(x >= 1) && all(x == round(x))
+  }
+  if(!whole(n.blocks)){
+    stop("n.blocks must be a whole number of groups, at least one", 
+         if(bipartite) " (a single number, or one per family of nodes)", ".")
+  }
+  if(!(whole(n.hmmstates) && (length(n.hmmstates) == 1L))){
+    stop("n.hmmstates must be a single whole number of hidden Markov states, at least one.")
   }
   n_fam <- if(bipartite) 2L else 1L
   fams <- seq_len(n_fam)
@@ -446,10 +459,17 @@ mmsbm <- function(formula.dyad,
   
   stopifnot(identical(class(formula.dyad), "formula"),
             is.data.frame(data.dyad))
+  if(nrow(data.dyad) == 0L){
+    stop("data.dyad has no rows.")
+  }
   .checkVars(c(all.vars(formula.dyad[[length(formula.dyad)]]), senderID, receiverID, timeID, trialsID),
              data.dyad, "data.dyad")
-  if(!all(vapply(data.monad, is.null, TRUE))){
-    stopifnot(!is.null(nodeID))
+  if(!is.null(timeID) && inherits(data.dyad[[timeID]], "POSIXt")){
+    stop("timeID ('", timeID, "') holds date-times (class ", class(data.dyad[[timeID]])[1], "), which are not supported: ",
+         "give the time periods as dates (as.Date()), numbers or character strings, in data.dyad and in data.monad.")
+  }
+  if(!all(vapply(data.monad, is.null, TRUE)) && is.null(nodeID)){
+    stop("nodeID must name the node identifier in data.monad.")
   }
   nodeID <- .perFamily(if(length(nodeID) > 1) as.list(nodeID) else nodeID, n_fam, "nodeID")
   for(f in fams){
@@ -460,6 +480,9 @@ mmsbm <- function(formula.dyad,
       }
       if(is.null(nodeID[[f]])){
         stop("nodeID does not name the node identifier in ", .famLabel("data.monad", f, n_fam), ".")
+      }
+      if(nrow(data.monad[[f]]) == 0L){
+        stop(.famLabel("data.monad", f, n_fam), " has no rows.")
       }
     }
     if(((length(formula.monad[[f]])>2) || (formula.monad[[f]][2] != "1()")) && is.null(data.monad[[f]])){
@@ -520,6 +543,13 @@ mmsbm <- function(formula.dyad,
     mfd_args$trialid <- as.name(trialsID)
   }
   mfd <- do.call(model.frame, mfd_args)
+  if(nrow(mfd) < nrow(data.dyad)){
+    if(nrow(mfd) == 0L){
+      stop("No dyad in data.dyad is free of missing values in the edge variable, the identifiers and the predictors.")
+    }
+    message(nrow(data.dyad) - nrow(mfd), " of ", nrow(data.dyad), " dyads were left out of the model: they have missing values ",
+            "in the edge variable", if(!is.null(trialsID)) ", the trials", " or an identifier.")
+  }
   if(anyDuplicated(mfd[,c("(tid)","(sid)","(rid)")])){
     stop("timeID, senderID, and receiverID do not uniquely identify observations in data.dyad.")
   }
@@ -603,6 +633,17 @@ mmsbm <- function(formula.dyad,
   Z <- .scaleVars(mfd, FALSE)
   Z_mean <- attr(Z, "scaled:center")
   Z_sd <- attr(Z, "scaled:scale")
+  ## A dyadic predictor that takes a single value cannot be told from the blockmodel, which
+  ## has an intercept for every pair of groups
+  flat <- colnames(Z)[apply(Z, 2, function(z)all(z == z[1]))]
+  if(length(flat) > 0){
+    flat_msg <- paste0("Dyadic predictor", if(length(flat) > 1) "s", " without variation: ", paste(flat, collapse = ", "), 
+                       ". A predictor that takes a single value cannot be told from the blockmodel")
+    if(ctrl$hessian){
+      stop(flat_msg, ", and standard errors cannot be computed: remove it from formula.dyad.")
+    }
+    warning(flat_msg, ": its coefficient is not an estimate. Remove it from formula.dyad.", call. = FALSE)
+  }
   
   ## Modify prior means and variances to match transformed model matrix
   ## (predictors without a value of their own get the default of the control)

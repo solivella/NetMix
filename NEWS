@@ -19,6 +19,11 @@ New features
   left-hand side of formula.dyad is then the number of successes out of
   the trials given in that column of data.dyad.
 
+- The arguments bipartite and trialsID of mmsbm() come before
+  mmsbm.control, which was the twelfth argument in 0.2.0.4: a list of
+  controls passed by position must now be named (mmsbm.control = ), and
+  the error says so.
+
 - Fitted objects have class "mmsbm" for every model, and a new element
   bipartite; one-mode fits keep the element names of 0.2.0.4. In bipartite
   fits the node-level elements come once per family, with names ending in
@@ -294,6 +299,22 @@ Input checking
   states); under the indicator method, a transformation such as log() of a
   predictor with missing values, which cannot take the zeros put in their
   place.
+
+- These stop with a message of their own instead of an error from R or
+  from the compiled code: n.blocks and n.hmmstates that are not whole
+  numbers of at least one (n.blocks = 2.5 was fitted with two groups
+  without notice); data without rows; monadic data given without nodeID;
+  a timeID that holds date-times (class POSIXct; dates of class Date are
+  accepted).
+
+- A dyadic predictor that takes a single value cannot be told from the
+  blockmodel. With hessian = TRUE it stopped after estimation ("Bad
+  sample for dyadic vcov computation"); it now stops before, naming the
+  predictor. With hessian = FALSE the model is fitted, with a warning
+  that the coefficient is not an estimate.
+
+- Dyads with missing values in the edge variable or in an identifier are
+  left out of the model, as before; a message now says how many.
 
 - fixed_mm elements that match no node (for instance written without
   "@period") give a warning; they were dropped without notice, and the
