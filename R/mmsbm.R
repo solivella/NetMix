@@ -194,8 +194,14 @@
 #'       \item{Kappa}{Matrix of marginal probabilities of being in an HMM state at any given point in time. 
 #'                    \code{n.hmmstates} by years (or whatever time interval networks are observed at).}
 #'       \item{n_states, n_blocks*}{Number of hidden Markov states and of latent groups.}
-#'       \item{LowerBound}{Final LB value}
-#'       \item{LowerBound_full}{Vector of LB across iterations (from the second one on), useful to check early convergence issues.}              
+#'       \item{LowerBound}{Value, at the final estimates, of the variational lower bound of the log of the joint density of the data and the 
+#'                         coefficients (their priors, without the normalizing constants of the normal densities), with mixed memberships and 
+#'                         transition probabilities integrated out and expected group counts in place of the counts. It is a sum over dyads, nodes 
+#'                         and time periods, so it grows with the size of the network. It can be compared between fits of the same model to the 
+#'                         same data (for instance from different starting values), not between models with different numbers of groups or states. 
+#'                         Up to version 0.2.0.4 this element was a mix of averages per dyad and per node and was not a bound.}
+#'       \item{LowerBound_full}{Vector of lower bound values across iterations (from the second one on). Convergence is judged on the 
+#'                              change of the parameters, not on the bound, which need not increase at every iteration.}              
 #'       \item{niter}{Number of VI iterations run, plus one.}
 #'       \item{converged}{Convergence indicator; zero indicates failure to converge.}
 #'       \item{NodeIndex}{Matrix with a row per dyad and two columns: the (zero-based) positions of its sender and of its receiver among the columns of 

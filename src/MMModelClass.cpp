@@ -659,6 +659,18 @@ void MMModel::alphaGrW(int n, double*, double *gr, void *ex)
 /**
  LOWER BOUND
 
+ Lower bound of the log of the joint density of the data and the
+ parameters (their priors, up to the normalizing constants of the
+ normal densities), with mixed memberships and transition probabilities
+ integrated out:
+
+   E_q[log p(Y, Z, S | B, gamma, beta)] + H(q) + log prior,
+   q = prod_t q(s_t) prod_dyads q(z) q(w).
+
+ The terms of the block counts are evaluated at the expected counts,
+ which the convexity of the log gamma function makes a lower bound of
+ their expectation; those of the Markov chain are exact.
+
  Besides returning the bound, evaluating it re-derives alpha, theta,
  the blockmodel and gamma from the current parameter vectors, which
  the next E-step and the getters rely on.
@@ -666,19 +678,93 @@ void MMModel::alphaGrW(int n, double*, double *gr, void *ex)
 
 double MMModel::LB()
 {
-  double res = lgamma(double(N_STATE) * eta) - lgamma(eta);
-  res -= thetaLB(true, true);
+  //The objectives of the M-steps are averages per dyad and per node,
+  //with their signs reversed; the bound adds them up as sums
+  double res = -thetaLB(true, true) * N_DYAD;
   for(arma::uword f = 0; f < fam.size(); ++f){
-    res -= alphaLB(f, true);
+    res -= alphaLB(f, true) * fam[f].N_NODE;
   }
+  res += hmmLB();
+  return res;
+}
+
+
+// Terms of the Markov chain in the lower bound: expected log probability
+// of the sequence of states, transition probabilities integrated out,
+// plus the entropy of q(S). With U_m. the number of periods before the
+// last spent in state m and U_mn the number of transitions from m to n,
+//   log p(S) = -log(M) + sum_m [lgamma(M eta) - lgamma(M eta + U_m.)]
+//              + sum_m sum_n [lgamma(eta + U_mn) - lgamma(eta)].
+// Under q the states of different periods are independent, so U_m. is a
+// sum of independent indicators and U_mn a sum of indicators that depend
+// only on two consecutive periods: their distributions are obtained by
+// recursion over the periods.
+double MMModel::hmmLB() const
+{
+  if(N_STATE < 2){
+    return 0.0;
+  }
+  const double n_state = N_STATE;
+  double res = -log(n_state);
   for(arma::uword t = 0; t < N_TIME; ++t){
     for(arma::uword m = 0; m < N_STATE; ++m){
-      res -= lgamma(double(N_STATE) * eta + e_wm[m]);
-      for(arma::uword n = 0; n < N_STATE; ++n){
-        res += log(eta + e_wmn_t(n, m));
+      if(kappa_t(m, t) > 0.0){
+        res -= kappa_t(m, t) * log(kappa_t(m, t));
       }
-      //Entropy for kappa
-      res -= kappa_t(m, t) * log(kappa_t(m,t) + 1e-8);
+    }
+  }
+  if(N_TIME < 2){
+    return res;
+  }
+
+  //f0[c], f1[c]: probability of a count of c so far, with the current
+  //period outside (f0) or inside (f1) state m
+  std::vector<double> f0(N_TIME), f1(N_TIME), g0(N_TIME), g1(N_TIME);
+  double km, kn;
+  for(arma::uword m = 0; m < N_STATE; ++m){
+    //U_m.
+    std::fill(f0.begin(), f0.end(), 0.0);
+    f0[0] = 1.0;
+    for(arma::uword t = 0; t < N_TIME - 1; ++t){
+      km = kappa_t(m, t);
+      for(arma::uword c = t + 1; c > 0; --c){
+        f0[c] = f0[c] * (1.0 - km) + f0[c - 1] * km;
+      }
+      f0[0] *= (1.0 - km);
+    }
+    res += lgamma(n_state * eta);
+    for(arma::uword c = 0; c < N_TIME; ++c){
+      res -= f0[c] * lgamma(n_state * eta + c);
+    }
+
+    //U_mn
+    for(arma::uword n = 0; n < N_STATE; ++n){
+      std::fill(f0.begin(), f0.end(), 0.0);
+      std::fill(f1.begin(), f1.end(), 0.0);
+      f0[0] = 1.0 - kappa_t(m, 0);
+      f1[0] = kappa_t(m, 0);
+      for(arma::uword t = 1; t < N_TIME; ++t){
+        km = kappa_t(m, t);
+        kn = kappa_t(n, t);
+        for(arma::uword c = 0; c <= t; ++c){
+          if(m == n){
+            //a transition is counted when the state stays in m
+            g1[c] = f0[c] * km + ((c > 0) ? f1[c - 1] * km : 0.0);
+            g0[c] = (f0[c] + f1[c]) * (1.0 - km);
+          } else {
+            //a transition is counted when the state moves from m to n
+            g1[c] = (f0[c] + f1[c]) * km;
+            g0[c] = f0[c] * (1.0 - km) + f1[c] * (1.0 - km - kn)
+              + ((c > 0) ? f1[c - 1] * kn : 0.0);
+          }
+        }
+        std::copy(g0.begin(), g0.begin() + t + 1, f0.begin());
+        std::copy(g1.begin(), g1.begin() + t + 1, f1.begin());
+      }
+      for(arma::uword c = 0; c < N_TIME; ++c){
+        res += (f0[c] + f1[c]) * lgamma(eta + c);
+      }
+      res -= lgamma(eta);
     }
   }
   return res;

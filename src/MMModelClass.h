@@ -202,6 +202,7 @@ private:
   static void alphaGrW(int, double*, double*, void*);
   static double thetaLBW(int, double*, void*);
   static void thetaGrW(int, double*, double*, void*);
+  double hmmLB() const;
 
   void updatePhiInternal(arma::uword dyad, arma::uword role);
 };
