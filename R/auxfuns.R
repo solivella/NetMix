@@ -985,8 +985,13 @@
 ## model) over the dyads that the node takes part in, in any of the roles that the family
 ## plays. Named after the nodes.
 .nodeAvg <- function(fm, pred, family){
-  role_ids <- fm$dyadic.data[c("(sid)", "(rid)")[c(1L, .rfam(fm)) == family]]
-  nodes <- unique(.famdata(fm, family)[,"(nid)"])
+  ## Identifiers are compared as labels: factors in the dyadic and in the monadic data need
+  ## not have the same levels
+  label <- function(x){
+    if(is.factor(x)) as.character(x) else x
+  }
+  role_ids <- lapply(fm$dyadic.data[c("(sid)", "(rid)")[c(1L, .rfam(fm)) == family]], label)
+  nodes <- unique(label(.famdata(fm, family)[,"(nid)"]))
   res <- sapply(nodes, function(x){
     mean(pred[Reduce("|", lapply(role_ids, function(id)id==x))])})
   names(res) <- nodes

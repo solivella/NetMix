@@ -337,7 +337,9 @@ Methods and other functions
   TRUE); blockmodel plots of static fits with numeric node identifiers;
   predict(), simulate() and gof() with new data on static fits; predict()
   on fits whose formulas have interactions or transformations of
-  predictors with missing values.
+  predictors with missing values; covFX() on fits whose node identifiers
+  are factors with different levels in the dyadic and the monadic data
+  (as in an undirected network that lists each dyad once).
 
 - approxB(directed = FALSE) uses every dyad between two groups, whichever
   of its nodes is listed first; it ignored about half of them.

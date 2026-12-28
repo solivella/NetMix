@@ -26,6 +26,17 @@ test_that("covFX() returns the same seven components for every kind of model", {
   }
 })
 
+test_that("covFX() takes node identifiers that are factors with different levels", {
+  ## In an undirected network listed once, the first node is never a receiver and the last
+  ## never a sender: the three identifiers are factors with different sets of levels
+  args <- test_call("uni_undirected", list(hessian = FALSE))
+  expected <- covFX(do.call(mmsbm, args), "x", 0.5)
+  args$data.dyad <- transform(args$data.dyad, sender = factor(sender), receiver = factor(receiver))
+  args$data.monad <- transform(args$data.monad, node = factor(node))
+  expect_false(identical(levels(args$data.dyad$sender), levels(args$data.dyad$receiver)))
+  expect_equal(covFX(do.call(mmsbm, args), "x", 0.5), expected)
+})
+
 test_that("a shift of zero has exactly no effect", {
   for(name in c("uni_static", "uni_dynamic", "bi_static", "bi_dynamic")){
     fit <- test_fit(name)
