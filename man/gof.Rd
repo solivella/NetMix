@@ -86,7 +86,11 @@ For bipartite networks, and for networks whose nodes are identified by character
 that have at least one connection in the corresponding (observed or simulated) network. In unipartite networks whose nodes are identified 
 by numbers, nodes are taken in the order of their identifiers, and those without a connection are also counted, up to the last node 
 that has one; the identifiers themselves need not be consecutive, or whole numbers. The function is only available for models of 
-binary edges.
+binary edges.  
+
+Dyads for which \code{\link{simulate.mmsbm}} returns no tie (those of nodes with missing values in the predictors of 
+\code{new.data.monad}, for models estimated with \code{missing = "listwise deletion"}) are left out of the observed and of the 
+simulated networks, with a warning.
 }
 \examples{
 library(NetMix)

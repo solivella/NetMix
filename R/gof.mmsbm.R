@@ -31,6 +31,10 @@
 #' by numbers, nodes are taken in the order of their identifiers, and those without a connection are also counted, up to the last node 
 #' that has one; the identifiers themselves need not be consecutive, or whole numbers. The function is only available for models of 
 #' binary edges.  
+#' 
+#' Dyads for which \code{\link{simulate.mmsbm}} returns no tie (those of nodes with missing values in the predictors of 
+#' \code{new.data.monad}, for models estimated with \code{missing = "listwise deletion"}) are left out of the observed and of the 
+#' simulated networks, with a warning.
 #'  
 #'  
 #' @param x An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.
@@ -290,13 +294,29 @@ gof.mmsbm <- function(x,
   if(!is.null(new.data.dyad)){
     dyad <- .newTime(x, as.data.frame(new.data.dyad))
     var_names <- c(.newID(dyad$data, x$forms$senderID, "(sid)"), .newID(dyad$data, x$forms$receiverID, "(rid)"), dyad$tid)
-    new_y <- dyad$data[, all.vars(.dyadform(x))[1]]
+    obs_y <- dyad$data[, all.vars(.dyadform(x))[1]]
     obs_dyad <- dyad$data[, var_names]
-    el_obs <- dyad$data[new_y==1, var_names]
   } else {
     obs_dyad <- x$dyadic.data[,c("(sid)","(rid)","(tid)")]
-    el_obs <- x$dyadic.data[x$Y==1,c("(sid)","(rid)", "(tid)")]
+    obs_y <- x$Y
   }
+  ## simulate() returns no tie (NA) for the dyads of a node without a mixed-membership (missing
+  ## predictor values in new monadic data): these dyads are in none of the networks, observed 
+  ## or simulated
+  no_sim <- Reduce("|", lapply(el, is.na))
+  if(any(no_sim)){
+    if(all(no_sim)){
+      stop("No ties could be simulated: every dyad has a node without a mixed-membership ",
+           "(missing values in the predictors of the new monadic data).")
+    }
+    warning(sum(no_sim), " of ", length(no_sim), " dyads are left out of the observed and of the simulated networks: ",
+            "they have a node without a mixed-membership (missing values in the predictors of the new monadic data), ",
+            "for which no ties can be simulated.", call. = FALSE)
+    el <- lapply(el, function(i)i[!no_sim])
+    obs_dyad <- obs_dyad[!no_sim, , drop = FALSE]
+    obs_y <- obs_y[!no_sim]
+  }
+  el_obs <- obs_dyad[obs_y==1, , drop = FALSE]
 
 
   ## Convert to igraph objects

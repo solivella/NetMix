@@ -287,6 +287,15 @@ Methods and other functions
   identifiers that are not whole numbers were an error. Results for
   identifiers 1, 2, ... and for character identifiers are unchanged.
 
+- simulate() returns NA for the dyads of a node whose mixed-membership
+  cannot be computed (missing values in its predictors in new monadic
+  data, for a model estimated with missing = "listwise deletion"), as
+  predict() does; it returned ties drawn for an arbitrary group. gof()
+  leaves these dyads out of the observed and of the simulated networks,
+  with a warning that says how many. The exported getZ() no longer
+  writes outside its matrix when a column of probabilities is not
+  finite or sums to less than one.
+
 - Fitted objects store in forms the formulas that were used (formula
   objects, with the indicators of missing values, and ~1 where
   formula.monad was not given) and new elements predvars.dyad and

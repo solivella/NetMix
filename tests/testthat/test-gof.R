@@ -159,3 +159,35 @@ test_that("gof(gof_stat = \"all\") covers the statistics defined for an undirect
   expect_setequal(unique(p$data$GOF), c("Geodesics", "Degree", "Dyad Shared Partners", "Edge Shared Partners"))
   expect_false(anyNA(p$data))
 })
+
+test_that("dyads of nodes without memberships are left out of the observed and simulated networks", {
+  skip_if_not_installed("ggplot2")
+  observed <- function(stats){
+    res <- stats[stats$Observed > 0, c("GOF", "Val", "Observed")]
+    res <- res[order(res$GOF, res$Val), ]
+    rownames(res) <- NULL
+    res
+  }
+  for(name in c("uni_static", "bi_static")){
+    d <- test_data(name)
+    ## One node (a sender, in the bipartite model) has no value of its predictor: under listwise
+    ## deletion it has no membership in new data, and no ties are simulated for its dyads
+    args <- test_call(name, list(missing = "listwise deletion", hessian = FALSE))
+    if(name == "bi_static"){
+      args$data.monad[[1]]$x[3] <- NA
+      affected <- d$dyad$sender == d$monad[[1]]$node[3]
+    } else {
+      args$data.monad$x[2] <- NA
+      affected <- (d$dyad$sender == d$monad$node[2]) | (d$dyad$receiver == d$monad$node[2])
+    }
+    fit <- do.call(mmsbm, args)
+    expect_warning(stats <- gof(fit, gof_stat = "Degree", samples = 3, seed = 1,
+                                new.data.dyad = d$dyad, new.data.monad = args$data.monad)$data,
+                   paste(sum(affected), "of", nrow(d$dyad), "dyads are left out"))
+    expect_false(anyNA(stats))
+    ## The observed network is the one of the other dyads
+    rest <- gof(fit, gof_stat = "Degree", samples = 3, seed = 1,
+                new.data.dyad = d$dyad[!affected, ], new.data.monad = args$data.monad)$data
+    expect_equal(observed(stats), observed(rest))
+  }
+})
