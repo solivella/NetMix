@@ -27,8 +27,9 @@
   }
 }
 
-## Sociomatrix with binary ties, for the co-clustering initializer: other edge values
-## (e.g. the proportions of successes of binomial outcomes) are split at their mean.
+## Sociomatrix with binary ties, for the initializers that are made for them (co-clustering,
+## collapsed Gibbs sampler): other edge values (e.g. the proportions of successes of binomial
+## outcomes) are split at their mean.
 .binaryTies <- function(soc_mat){
   if(any(soc_mat != 0 & soc_mat != 1)){
     soc_mat <- (soc_mat > mean(soc_mat)) * 1
@@ -101,7 +102,7 @@
                                  diag(mat) <- prior[1]
                                  return(mat)
                                })
-      ret <- lda::mmsb.collapsed.gibbs.sampler(network = soc_mats[[i]],
+      ret <- lda::mmsb.collapsed.gibbs.sampler(network = .binaryTies(soc_mats[[i]]),
                                                K = n.blocks[1],
                                                num.iterations = 75L,
                                                burnin = 25L,
