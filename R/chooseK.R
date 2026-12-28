@@ -7,8 +7,9 @@
 #' @param formula.dyad A \code{formula} object. See \code{\link{mmsbm}}.
 #' @param formula.monad An optional \code{formula} object or, for bipartite networks, list of two \code{formula}s. See \code{\link{mmsbm}}.
 #' @param bipartite Boolean. See \code{\link{mmsbm}}.
-#' @param k1 Vector of integer values. How many latent groups for Family 1 (or whole network, if \code{bipartite = FALSE}) should be considered in the search? Defaults to  \code{c(2,3)}.
-#' @param k2 Vector of integer values. How many latent groups for Family 2 should be considered in the search? Only required if \code{bipartite = TRUE},
+#' @param k1 Vector of positive integer values. How many latent groups for Family 1 (or whole network, if \code{bipartite = FALSE}) should be considered in the search? 
+#'           A value of 1 is a model in which all nodes are in a single group. Defaults to  \code{c(2,3)}.
+#' @param k2 Vector of positive integer values. How many latent groups for Family 2 should be considered in the search? Only required if \code{bipartite = TRUE},
 #'           in which case every combination of values in \code{k1} and \code{k2} is considered.
 #' @param senderID Character string. See \code{\link{mmsbm}}.
 #' @param receiverID Character string. See \code{\link{mmsbm}}.
@@ -91,12 +92,16 @@ chooseK <- function(formula.dyad,
   if(missing(formula.monad)){
     environment(formula.monad) <- parent.frame()
   }
-  if(any(k1 < 2)){
-    stop("All values in k1 must be greater than 1.")
+  ## Numbers of groups that mmsbm() accepts: a single group is one of them
+  valid_k <- function(k){
+    is.numeric(k) && (length(k) > 0L) && !anyNA(k) && all(k >= 1) && all(k %% 1 == 0)
+  }
+  if(!valid_k(k1)){
+    stop("All values in k1 must be positive integers.")
   }
   if(bipartite){
-    if(is.null(k2) || any(k2 < 2)){
-      stop("Bipartite networks need both k1 and k2, with all values greater than 1.")
+    if(!valid_k(k2)){
+      stop("Bipartite networks need both k1 and k2, with positive integers as values.")
     }
     ktry <- expand.grid(k1 = k1, k2 = k2)
   } else {
