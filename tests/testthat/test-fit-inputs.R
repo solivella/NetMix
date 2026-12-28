@@ -179,3 +179,16 @@ test_that("a prior set by name changes the coefficient it is for", {
   expect_lt(max(abs(flat$MonadCoef["x", , 1])), 0.05)
   expect_gt(max(abs(free$MonadCoef["x", , 1])), 0.5)
 })
+
+test_that("a model with several hidden Markov states is estimated on a single period", {
+  d <- test_data("uni_static")
+  expect_warning(fit <- mmsbm(y ~ z, ~ x, senderID = "sender", receiverID = "receiver", nodeID = "node",
+                              data.dyad = d$dyad, data.monad = d$monad, n.blocks = 2, n.hmmstates = 2,
+                              mmsbm.control = list(seed = 123, svi = FALSE, hessian = FALSE)),
+                 "hidden Markov states cannot be told apart")
+  ## The states are equally likely in the only period
+  expect_equal(unname(fit$Kappa), matrix(0.5, 2, 1))
+  expect_true(all(is.finite(fit$MixedMembership)))
+  expect_equal(colSums(fit$MixedMembership), rep(1, ncol(fit$MixedMembership)), ignore_attr = TRUE)
+  expect_true(all(is.finite(predict(fit))))
+})

@@ -58,7 +58,8 @@
 #'    is used for both). A single group is allowed (in one or in both families of nodes): every node then belongs to it, 
 #'    and the monadic predictors of that family play no role.
 #' @param n.hmmstates Integer value. How many hidden Markov states should be used in the HMM? Defaults 
-#'    to 1 (i.e. no HMM). More than one state is only of use for networks observed over several time periods.  
+#'    to 1 (i.e. no HMM). More than one state is only of use for networks observed over several time periods: with a 
+#'    single period the states cannot be told apart, and the model is estimated with a warning.  
 #' @param directed Boolean. Is the network directed? Defaults to \code{TRUE}. Bipartite networks are always
 #'    treated as directed, from senders to receivers.
 #' @param bipartite Boolean. Is the network bipartite, so that senders and receivers are two different sets
@@ -531,6 +532,10 @@ mmsbm <- function(formula.dyad,
     if((n.hmmstates > 1) && is.null(mmsbm.control[["eta"]])){
       ctrl$eta <- periods/n.hmmstates 
     }
+  } else if(n.hmmstates > 1){
+    warning("A single time period is observed, so the ", n.hmmstates, " hidden Markov states cannot be told apart: ",
+            "they are given the same probability, and there are no transitions between periods to estimate. ",
+            "Use n.hmmstates = 1 for a network observed once.", call. = FALSE)
   }
   dntid <- cbind(do.call(paste, c(mfd[c("(sid)","(tid)")], sep = "@")),
                  do.call(paste, c(mfd[c("(rid)","(tid)")], sep = "@")))
@@ -672,7 +677,11 @@ mmsbm <- function(formula.dyad,
       kappa_internal <- .transf(kappa_internal)
       ctrl$kappa_init_t <- t(kappa_internal)
     } else {
-      ctrl$kappa_init_t <- t(matrix(1, nrow = periods))
+      ## One state, or one period: every period starts in the first state (with several
+      ## states and one period, .transf() makes the states equally likely)
+      kappa_internal <- matrix(0, periods, n.hmmstates)
+      kappa_internal[, 1] <- 1
+      ctrl$kappa_init_t <- t(.transf(kappa_internal))
     }
   } else {
     if(!is.matrix(ctrl$kappa_init_t) || any(dim(ctrl$kappa_init_t) != c(n.hmmstates, periods))){

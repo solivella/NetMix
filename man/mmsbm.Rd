@@ -76,7 +76,8 @@ is used for both). A single group is allowed (in one or in both families of node
 and the monadic predictors of that family play no role.}
 
 \item{n.hmmstates}{Integer value. How many hidden Markov states should be used in the HMM? Defaults 
-to 1 (i.e. no HMM). More than one state is only of use for networks observed over several time periods.}
+to 1 (i.e. no HMM). More than one state is only of use for networks observed over several time periods: with a 
+single period the states cannot be told apart, and the model is estimated with a warning.}
 
 \item{directed}{Boolean. Is the network directed? Defaults to \code{TRUE}. Bipartite networks are always
 treated as directed, from senders to receivers.}

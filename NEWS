@@ -50,7 +50,9 @@ New features
 - Models that stopped with an error are now estimated: a single latent
   group (n.blocks = 1, which chooseK() accepts among its candidates), as
   many hidden Markov states as time periods or more, and time periods with
-  no more nodes than latent groups.
+  no more nodes than latent groups. Several states with a single time
+  period are estimated with a warning: the states cannot be told apart,
+  and are given the same probability.
 
 - ggraph (groups plot of bipartite fits) and future.apply
   (init_parallel = TRUE) are new suggested packages, asked for when they
