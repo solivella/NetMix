@@ -706,6 +706,8 @@ mmsbm <- function(formula.dyad,
     fit[["BlockModel"]] <- fit[["BlockModel"]] - c(Z_mean %*% fit[["DyadCoef"]])
     names(fit[["DyadCoef"]]) <- colnames(Z) 
   }
+  ## (the monadic coefficients of the standardized predictors are kept for their standard errors)
+  beta_std <- fit[["MonadCoef"]]
   fit[["MonadCoef"]] <- lapply(fams, function(f){
     .transfBeta(fit[["MonadCoef"]][[f]], n.hmmstates, X_mean[[f]], X_sd[[f]], K[f], colnames(X[[f]]))
   })
@@ -733,9 +735,15 @@ mmsbm <- function(formula.dyad,
     fit$vcov_monad <- lapply(fams, function(f){
       all_phi <- split.data.frame(do.call(rbind, lapply(phis[roles[[f]]], t)),
                                   c(nt_id[,roles[[f]]]))
-      .vcovBeta(all_phi, fit[["MonadCoef"]][[f]], ctrl$se_sim, K[f],
-                n.hmmstates, fit[["TotNodes"]][[f]], periods,
-                ctrl$mu_beta[[f]], ctrl$var_beta[[f]], fit[["Kappa"]], t_id_n[[f]], X_t[[f]]) 
+      ## The design matrix and the priors are those of the standardized predictors, so the
+      ## matrix is computed for their coefficients, and then expressed on the scale of the
+      ## coefficients that are returned
+      coefs <- beta_std[[f]]
+      dimnames(coefs) <- dimnames(fit[["MonadCoef"]][[f]])
+      vc <- .vcovBeta(all_phi, coefs, ctrl$se_sim, K[f],
+                      n.hmmstates, fit[["TotNodes"]][[f]], periods,
+                      ctrl$mu_beta[[f]], ctrl$var_beta[[f]], fit[["Kappa"]], t_id_n[[f]], X_t[[f]])
+      .transfVcovBeta(vc, X_mean[[f]], X_sd[[f]], K[f], n.hmmstates)
     })
     
     ## and for blockmodel and dyadic coefficients

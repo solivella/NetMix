@@ -58,7 +58,8 @@
 #'                     distribution over HMM states for each time period.}
 #'       \item{.initPi}{List of matrices of initial mixed-membership vectors (blocks along rows, a column named \code{node@time} per node 
 #'                      and time period), one per family of nodes.}
-#'       \item{.vcovBeta}{Approximate variance-covariance matrix of the monadic coefficients of one family of nodes.}
+#'       \item{.vcovBeta}{Approximate variance-covariance matrix of the monadic coefficients of one family of nodes: those in \code{beta_coef},
+#'                        which must be the coefficients of the design matrix \code{X} that the priors refer to.}
 #'     }
 #' 
 #' @rdname auxfuns
@@ -513,6 +514,20 @@
   res <- array(res, c(length(pred_names), n.blk, n.hmm))
   rownames(res) <- pred_names
   colnames(res) <- paste("Group",1:n.blk)
+  return(res)
+}
+
+## Variance-covariance matrix of the monadic coefficients of one family on the original scale
+## of the predictors, given that of the coefficients of the standardized predictors (`vc`):
+## the linear map of .transfBeta(), applied to the coefficients of every block and HMM state.
+.transfVcovBeta <- function(vc, mean_vec, sd_vec, n.blk, n.hmm){
+  constx <- 1
+  jac <- diag(1 / sd_vec, length(sd_vec))
+  jac[constx, -constx] <- -mean_vec[-constx] / sd_vec[-constx]
+  jac_all <- kronecker(diag(n.blk * n.hmm), jac)
+  res <- jac_all %*% vc %*% t(jac_all)
+  res <- (res + t(res)) / 2
+  dimnames(res) <- dimnames(vc)
   return(res)
 }
 
