@@ -113,6 +113,19 @@
     stop("'", what, "' is named after predictors that are not in the model: ", paste(unknown, collapse = ", "),
          ". Predictors in the model: ", paste(colnames(des.mat), collapse = ", "), ".")
   }
+  if(anyDuplicated(given) > 0){
+    stop("'", what, "' names a predictor more than once: ", paste(unique(given[duplicated(given)]), collapse = ", "), ".")
+  }
+  ## Beyond its rows (predictors), an array has one column per group and, if it has a third
+  ## dimension, one layer per hidden Markov state (or a single layer, for all states): values
+  ## of any other shape would be recycled into the wrong cells, or not fit at all
+  shape <- dim(orig)
+  if(is_array && (length(shape) > 1L)){
+    if((length(shape) > 3L) || (shape[2] != nblock) || ((length(shape) == 3L) && !(shape[3] %in% c(1L, nstate)))){
+      stop("'", what, "' is an array of dimensions ", paste(shape, collapse = " x "), ": it must have one row per predictor it is for, ",
+           "one column per group (", nblock, ") and, optionally, a third dimension with one element per hidden Markov state (", nstate, ").")
+    }
+  }
   ## Values named after predictors are for those predictors only
   if(is_array){
     tmp[given,,] <- orig

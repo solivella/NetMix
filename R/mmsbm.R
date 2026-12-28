@@ -106,9 +106,10 @@
 #'        \item{var_block}{Numeric vector with two positive elements: prior variance of blockmodel's main diagonal elements, and
 #'                    and prior variance of blockmodel's offdiagonal elements (as defined in \code{mu_block}). Defaults to \code{c(5.0, 5.0)}.}
 #'        \item{mu_beta}{Either single numeric value, in which case the same prior mean is applied to all monadic coefficients, or
-#'                       an array that is \code{npredictors} by \code{n.blocks} by \code{n.hmmstates}, where \code{npredictors}
+#'                       an array that is \code{npredictors} by \code{n.blocks} by \code{n.hmmstates} (or a matrix, \code{npredictors} by 
+#'                       \code{n.blocks}, for all hidden Markov states), where \code{npredictors}
 #'                       is the number of monadic predictors for which a prior mean is being set (prior means need not be set for all
-#'                       predictors). The rows in the array must be named to identify which variables a prior mean is being set for
+#'                       predictors; none can be named twice). The rows in the array must be named to identify which variables a prior mean is being set for
 #'                       (as the rows of \code{MonadCoef} are named; \code{"(Intercept)"} for the intercept); a named vector sets the same 
 #'                       value in every group and hidden Markov state. Predictors that are not named get the default, also 
 #'                       when a single value is given with a name. The indicators of missing values added by \code{missing = "indicator method"} 
