@@ -29,10 +29,16 @@ test_that("the optimizer keeps its current values and group indicators a fixed o
 })
 
 test_that("one-mode initial memberships can come from k-means or from a Gibbs sampler", {
+  default <- do.call(mmsbm, test_call("uni_static", list(hessian = FALSE)))
   for(control in list(list(spectral = FALSE), list(init_gibbs = TRUE), list(init_gibbs = TRUE, alpha = 0.5))){
     fit <- do.call(mmsbm, test_call("uni_static", c(list(hessian = FALSE), control)))
     expect_identical(dim(fit$MixedMembership), c(2L, 20L))
     expect_true(is.finite(fit$LowerBound))
+    ## The sampler starts the model elsewhere. (Plain k-means can find the clusters of the
+    ## spectral initializer, as it does on these data, and give the same fit.)
+    if(isTRUE(control$init_gibbs)){
+      expect_false(identical(fit$MixedMembership, default$MixedMembership))
+    }
   }
   ## Groups of several periods are matched exactly or by graph matching
   fit <- do.call(mmsbm, test_call("uni_dynamic", list(hessian = FALSE, permute = FALSE, init_gibbs = FALSE)))
@@ -46,6 +52,16 @@ test_that("the period-specific fits that initialize dynamic bipartite models can
   expect_identical(parallel$init, sequential$init)
   expect_equal(parallel$MixedMembership1, sequential$MixedMembership1, tolerance = 1e-8)
   expect_equal(parallel$LowerBound, sequential$LowerBound, tolerance = 1e-8)
+})
+
+test_that("the controls of the initial fits of dynamic bipartite models are used", {
+  default <- test_fit("bi_dynamic")
+  for(control in list(list(init_svi = FALSE), list(init_conv_tol = 0.1), list(init_batch_size = 0.5),
+                      list(beta_init_ols = FALSE), list(b_init_mm = FALSE))){
+    fit <- without_convergence_warning(do.call(mmsbm, test_call("bi_dynamic", c(list(hessian = FALSE), control))))
+    expect_false(identical(fit$MixedMembership1, default$MixedMembership1), info = names(control))
+    expect_equal(colSums(fit$MixedMembership1), rep(1, 36), tolerance = 1e-8, ignore_attr = TRUE)
+  }
 })
 
 test_that("initial memberships given for every node skip the period-specific fits", {

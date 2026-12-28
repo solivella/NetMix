@@ -27,6 +27,16 @@ test_that("gof() returns a plot with the observed and simulated statistics behin
   expect_identical(anyDuplicated(stats[c("GOF", "Val")]), 0L)
 })
 
+test_that("the level of the intervals of the simulated statistics can be set", {
+  skip_if_not_installed("ggplot2")
+  fit <- test_fit("uni_static")
+  wide <- gof(fit, gof_stat = "Indegree", samples = 20, seed = 1)$data
+  narrow <- gof(fit, gof_stat = "Indegree", samples = 20, seed = 1, level = 0.5)$data
+  expect_identical(narrow[c("GOF", "Val", "Est", "Observed")], wide[c("GOF", "Val", "Est", "Observed")])
+  expect_true(all(narrow$LB >= wide$LB & narrow$UB <= wide$UB))
+  expect_gt(sum(narrow$UB - narrow$LB < wide$UB - wide$LB), 5)
+})
+
 test_that("degree statistics are reported at the degrees they belong to", {
   skip_if_not_installed("ggplot2")
   fit <- test_fit("uni_static")

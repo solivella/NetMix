@@ -101,6 +101,15 @@ test_that("mmsbm_fit() draws batches and checks its node lists in the same way f
   args <- fitter_args(n_periods = 1)
   args$control$batch_size <- list(9)
   expect_error(do.call(mmsbm_fit, args), "The batch of time period 1 of node family 1 is empty or larger than its number of nodes")
+  ## Batches are drawn from the node list, as for several periods: the same random numbers
+  ## pick other nodes from the list in another order
+  args <- fitter_args(n_periods = 1)
+  set.seed(1)
+  ordered <- do.call(mmsbm_fit, args)
+  args$node_id_period <- list(list(rev(args$node_id_period[[1]][[1]])))
+  set.seed(1)
+  reversed <- do.call(mmsbm_fit, args)
+  expect_false(identical(reversed$MixedMembership, ordered$MixedMembership))
 })
 
 test_that("mmsbm_fit() needs one batch per period, neither empty nor larger than the period", {

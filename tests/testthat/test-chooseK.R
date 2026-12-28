@@ -30,16 +30,27 @@ test_that("chooseK() fits one model per number of groups and scores it on held-o
   expect_identical(res$bestk$k1, res$k$k1[which.max(res$model_auc)])
   ## The data have two groups: a single group predicts worse
   expect_gt(res$model_auc[2], res$model_auc[1] + 0.1)
+  ## Monadic data for the test dyads: memberships then come from the predictors alone
+  with_monad <- chooseK(y ~ z, ~ x, k1 = 2, senderID = "sender", receiverID = "receiver", nodeID = "node",
+                        train.data.dyad = d$dyad[-test, ], test.data.dyad = d$dyad[test, ],
+                        train.data.monad = d$monad, test.data.monad = d$monad,
+                        mmsbm.control = list(seed = 1, svi = FALSE, hessian = FALSE))
+  expect_identical(with_monad$train_models[[1]]$MixedMembership, res$train_models[[2]]$MixedMembership)
+  expect_equal(with_monad$pred_response[[1]],
+               predict(res$train_models[[2]], new.data.dyad = d$dyad[test, ], new.data.monad = d$monad, type = "response"))
+  expect_gt(max(abs(with_monad$pred_response[[1]] - res$pred_response[[2]])), 0.01)
 })
 
 test_that("chooseK() searches both families of a bipartite network", {
   b <- test_data("bi_binomial")
   set.seed(7)
   test <- sample(nrow(b$dyad), 35)
-  res <- chooseK(y ~ z, ~ x, bipartite = TRUE, k1 = 1:2, k2 = c(1, 3),
-                 senderID = "sender", receiverID = "receiver", nodeID = "node", trialsID = "trials",
-                 train.data.dyad = b$dyad[-test, ], test.data.dyad = b$dyad[test, ], train.data.monad = b$monad,
-                 mmsbm.control = list(seed = 1, hessian = FALSE))
+  ## (one of the four models can stop at vi_iter under other initial labellings)
+  res <- without_convergence_warning(
+    chooseK(y ~ z, ~ x, bipartite = TRUE, k1 = 1:2, k2 = c(1, 3),
+            senderID = "sender", receiverID = "receiver", nodeID = "node", trialsID = "trials",
+            train.data.dyad = b$dyad[-test, ], test.data.dyad = b$dyad[test, ], train.data.monad = b$monad,
+            mmsbm.control = list(seed = 1, hessian = FALSE)))
   expect_identical(nrow(res$k), 4L)
   expect_named(res$k, c("k1", "k2"))
   expect_length(res$model_auc, 4)
