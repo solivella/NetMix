@@ -101,6 +101,15 @@ test_that("covMM() plots average predicted memberships over the range of a covar
   expect_error(covMM(fit, "w"), "cov must be a variable in data.monad")
 })
 
+test_that("covMM() takes the data of a family of a bipartite fit as a data frame or in a list", {
+  skip_if_not_installed("ggplot2")
+  fit <- test_fit("bi_static")
+  receivers <- test_data("bi_static")$monad[[2]][1:5, ]
+  expected <- covMM(fit, "x", data.monad = receivers, family = 2, values = c(-1, 1))$data
+  expect_identical(covMM(fit, "x", data.monad = list(NULL, receivers), family = 2, values = c(-1, 1))$data, expected)
+  expect_error(covMM(fit, "x", data.monad = list(receivers), family = 2), "or a list with one data frame \\(or NULL\\) per family")
+})
+
 test_that("covMM() works for both families of a dynamic bipartite fit", {
   skip_if_not_installed("ggplot2")
   fit <- test_fit("bi_dynamic")

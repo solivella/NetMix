@@ -34,10 +34,28 @@ test_that("in-sample predicted memberships are the fitted ones", {
       expect_named(mm, c("MixedMembership1", "MixedMembership2"), info = name)
       expect_equal(mm$MixedMembership1, fit$MixedMembership1, tolerance = 1e-8, ignore_attr = TRUE, info = name)
       expect_equal(mm$MixedMembership2, fit$MixedMembership2, tolerance = 1e-8, ignore_attr = TRUE, info = name)
+      ## Nodes are named as in the fitted memberships, groups by their number
+      expect_identical(colnames(mm$MixedMembership1), colnames(fit$MixedMembership1), info = name)
+      expect_identical(colnames(mm$MixedMembership2), colnames(fit$MixedMembership2), info = name)
+      expect_identical(rownames(mm$MixedMembership2), paste("Group", seq_len(nrow(fit$MixedMembership2))), info = name)
     } else {
       expect_equal(mm, fit$MixedMembership, tolerance = 1e-8, ignore_attr = TRUE, info = name)
+      expect_identical(colnames(mm), colnames(fit$MixedMembership), info = name)
+      expect_identical(rownames(mm), paste("Group", seq_len(nrow(mm))), info = name)
     }
   }
+  ## New nodes, a family without predictors and draws of the coefficients are named in the same way
+  d <- test_data("uni_dynamic")
+  fit <- test_fit("uni_dynamic")
+  expect_identical(colnames(predict(fit, new.data.monad = d$monad[c(3, 20), ], type = "mm")), c("n03@2001", "n05@2002"))
+  set.seed(1)
+  draws <- suppressWarnings(predict(fit, type = "mm", samples = 2))
+  expect_identical(dimnames(draws), list(c("Group 1", "Group 2"), colnames(fit$MixedMembership), NULL))
+  b <- test_data("bi_static")
+  plain <- mmsbm(y ~ 1, senderID = "sender", receiverID = "receiver", data.dyad = b$dyad, n.blocks = c(2, 2),
+                 bipartite = TRUE, mmsbm.control = list(seed = 1, hessian = FALSE))
+  expect_identical(dimnames(predict(plain, type = "mm")$MixedMembership1),
+                   list(c("Group 1", "Group 2"), colnames(plain$MixedMembership1)))
 })
 
 test_that("in-sample predictions separate ties from non-ties", {
@@ -126,7 +144,8 @@ test_that("forecasts run the hidden Markov chain forward, one step per new perio
   expect_equal(one, mm_by_hand(fit$MonadCoef, last$x, matrix(step1, 2, 15)), tolerance = 1e-10, ignore_attr = TRUE)
   ## The label of a new period does not matter, only its rank among the new periods
   skipped <- predict(fit, new.data.monad = transform(last, time = 2009), type = "mm", forecast = TRUE)
-  expect_equal(skipped, one, tolerance = 1e-12)
+  expect_equal(skipped, one, tolerance = 1e-12, ignore_attr = TRUE)
+  expect_identical(colnames(skipped), sub("2005$", "2009", colnames(one)))
 
   ## Two new periods, listed latest first: steps follow time, not the order of the rows
   two <- rbind(transform(last, time = 2006), transform(last, time = 2005))

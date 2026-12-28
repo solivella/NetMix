@@ -235,6 +235,12 @@ Methods and other functions
 - covFX(max.val = ) caps the shifted values at max.val; before, it
   replaced the largest observed value.
 
+- predict(type = "mm") names the columns of its result as the fitted
+  mixed-memberships are named ("node@time") and its rows "Group 1",
+  "Group 2", ...; columns were named by row number, and the rows of a
+  family without predictors had no names. covMM(data.monad = ) also takes
+  a list with one data frame per family, as predict() does.
+
 - gof(): degree statistics are reported at their own values (they were one
   unit too high) and up to the largest degree found; values found only in
   the observed or only in the simulated networks are kept, with a

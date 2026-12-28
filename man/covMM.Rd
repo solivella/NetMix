@@ -13,6 +13,8 @@ covMM(object, cov, data.monad = NULL, family = 1, values = NULL, ...)
 
 \item{data.monad}{Optional \code{data.frame} with the monadic predictors of the nodes to average over,
 and their node (and time) identifiers; see \code{new.data.monad} in \code{\link{predict.mmsbm}}. 
+For bipartite networks, the data frame of the nodes of \code{family}; a list with one data frame (or 
+\code{NULL}) per family, as \code{predict.mmsbm} takes, is also accepted, and its element for \code{family} is used.
 Defaults to the monadic data used to estimate the model.}
 
 \item{family}{Integer. For bipartite networks, family of nodes the covariate belongs to: \code{1} for senders 

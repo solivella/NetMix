@@ -43,7 +43,8 @@
 #'     length \code{nrow(object$dyadic.data)} if \code{new.data.dyad = NULL}, of length \code{nrow(new.data.dyad)} otherwise.
 #'     For \code{type = "mm"}, matrix of predicted mixed-memberships, with one row per group and one column per node 
 #'     (and time period), in the order of the rows of the monadic data (the new data or, without them, the 
-#'     \code{monadic.data} of the fitted model); for bipartite networks, a list of two such matrices named 
+#'     \code{monadic.data} of the fitted model). Columns are named as those of the mixed-memberships of the fitted model, 
+#'     \code{"node@time"} (\code{"node@1"} for models of a single period). For bipartite networks, a list of two such matrices named 
 #'     \code{MixedMembership1} (senders) and \code{MixedMembership2} (receivers). If \code{samples > 1}, results gain 
 #'     a last dimension of length \code{samples}:
 #'     a matrix with one column per draw of the coefficients, or three-dimensional arrays if \code{type = "mm"}.
@@ -149,8 +150,13 @@ predict.mmsbm <- function(object,
     })
   })
   if(type == "mm"){
-    mm <- lapply(p, function(x){
-      if(samples == 1) x[[1]] else simplify2array(x)
+    ## Columns are named as the mixed-memberships of the fitted model are: "node@time"
+    mm <- lapply(fams, function(f){
+      res <- if(samples == 1) p[[f]][[1]] else simplify2array(p[[f]])
+      dimnames(res) <- c(list(paste("Group", seq_len(nrow(res))),
+                              paste(monad[[f]]$data[,monad[[f]]$nid], monad[[f]]$data[,monad[[f]]$tid], sep = "@")),
+                         if(samples > 1) list(NULL))
+      res
     })
     if(length(fams) == 1L){
       return(mm[[1]])
