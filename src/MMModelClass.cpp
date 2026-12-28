@@ -778,35 +778,56 @@ double MMModel::hmmLB() const
 void MMModel::updateKappa()
 {
   Rcpp::checkUserInterrupt();
+  //With a single period there are no transitions to learn from
+  if(N_TIME < 2){
+    return;
+  }
+  //The node terms of every state, at the block counts of the E-step just made
+  for(arma::uword f = 0; f < fam.size(); ++f){
+    computeAlpha(f, true);
+  }
   arma::vec kappa_vec(N_STATE, arma::fill::zeros);
-  double res, log_denom, alpha_sum;
-  for(arma::uword t = 1; t < N_TIME; ++t){
+  double res, log_denom, alpha_sum, count, prev_m;
+  bool has_prev, has_next;
+  for(arma::uword t = 0; t < N_TIME; ++t){
+    has_prev = (t > 0);
+    has_next = (t < (N_TIME - 1));
+
+    //Leave the transitions into and out of period t out of the expected
+    //counts, for every state, before any state is evaluated
     for(arma::uword m = 0; m < N_STATE; ++m){
-      res = 0.0;
-      if(t < (N_TIME - 1)){
+      if(has_next){
         e_wm[m] -= kappa_t(m, t);
-      }
-      res -= log(double(N_STATE) * eta + std::max(e_wm[m], 0.0));
-
-      if(t < (N_TIME - 1)){
-        e_wmn_t(m, m) -= kappa_t(m, t) * (kappa_t(m, t + 1) + kappa_t(m, t - 1));
-        res += kappa_t(m, t + 1) * kappa_t(m, t - 1) * log(eta + std::max(e_wmn_t(m, m),0.0) + 1);
-
-        res += (kappa_t(m, t - 1) * (1 - kappa_t(m, t + 1))
-                  + kappa_t(m, t + 1)) * log(eta + std::max(e_wmn_t(m, m), 0.0));
-
         for(arma::uword n = 0; n < N_STATE; ++n){
-          if(m != n){
-            e_wmn_t(n, m) -= kappa_t(m, t) * kappa_t(n, t + 1);
-            res += kappa_t(n, t + 1) * log(eta + std::max(e_wmn_t(n, m),0.0));
-
-            e_wmn_t(m, n) -= kappa_t(m, t) * kappa_t(n, t - 1);
-            res += kappa_t(n, t - 1) * log(eta + std::max(e_wmn_t(m, n),0.0));
-          }
+          e_wmn_t(n, m) -= kappa_t(m, t) * kappa_t(n, t + 1);
         }
-      } else { // t = T
+      }
+      if(has_prev){
         for(arma::uword n = 0; n < N_STATE; ++n){
           e_wmn_t(m, n) -= kappa_t(m, t) * kappa_t(n, t - 1);
+        }
+      }
+    }
+
+    for(arma::uword m = 0; m < N_STATE; ++m){
+      res = 0.0;
+      prev_m = has_prev ? kappa_t(m, t - 1) : 0.0;
+      if(has_next){
+        //Transition out of m, to the state of the next period. A sequence
+        //that enters m from m and leaves it for m counts one more.
+        res -= log(double(N_STATE) * eta + std::max(e_wm[m], 0.0));
+        for(arma::uword n = 0; n < N_STATE; ++n){
+          count = eta + std::max(e_wmn_t(n, m), 0.0);
+          if(n == m){
+            res += kappa_t(n, t + 1) * (prev_m * log(count + 1.0) + (1.0 - prev_m) * log(count));
+          } else {
+            res += kappa_t(n, t + 1) * log(count);
+          }
+        }
+      }
+      if(has_prev){
+        //Transition into m, from the state of the previous period
+        for(arma::uword n = 0; n < N_STATE; ++n){
           res += kappa_t(n, t - 1) * log(eta + std::max(e_wmn_t(m, n), 0.0));
         }
       }
@@ -818,22 +839,22 @@ void MMModel::updateKappa()
       res += alpha_sum;
       kappa_vec[m] = res;
     }
+
     log_denom = logSumExp(kappa_vec);
     for(arma::uword m = 0; m < N_STATE; ++m){
       kappa_t(m, t) = exp(kappa_vec[m] - log_denom);
       if(!std::isfinite(kappa_t(m, t))){
         Rcpp::stop("Kappa value became NaN.");
       }
-      if(t < (N_TIME - 1)){
+    }
+    for(arma::uword m = 0; m < N_STATE; ++m){
+      if(has_next){
         e_wm[m] += kappa_t(m, t);
-        e_wmn_t(m, m) += kappa_t(m, t) * (kappa_t(m, t + 1) + kappa_t(m, t - 1));
         for(arma::uword n = 0; n < N_STATE; ++n){
-          if(m != n){
-            e_wmn_t(n, m) += kappa_t(m, t) * kappa_t(n, t + 1);
-            e_wmn_t(m, n) += kappa_t(m, t) * kappa_t(n, t - 1);
-          }
+          e_wmn_t(n, m) += kappa_t(m, t) * kappa_t(n, t + 1);
         }
-      } else { // t = T
+      }
+      if(has_prev){
         for(arma::uword n = 0; n < N_STATE; ++n){
           e_wmn_t(m, n) += kappa_t(m, t) * kappa_t(n, t - 1);
         }
