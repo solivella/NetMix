@@ -81,6 +81,16 @@ test_that("a dyadic predictor without variation is reported before estimation", 
   ## With standard errors, which cannot be computed, it is an error; without, a warning
   expect_error(fit_uni(list(hessian = TRUE), data.dyad = flat), "Dyadic predictor without variation: z")
   expect_warning(fit_uni(data.dyad = flat), "Dyadic predictor without variation: z.*not an estimate")
+  ## Dyads that were not observed at all (no edge value, no predictor) leave the indicator of
+  ## missing values without variation: the message is about the dyads, not about the formula
+  unobserved <- d$dyad
+  unobserved[c(4, 40, 140), c("y", "z")] <- NA
+  expect_error(suppressMessages(fit_uni(list(hessian = TRUE), data.dyad = unobserved)),
+               "Indicator of missing values without variation: z_missing.*Remove those dyads from data.dyad, or use missing = \"listwise deletion\"")
+  expect_warning(suppressMessages(fit_uni(data.dyad = unobserved)),
+                 "Indicator of missing values without variation: z_missing.*not an estimate. Remove those dyads")
+  listwise <- fit_uni(list(missing = "listwise deletion"), data.dyad = unobserved)
+  expect_named(listwise$DyadCoef, "z")
 })
 
 test_that("an undirected network that lists its dyads in both directions is reported", {

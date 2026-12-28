@@ -537,6 +537,7 @@ mmsbm <- function(formula.dyad,
   
   ## Address missing data 
   miss <- .missHandle(formula.dyad, data.dyad, ctrl$missing)
+  miss_ind <- setdiff(names(miss$dat), names(data.dyad))   # indicators of missing values added here
   formula.dyad <- miss$form
   data.dyad <- miss$dat
   miss <- lapply(fams, function(f).missHandle(formula.monad[[f]], data.monad[[f]], ctrl$missing))
@@ -686,12 +687,29 @@ mmsbm <- function(formula.dyad,
   ## has an intercept for every pair of groups
   flat <- colnames(Z)[apply(Z, 2, function(z)all(z == z[1]))]
   if(length(flat) > 0){
-    flat_msg <- paste0("Dyadic predictor", if(length(flat) > 1) "s", " without variation: ", paste(flat, collapse = ", "), 
-                       ". A predictor that takes a single value cannot be told from the blockmodel")
+    ## An indicator of missing values is not a term that the user wrote. It takes a single
+    ## value when the dyads it marks are not in the model (model.frame() dropped them above)
+    flat_ind <- flat[gsub("`", "", flat, fixed = TRUE) %in% miss_ind]
+    flat <- setdiff(flat, flat_ind)
+    flat_msg <- c(if(length(flat) > 0){
+                    paste0("Dyadic predictor", if(length(flat) > 1) "s", " without variation: ", paste(flat, collapse = ", "), 
+                           ". A predictor that takes a single value cannot be told from the blockmodel", 
+                           if(ctrl$hessian) ", and standard errors cannot be computed: remove it from formula.dyad." 
+                           else ": its coefficient is not an estimate. Remove it from formula.dyad.")
+                  },
+                  if(length(flat_ind) > 0){
+                    paste0("Indicator", if(length(flat_ind) > 1) "s", " of missing values without variation: ", 
+                           paste(flat_ind, collapse = ", "), ". The dyads with missing values of ", 
+                           paste(sub("_missing$", "", flat_ind), collapse = ", "), 
+                           " are not among those in the model, which leaves out dyads with missing values in the edge variable ",
+                           "or an identifier, so the indicator that missing = \"indicator method\" adds for them takes a single value", 
+                           if(ctrl$hessian) ", and standard errors cannot be computed" else ": its coefficient is not an estimate", 
+                           ". Remove those dyads from data.dyad, or use missing = \"listwise deletion\".")
+                  })
     if(ctrl$hessian){
-      stop(flat_msg, ", and standard errors cannot be computed: remove it from formula.dyad.")
+      stop(paste(flat_msg, collapse = " "))
     }
-    warning(flat_msg, ": its coefficient is not an estimate. Remove it from formula.dyad.", call. = FALSE)
+    warning(paste(flat_msg, collapse = " "), call. = FALSE)
   }
   
   ## Modify prior means and variances to match transformed model matrix
