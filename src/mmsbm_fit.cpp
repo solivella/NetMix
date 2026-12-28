@@ -118,7 +118,10 @@ Rcpp::List mmsbm_fit(const arma::mat& z_t,
 
     // E-STEP
     Model.updatePhi();
-    if(N_STATE > 1){
+    //The states are first updated once the coefficients of every state
+    //have been fitted to their initial probabilities: before that, the
+    //initial coefficients alone would decide the state of every period
+    if((N_STATE > 1) && (iter > 0)){
       Model.updateKappa();
     }
 
