@@ -234,24 +234,25 @@ MMModel::MMModel(const arma::mat& z_t,
   //positions of the nodes observed in it, every node once
   for(arma::uword f = 0; f < fam.size(); ++f){
     const Family& fm = fam[f];
+    //The batch sizes also scale the M-step of the monadic coefficients (in
+    //full-batch fits too), by their sum: one per period, none of them zero
+    if(fm.n_nodes_batch.n_elem != ((N_TIME < 2) ? 1 : N_TIME)){
+      Rcpp::stop("Node family %d needs one batch size per time period.", static_cast<int>(f + 1));
+    }
     if(N_TIME < 2){
-      if(fm.n_nodes_batch.n_elem < 1){
-        Rcpp::stop("Batch sizes and node lists must cover every time period.");
-      }
-      if(fm.n_nodes_batch[0] > fm.N_NODE){
-        Rcpp::stop("The batch of node family %d is larger than its number of nodes.", static_cast<int>(f + 1));
+      if((fm.n_nodes_batch[0] < 1) || (fm.n_nodes_batch[0] > fm.N_NODE)){
+        Rcpp::stop("The batch of node family %d is empty or larger than its number of nodes.", static_cast<int>(f + 1));
       }
       continue;
     }
-    if((fm.n_nodes_batch.n_elem < N_TIME) || (fm.n_nodes_time.n_elem < N_TIME)
-         || (fm.node_id_period.n_elem < N_TIME)){
+    if((fm.n_nodes_time.n_elem < N_TIME) || (fm.node_id_period.n_elem < N_TIME)){
       Rcpp::stop("Batch sizes and node lists must cover every time period.");
     }
     arma::uvec listed(fm.N_NODE, arma::fill::zeros);
     for(arma::uword t = 0; t < N_TIME; ++t){
       const arma::uvec& ids = fm.node_id_period[t];
-      if(fm.n_nodes_batch[t] > fm.n_nodes_time[t]){
-        Rcpp::stop("The batch of time period %d of node family %d is larger than its number of nodes.",
+      if((fm.n_nodes_batch[t] > fm.n_nodes_time[t]) || ((fm.n_nodes_batch[t] < 1) && (fm.n_nodes_time[t] > 0))){
+        Rcpp::stop("The batch of time period %d of node family %d is empty or larger than its number of nodes.",
                    static_cast<int>(t + 1), static_cast<int>(f + 1));
       }
       if(ids.n_elem != fm.n_nodes_time[t]){
