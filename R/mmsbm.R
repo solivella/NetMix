@@ -113,12 +113,12 @@
 #'                       (as the rows of \code{MonadCoef} are named; \code{"(Intercept)"} for the intercept); a named vector sets the same 
 #'                       value in every group and hidden Markov state. Predictors that are not named get the default, also 
 #'                       when a single value is given with a name. The indicators of missing values added by \code{missing = "indicator method"} 
-#'                       get the default unless they are named. Defaults to a common prior mean of 0.0 for all monadic coefficients. Set per family.}            
+#'                       have prior mean 0 and variance 1 unless they are named. Defaults to a common prior mean of 0.0 for all monadic coefficients. Set per family.}            
 #'        \item{var_beta}{See \code{mu_beta}. Defaults to a single common prior variance of 5.0 for all (standardized) monadic coefficients. Set per family.}
 #'        \item{mu_gamma}{Either a single numeric value, in which case the same prior mean is applied to all dyadic coefficients, or
 #'                        a named vector of numeric values (with names corresponding to the name of the variable 
 #'                       for which a prior mean is being set). Predictors that are not named get the default, also when a single value 
-#'                       is given with a name, and so do indicators of missing values unless they are named.
+#'                       is given with a name; indicators of missing values have prior mean 0 and variance 1 unless they are named.
 #'                       Defaults to a common prior mean of 0.0 for all dyadic coefficients.}
 #'        \item{var_gamma}{See \code{mu_gamma}. Defaults to a single common prior variance of 5.0 for all (standardized) dyadic coefficients.}
 #'        \item{eta}{Numeric positive value. Concentration hyper-parameter for HMM. Defaults to the number of time periods divided by
@@ -468,12 +468,15 @@ mmsbm <- function(formula.dyad,
   
   ## Modify prior means and variances to match transformed model matrix
   ## (predictors without a value of their own get the default of the control)
+  ## (the indicators of missing values keep the prior they have in 0.2.0.4: mean 0, variance 1)
+  indicator_default <- c(mu_gamma = 0.0, var_gamma = 1.0, mu_beta = 0.0, var_beta = 1.0)
   for(nm in c("mu_gamma", "var_gamma")){
-    ctrl[[nm]] <- .transf_muvar(ctrl[[nm]], ctrl$prior_default[[nm]], FALSE, Z, what = nm)
+    ctrl[[nm]] <- .transf_muvar(ctrl[[nm]], ctrl$prior_default[[nm]], FALSE, Z, what = nm, default_missing = indicator_default[[nm]])
   }
   for(nm in c("mu_beta", "var_beta")){
     ctrl[[nm]] <- lapply(fams, function(f){
-      .transf_muvar(ctrl[[nm]][[f]], ctrl$prior_default[[nm]], TRUE, X[[f]], K[f], n.hmmstates, .famLabel(nm, f, n_fam))
+      .transf_muvar(ctrl[[nm]][[f]], ctrl$prior_default[[nm]], TRUE, X[[f]], K[f], n.hmmstates, .famLabel(nm, f, n_fam),
+                    default_missing = indicator_default[[nm]])
     })
   }
   ## The blockmodel is handled with receiver blocks along rows, and transposed on return

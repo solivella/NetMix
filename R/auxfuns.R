@@ -89,14 +89,17 @@
 }
 
 #' @rdname auxfuns
-.transf_muvar <- function(orig, default, is_array, des.mat, nblock=NULL, nstate=NULL, what="prior"){
-  ## Every coefficient starts from the default
+.transf_muvar <- function(orig, default, is_array, des.mat, nblock=NULL, nstate=NULL, what="prior", default_missing = default){
+  ## Every coefficient starts from the default; the indicators of missing values from theirs
+  is_missing <- grepl("_missing$", colnames(des.mat))
   if(is_array){
     tmp <- array(default, c(ncol(des.mat), nblock, nstate))
     rownames(tmp) <- colnames(des.mat)
+    tmp[is_missing,,] <- default_missing
   } else {
     tmp <- array(default, ncol(des.mat))
     names(tmp) <- colnames(des.mat)
+    tmp[is_missing] <- default_missing
   }
   given <- if(is_array && !is.null(dim(orig))) rownames(orig) else names(orig)
   if(is.null(given)){
