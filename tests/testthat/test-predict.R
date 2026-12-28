@@ -305,6 +305,14 @@ test_that("the argument names of the earlier bipartite methods are not dropped i
                    simulate(fit, nsim = 2, seed = 4, new.data.monad = shifted))
   expect_error(predict(fit, new.data.monad = shifted, new.data.monad1 = shifted[[1]]), "given more than once")
   expect_error(predict(test_fit("uni_static"), new.data.monad2 = shifted[[2]]), "a family of nodes that the model does not have")
+  ## An earlier name passed as NULL is not given
+  expect_identical(predict(fit, new.data.monad = shifted, new.data.monad1 = NULL, new.data.monad2 = NULL, type = "mm"), expected)
+  expect_identical(predict(fit, new.data.monad1 = NULL, new.data.monad2 = shifted[[2]], type = "mm"),
+                   predict(fit, new.data.monad = list(NULL, shifted[[2]]), type = "mm"))
+  uni <- test_fit("uni_static")
+  uni_monad <- transform(test_data("uni_static")$monad, x = x + 1)
+  expect_identical(predict(uni, new.data.monad1 = uni_monad, new.data.monad2 = NULL, type = "mm"),
+                   predict(uni, new.data.monad = uni_monad, type = "mm"))
   ## Any other named argument is reported
   expect_warning(predict(fit, new.data.mond = shifted, type = "mm"), "predict\\(\\) does not use.*new.data.mond")
   expect_warning(simulate(fit, seed = 4, parametric_mm = TRUE), "simulate\\(\\) does not use.*parametric_mm")

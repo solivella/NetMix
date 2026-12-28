@@ -689,7 +689,8 @@
 .newMonad <- function(object, new.data.monad, dots = list(), caller = "predict()"){
   n_fam <- .nfam(object)
   old <- c("new.data.monad1", "new.data.monad2")
-  given <- intersect(old, names(dots))
+  ## (one that is passed as NULL, as a wrapper that always names both would, is not given)
+  given <- intersect(old, names(dots)[!vapply(dots, is.null, TRUE)])
   if(length(given) > 0){
     if(!is.null(new.data.monad)){
       stop("New monadic data are given more than once: as 'new.data.monad' and as '", paste(given, collapse = "', '"), "'.")
