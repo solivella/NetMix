@@ -49,8 +49,12 @@
   }
   temp_res <- vector("list", periods)
   for(i in 1:periods){
-    if(!ctrl$init_gibbs) {
-      mn <- ncol(soc_mats[[i]])
+    mn <- ncol(soc_mats[[i]])
+    if(mn <= n.blocks[1]){
+      ## Nothing to cluster in a period with no more nodes than blocks: one node per block
+      MixedMembership <- t(.transf(diag(n.blocks[1])[seq_len(mn), , drop = FALSE]))
+      dimnames(MixedMembership) <- list(1:n.blocks[1], colnames(soc_mats[[i]]))
+    } else if(!ctrl$init_gibbs) {
       if(directed){
         D_o <- 1/sqrt(.rowSums(soc_mats[[i]], mn, mn) + 1)
         D_i <- 1/sqrt(.colSums(soc_mats[[i]], mn, mn) + 1)

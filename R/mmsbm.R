@@ -522,10 +522,17 @@ mmsbm <- function(formula.dyad,
           return(x)
         })
       }
-      state_init <- fitted(kmeans(x = dyad_time,
-                                  centers = n.hmmstates,
-                                  iter.max = 15,
-                                  nstart = 15), "classes")
+      ## k-means needs more distinct periods than states; with fewer (e.g. two periods and
+      ## two states), every distinct period starts in a state of its own
+      period_key <- apply(dyad_time, 1, paste, collapse = " ")
+      if(length(unique(period_key)) > n.hmmstates){
+        state_init <- fitted(kmeans(x = dyad_time,
+                                    centers = n.hmmstates,
+                                    iter.max = 15,
+                                    nstart = 15), "classes")
+      } else {
+        state_init <- match(period_key, unique(period_key))
+      }
       kappa_internal <- model.matrix(~ factor(state_init, 1:n.hmmstates) - 1)
       kappa_internal <- .transf(kappa_internal)
       ctrl$kappa_init_t <- t(kappa_internal)
