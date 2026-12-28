@@ -62,6 +62,22 @@ test_that("getZ() draws one group per column, with the given probabilities", {
   expect_equal(rowMeans(draws), c(0.2, 0.5, 0.3), tolerance = 0.1)
 })
 
+test_that("getZ() stays inside its matrix whatever the probabilities are", {
+  ## Columns that sum to less than one: a draw above the sum takes the last group, and
+  ## is not written to the next column
+  set.seed(9)
+  draws <- getZ(matrix(c(0.2, 0.3), 2, 2000))
+  expect_true(all(colSums(draws) == 1))
+  expect_gt(mean(draws[2, ]), 0.7)
+  ## Columns that are not finite get no draw, and leave the other columns alone
+  set.seed(1)
+  expect_silent(draws <- getZ(matrix(c(0.5, 0.5, NaN, NaN, 0.2, 0.8, NaN, NaN), 2)))
+  expect_identical(colSums(draws), c(1, 0, 1, 0))
+  ## The other columns take the draws they would take without them
+  set.seed(1)
+  expect_identical(draws[, c(1, 3)], getZ(matrix(c(0.5, 0.5, 0, 1, 0.2, 0.8, 0, 1), 2))[, c(1, 3)])
+})
+
 test_that("alphaLBound() is the negative log posterior of the monadic coefficients", {
   set.seed(1)
   x_t <- rbind(1, rnorm(5))

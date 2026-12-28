@@ -99,3 +99,18 @@ test_that("listwise deletion drops incomplete nodes and dyads", {
   expect_identical(nrow(fit$dyadic.data), nrow(dyad) - 2L)
   expect_named(fit$DyadCoef, "z")
 })
+
+test_that("under listwise deletion, new nodes with missing predictors have missing predictions and simulated edges", {
+  d <- test_data("uni_static")
+  monad <- d$monad
+  monad$x[c(2, 9)] <- NA
+  fit <- suppressWarnings(fit_missing(~ x, monad, missing = "listwise deletion"))
+  affected <- (d$dyad$sender %in% monad$node[c(2, 9)]) | (d$dyad$receiver %in% monad$node[c(2, 9)])
+  pred <- predict(fit, new.data.dyad = d$dyad, new.data.monad = monad, type = "response")
+  expect_identical(is.na(pred), affected)
+  sims <- suppressWarnings(simulate(fit, nsim = 3, seed = 1, new.data.dyad = d$dyad, new.data.monad = monad))
+  for(y in sims){
+    expect_identical(is.na(y), affected)
+    expect_true(all(y[!affected] %in% c(0, 1)))
+  }
+})

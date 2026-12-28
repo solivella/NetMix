@@ -146,9 +146,16 @@ simulate.mmsbm <- function(object,
       eta_dyad[i] <- z[,i] %*% object$BlockModel %*% w[,i]
     }
     eta_dyad <- eta_dyad + c(dyad$X %*% gamma)
+    ## A node whose mixed-membership is missing (missing predictor values in new monadic data
+    ## of a model fitted by listwise deletion) instantiates no group: no edge is simulated
+    no_group <- (colSums(z) == 0) | (colSums(w) == 0)
     
     probs <- plogis(eta_dyad)
-    res_int  <- rbinom(length(probs), trials, probs)
+    if(!any(no_group)){
+      return(rbinom(length(probs), trials, probs))
+    }
+    res_int <- rep(NA_integer_, length(probs))
+    res_int[!no_group] <- rbinom(sum(!no_group), rep_len(trials, length(probs))[!no_group], probs[!no_group])
     return(res_int)
   })
   if(!is.null(seed)){

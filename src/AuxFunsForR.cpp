@@ -58,7 +58,16 @@ Rcpp::IntegerMatrix getZ(Rcpp::NumericMatrix pi_mat)
       acc += pi_mat(j, i);
       cprob[j] = acc;
     }
+    //Probabilities that are not finite have no draw: the column stays at zero
+    if(!R_FINITE(acc)){
+      continue;
+    }
     bloc = findInterval(&(cprob[0]), NROW, u, FALSE, FALSE, 0, &mflag);
+    //A column that sums to less than one by rounding can leave the draw above its last
+    //cumulative probability
+    if(bloc >= NROW){
+      bloc = NROW - 1;
+    }
     res(bloc, i) = 1;
   }
   return(res);
