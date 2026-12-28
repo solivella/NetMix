@@ -18,8 +18,10 @@
 #'     every time period in the monadic data (the new data, if given) is taken to come after the last period used in 
 #'     estimation, whatever its label: the first of them one step of the hidden Markov chain after that last period, 
 #'     the second two steps after it, and so on. Periods are taken in increasing order (in the order in which they appear if they are 
-#'     character strings or factors that are not ordered), over the data of both families of nodes in bipartite networks. As in estimation, 
-#'     gaps between the labels of periods are ignored. \code{\link{simulate.mmsbm}} counts steps in the same way.
+#'     character strings or factors that are not ordered). As in estimation, gaps between the labels of periods are ignored. 
+#'     In bipartite networks, periods are counted over the new data of both families of nodes; if new data are given for 
+#'     one family only, the nodes of the other family keep the time periods of the estimated model, which are not forecast. 
+#'     \code{\link{simulate.mmsbm}} counts steps in the same way.
 #' @param type Character string. The default is to use the linear predictor of edges. The alternative
 #'     "response" returns predicted probabilities. The alternative "mm" returns predicted mixed-membership vectors.
 #' @param samples Integer. If larger than 1, number of predictions based on as many draws of the monadic and dyadic
@@ -88,9 +90,17 @@ predict.mmsbm <- function(object,
   beta <- lapply(fams, function(f){
     .coefDraws(.fam(object, "MonadCoef", f), .fam(object, "vcov_monad", f), samples)
   })
-  kappa <- .predKappa(object, lapply(monad, function(m)m$data[,m$tid]), if(forecast) "all" else "none")
+  ## Hidden Markov state probabilities of every period. With forecast = TRUE the periods that
+  ## are forecast are those of the new monadic data: a family of nodes without new data keeps
+  ## the periods of the model, and the probabilities estimated for them (without any new data, 
+  ## every period of the data used in estimation is forecast)
+  times <- lapply(monad, function(m)m$data[,m$tid])
+  is_new <- !vapply(new.data.monad, is.null, TRUE)
+  ahead <- forecast & (is_new | !any(is_new))
+  kappa <- list(if(any(!ahead)) .predKappa(object, times[!ahead], "none"),
+                if(any(ahead)) .predKappa(object, times[ahead], "all"))
   p <- lapply(fams, function(f){
-    kappa_f <- kappa[,as.character(monad[[f]]$data[,monad[[f]]$tid]), drop = FALSE]
+    kappa_f <- kappa[[ahead[f] + 1L]][,as.character(times[[f]]), drop = FALSE]
     lapply(beta[[f]], function(b){
       .e.pi(.compute.alpha(monad[[f]]$X, b), kappa_f, monad[[f]]$C_mat)
     })
