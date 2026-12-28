@@ -9,7 +9,7 @@ importFrom("Rcpp", "evalCpp")
 importFrom("stats", "as.formula", "coef", "complete.cases",
              "fitted", "kmeans", "lm.fit", "median", "model.frame",
              "model.matrix", "model.response", "na.omit", "optimHess", "plogis",
-             "predict", "quantile", "rbinom", "rgamma",
+             "predict", "qlogis", "quantile", "rbinom", "rgamma",
              "rmultinom", "rnorm", "sd", "simulate", "terms", "update")
 importFrom("utils", "getS3method","head")
 importClassesFrom(Matrix)
