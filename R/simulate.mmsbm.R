@@ -137,6 +137,12 @@ simulate.mmsbm <- function(object,
                                         return(rep(NA_real_, n_blk))
                                       }
                                       res <- rgamma(n_blk, alpha, 1)
+                                      ## With very small concentrations every draw can underflow to zero.
+                                      ## In that limit the node belongs to a single group, which is drawn
+                                      ## with probabilities proportional to the concentrations
+                                      if((sum(res) == 0) && any(alpha > 0)){
+                                        res[sample.int(n_blk, 1, prob = alpha)] <- 1
+                                      }
                                       res/sum(res)}),
                               nrow = n_blk)})
       pi.states <- lapply(1:n_states,
@@ -151,7 +157,8 @@ simulate.mmsbm <- function(object,
     
     eta_dyad <- .blockTerm(z, w, object$BlockModel) + c(dyad$X %*% gamma)
     ## A node whose mixed-membership is missing (missing predictor values in new monadic data
-    ## of a model fitted by listwise deletion) instantiates no group: no edge is simulated
+    ## of a model fitted by listwise deletion, or concentrations that are all zero or not
+    ## finite) instantiates no group: no edge is simulated
     no_group <- (colSums(z) == 0) | (colSums(w) == 0)
     
     probs <- plogis(eta_dyad)

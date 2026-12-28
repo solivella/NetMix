@@ -96,3 +96,13 @@ test_that("simulate() says which period labels it takes as later periods", {
                  "taken to follow its last one \\(fourth\\), in this order: fifth")
   expect_length(sims[[1]], nrow(new_dyad))
 })
+
+test_that("new nodes with very small concentrations get a group, and simulated ties", {
+  fit <- test_fit("uni_static")
+  d <- test_data("uni_static")
+  ## Intercepts so low that every gamma draw behind a membership vector underflows to zero
+  fit$MonadCoef[1, , ] <- fit$MonadCoef[1, , ] - 30
+  expect_warning(sims <- simulate(fit, nsim = 3, seed = 1, new.data.dyad = d$dyad, new.data.monad = d$monad), NA)
+  expect_false(anyNA(unlist(sims)))
+  expect_true(all(unlist(sims) %in% c(0, 1)))
+})
