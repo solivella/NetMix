@@ -131,3 +131,43 @@ test_that("a model of a single period with many groups does not try every order 
   expect_identical(dim(fit$MixedMembership), c(11L, 20L))
   expect_identical(dim(fit$BlockModel), c(11L, 11L))
 })
+
+test_that("controls have their documented defaults for one-mode and for bipartite models", {
+  control <- NetMix:::.mmsbmControl
+  one_mode <- control(list(), 2, 1, TRUE, FALSE)
+  bipartite <- control(list(), c(2, 3), 1, TRUE, TRUE)
+  shared <- list(spectral = TRUE, init_gibbs = FALSE, threads = 1, alpha = 1, delay = 1,
+                 missing = "indicator method", vi_iter = 500, hessian = TRUE, se_sim = 10,
+                 dyad_vcov_samp = 100, opt_iter = 1e4, assortative = TRUE, mu_block = c(5, -5),
+                 var_block = c(5, 5), mu_gamma = 0, var_gamma = 5, eta = 1, permute = TRUE,
+                 conv_tol = 1e-3, verbose = FALSE, opt_restart = FALSE, phi_shuffle = FALSE,
+                 init_nstarts = c(5, 5), init_vi_iter = 1e4, init_conv_tol = 1e-3, init_svi = TRUE,
+                 init_parallel = FALSE)
+  for(nm in names(shared)){
+    expect_identical(one_mode[[nm]], shared[[nm]], info = paste("one-mode,", nm))
+    expect_identical(bipartite[[nm]], shared[[nm]], info = paste("bipartite,", nm))
+  }
+  ## One-mode models: stochastic inference on batches of 5% of the nodes, initial coefficients
+  ## and blockmodel drawn from their priors
+  expect_true(one_mode$svi)
+  expect_identical(one_mode$batch_size, list(0.05))
+  expect_identical(one_mode$forget_rate, 0.75)
+  expect_false(one_mode$beta_init_ols)
+  expect_false(one_mode$b_init_mm)
+  expect_identical(one_mode[c("mu_beta", "var_beta")], list(mu_beta = list(0), var_beta = list(5)))
+  ## Bipartite models: full batch, initial coefficients and blockmodel from the initial memberships
+  expect_false(bipartite$svi)
+  expect_identical(bipartite$batch_size, list(1, 1))
+  expect_identical(bipartite$init_batch_size, list(1, 1))
+  expect_identical(bipartite$forget_rate, 0)
+  expect_true(bipartite$beta_init_ols)
+  expect_true(bipartite$b_init_mm)
+  expect_identical(bipartite[c("mu_beta", "var_beta")], list(mu_beta = list(0, 0), var_beta = list(5, 5)))
+  ## Stochastic inference asked for in a bipartite model uses the same batches as one-mode models
+  expect_identical(control(list(svi = TRUE), c(2, 3), 1, TRUE, TRUE)$batch_size, list(0.05, 0.05))
+  ## Several hidden Markov states: initial memberships from the Gibbs sampler, for every model
+  expect_true(control(list(), 2, 2, TRUE, FALSE)$init_gibbs)
+  expect_true(control(list(), c(2, 3), 2, TRUE, TRUE)$init_gibbs)
+  ## A disassortative model switches the prior means of the blockmodel
+  expect_identical(control(list(assortative = FALSE), 2, 1, TRUE, FALSE)$mu_block, c(-5, 5))
+})

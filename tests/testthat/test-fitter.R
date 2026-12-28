@@ -112,3 +112,66 @@ test_that("mmsbm_fit() needs one batch per period, neither empty nor larger than
   args$control$batch_size <- list(c(4, 4, 4))
   expect_error(do.call(mmsbm_fit, args), "Node family 1 needs one batch size per time period")
 })
+
+test_that("mmsbm_fit() returns the posterior mode of the blockmodel when the groups are known", {
+  ## 24 nodes held in one of three groups with (practical) certainty and no predictors: given
+  ## the groups, every entry of the blockmodel is the intercept of a logistic regression on the
+  ## dyads of its pair of groups, with a normal prior (mean 5 on the diagonal and -5 off it,
+  ## variance 5). In an undirected network a dyad counts for its pair of groups whichever of
+  ## its two nodes is listed first.
+  n <- 24
+  k <- 3
+  set.seed(3)
+  group <- sample(rep(seq_len(k), each = n / k))
+  prob <- matrix(c(0.7, 0.3, 0.15, 0.3, 0.6, 0.4, 0.15, 0.4, 0.8), k, k)
+  mm <- matrix(1e-6, k, n)
+  mm[cbind(group, seq_len(n))] <- 1 - (k - 1) * 1e-6
+  prior_mean <- matrix(-5, k, k)
+  diag(prior_mean) <- 5
+  mode_of <- function(successes, dyads, mean){
+    stats::uniroot(function(b)successes - dyads * plogis(b) - (b - mean) / 5, c(-20, 20), tol = 1e-10)$root
+  }
+  for(directed in c(FALSE, TRUE)){
+    pairs <- if(directed) as.matrix(expand.grid(seq_len(n), seq_len(n))) else t(utils::combn(n, 2))
+    pairs <- pairs[pairs[, 1] != pairs[, 2], ]
+    n_dyad <- nrow(pairs)
+    y <- rbinom(n_dyad, 1, prob[cbind(group[pairs[, 1]], group[pairs[, 2]])])
+    res <- mmsbm_fit(z_t = matrix(0, 1, n_dyad), x_t = list(matrix(1, 1, n)), y = as.numeric(y),
+                     trials = rep(1, n_dyad), time_id_dyad = rep(0, n_dyad), time_id_node = list(rep(0, n)),
+                     nodes_per_period = list(n), node_id_dyad = pairs - 1,
+                     node_id_period = list(list(seq_len(n) - 1L)),
+                     mu_b = prior_mean, var_b = matrix(5, k, k),
+                     mu_beta = list(array(0, c(1, k, 1))), var_beta = list(array(5, c(1, k, 1))),
+                     mu_gamma = numeric(0), var_gamma = numeric(0), pi_init = list(mm),
+                     kappa_init_t = matrix(1, 1, 1), b_init_t = matrix(0, k, k),
+                     beta_init = list(array(0, c(1, k, 1))), gamma_init = 0,
+                     control = list(blocks = k, states = 1, times = 1, directed = directed, opt_iter = 1e4,
+                                    threads = 1, eta = 1, forget_rate = 0, delay = 1, verbose = FALSE,
+                                    vi_iter = 300, svi = FALSE, conv_tol = 1e-5, opt_restart = FALSE,
+                                    phi_shuffle = FALSE, batch_size = list(n), node_est = list(rep(0, n))))
+    ## Groups of the sender and of the receiver of every dyad (of its two nodes, in increasing
+    ## order, when the network is undirected)
+    g_send <- group[pairs[, 1]]
+    g_rec <- group[pairs[, 2]]
+    if(!directed){
+      first <- pmin(g_send, g_rec)
+      g_rec <- pmax(g_send, g_rec)
+      g_send <- first
+    }
+    expected <- matrix(NA, k, k)
+    for(g in seq_len(k)){
+      for(h in seq_len(k)){
+        in_pair <- (g_send == g) & (g_rec == h)
+        if(directed || (g <= h)){
+          ## Receiver groups along rows, as mmsbm_fit() returns the blockmodel
+          expected[h, g] <- mode_of(sum(y[in_pair]), sum(in_pair), prior_mean[h, g])
+          if(!directed){
+            expected[g, h] <- expected[h, g]
+          }
+        }
+      }
+    }
+    expect_true(as.logical(res$converged), info = paste("directed:", directed))
+    expect_lt(max(abs(res$BlockModel - expected)), 0.01, label = paste("distance to the posterior mode, directed:", directed))
+  }
+})

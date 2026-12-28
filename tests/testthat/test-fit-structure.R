@@ -195,6 +195,28 @@ test_that("the blockmodel is oriented as the group indicators: senders along row
   }
 })
 
+test_that("a one-mode blockmodel has the ties sent by a group along its row", {
+  ## Planted blockmodel that is not symmetric: the first group sends ties to the second far more
+  ## often than the second to the first. The tie rates between the groups that the senders and
+  ## the receivers of the dyads instantiate are computed from the group indicators alone.
+  d <- sim_onemode(n = 24, block = rbind(c(2.5, 0), c(-3, 0.5)), seed = 21)
+  fit <- mmsbm(y ~ 1, ~ x, senderID = "sender", receiverID = "receiver", nodeID = "node",
+               data.dyad = d$dyad, data.monad = d$monad, n.blocks = 2,
+               mmsbm.control = list(seed = 123, svi = FALSE, hessian = FALSE))
+  rate <- matrix(NA, 2, 2)
+  for(g in 1:2){
+    for(h in 1:2){
+      w <- fit$SenderPhi[g, ] * fit$ReceiverPhi[h, ]
+      rate[g, h] <- sum(w * fit$Y) / sum(w)
+    }
+  }
+  ## The two groups are told apart, and the two directions between them differ
+  expect_gt(mm_cor(fit$MixedMembership, d$truth), 0.8)
+  expect_gt(abs(rate[1, 2] - rate[2, 1]), 0.2)
+  expect_lt(max(abs(plogis(fit$BlockModel) - rate)), 0.1)
+  expect_gt(max(abs(plogis(t(fit$BlockModel)) - rate)), 0.2)
+})
+
 test_that("fits with the same seed are identical, and the seed is returned", {
   args <- test_call("uni_static", list(hessian = FALSE))
   fit1 <- do.call(mmsbm, args)

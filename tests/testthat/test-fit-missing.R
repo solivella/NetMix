@@ -77,6 +77,21 @@ test_that("missing values of a dyadic predictor are handled in the same way", {
   expect_equal(pred, predict(fit)[1:10], tolerance = 1e-10)
 })
 
+test_that("indicators of missing values have prior variance one unless they are named", {
+  monad <- monad_with_missing()
+  fit <- fit_missing(~ x + w, monad)
+  ## The same model with the indicator under a name that the indicator method does not know:
+  ## it then has the prior of any other predictor (variance 5) unless one is given for it
+  by_hand <- transform(monad, flag = as.numeric(is.na(x)), x = ifelse(is.na(x), 0, x))
+  with_one <- fit_missing(~ x + w + flag, by_hand, var_beta = c(flag = 1))
+  with_default <- fit_missing(~ x + w + flag, by_hand)
+  expect_equal(unname(fit$MonadCoef), unname(with_one$MonadCoef), tolerance = 1e-8)
+  expect_gt(max(abs(unname(fit$MonadCoef) - unname(with_default$MonadCoef))), 1e-4)
+  ## An indicator that is named gets the prior given for it
+  named <- fit_missing(~ x + w, monad, var_beta = c(x_missing = 5))
+  expect_equal(unname(named$MonadCoef), unname(with_default$MonadCoef), tolerance = 1e-8)
+})
+
 test_that("a transformation that cannot take the zeros of the indicator method is refused", {
   monad <- monad_with_missing()
   monad$x <- abs(monad$x) + 1

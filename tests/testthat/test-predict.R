@@ -204,10 +204,16 @@ test_that("predictions for bipartite networks take new data for either family", 
 
 test_that("forecasts of bipartite models count steps over the families that have new data", {
   fit <- test_fit("bi_dynamic")
+  ## Transition probabilities under which one and two steps of the chain differ, whatever was
+  ## estimated (the methods read them from the fitted object)
+  fit$TransitionKernel[] <- c(0.9, 0.2, 0.1, 0.8)
   d <- test_data("bi_dynamic")
   senders <- transform(d$monad[[1]][d$monad[[1]]$time == 3, ], time = 4)
   receivers <- transform(d$monad[[2]][d$monad[[2]]$time == 3, ], time = 4)
   step1 <- c(fit$Kappa[, "3"] %*% fit$TransitionKernel)
+  step2 <- c(step1 %*% fit$TransitionKernel)
+  expect_gt(max(abs(mm_by_hand(fit$MonadCoef1, senders$x, matrix(step1, 2, nrow(senders))) -
+                      mm_by_hand(fit$MonadCoef1, senders$x, matrix(step2, 2, nrow(senders))))), 1e-3)
   expected <- mm_by_hand(fit$MonadCoef1, senders$x, matrix(step1, 2, nrow(senders)))
 
   both <- predict(fit, new.data.monad = list(senders, receivers), type = "mm", forecast = TRUE)
@@ -221,7 +227,6 @@ test_that("forecasts of bipartite models count steps over the families that have
   ## Families that list different new periods: steps are counted over both
   later <- rbind(transform(receivers, time = 5), receivers)
   mixed <- predict(fit, new.data.monad = list(transform(senders, time = 5), later), type = "mm", forecast = TRUE)
-  step2 <- c(step1 %*% fit$TransitionKernel)
   expect_equal(mixed$MixedMembership1, mm_by_hand(fit$MonadCoef1, senders$x, matrix(step2, 2, nrow(senders))),
                tolerance = 1e-10, ignore_attr = TRUE)
 })
