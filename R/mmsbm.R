@@ -713,9 +713,8 @@ mmsbm <- function(formula.dyad,
   })
   
   ## Add other names. Columns of Kappa follow the order in which periods first appear in
-  ## the dyadic data. Those of one-mode models are still named after the order of periods
-  ## in the monadic data, as earlier versions of the package did
-  colnames(fit[["Kappa"]]) <- if(bipartite) ut else unique(mfm[[1]][,"(tid)"])
+  ## the dyadic data
+  colnames(fit[["Kappa"]]) <- ut
   block_names <- lapply(fams, function(f)paste(if(bipartite) paste(f, "Group") else "Group", 1:K[f]))
   dimnames(fit[["BlockModel"]]) <- block_names[fam_of_role]
   dimnames(fit[["TransitionKernel"]]) <- replicate(2,paste("State",1:n.hmmstates), simplify = FALSE)
