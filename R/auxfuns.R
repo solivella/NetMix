@@ -59,7 +59,7 @@
   nm <- lapply(nm, as.matrix)
   rnames <- unique(unlist(lapply(nm, rownames)))
   mat <- matrix(NA, nrow = length(rnames), ncol = length(nm), 
-                dimnames = list(rnames, 1:length(nm)))
+                dimnames = list(rnames, seq_along(nm)))
   for (x in seq_along(nm)) {
     mat[rownames(nm[[x]]), x] <- nm[[x]]
   }

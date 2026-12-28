@@ -270,10 +270,11 @@ gof.mmsbm <- function(x,
                             edge_net(x_sub[x_sub[,3]==y, c(1,2)])
                           })
                  })
-  el_obs_list <- split.data.frame(el_obs, el_obs[,3])
-  net_obs <- lapply(el_obs_list,
+  ## One observed network per time period, as for the simulated ones: a period without ties
+  ## is a network without edges
+  net_obs <- lapply(sort(unique(obs_dyad[,3])),
                     function(y){
-                      edge_net(y[,c(1, 2)])
+                      edge_net(el_obs[el_obs[,3]==y, c(1, 2)])
                     })
   ## Compute for simulated nets
   sim_stats_l <- lapply(gof_stat, gof_getter, nets = unlist(nets_sim, recursive = FALSE))
