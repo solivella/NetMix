@@ -47,8 +47,8 @@ mmsbm_fit(
 nodes of the sender family, and the second column nodes of the receiver family.}
 
 \item{node_id_period}{List, one element per node family; each element is a list of integer vectors with the
-zero-based identifiers of the nodes observed in each time period (every node of the period once; checked, 
-when there are several periods, before estimation starts).}
+zero-based identifiers of the nodes observed in each time period (every node of the period once; checked
+before estimation starts).}
 
 \item{mu_b}{Numeric matrix; matrix of prior means for elements in blockmodel matrix. Receiver blocks along rows.}
 

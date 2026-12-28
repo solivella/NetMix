@@ -229,21 +229,14 @@ MMModel::MMModel(const arma::mat& z_t,
   }
 
   //The batch sampler draws nodes by position, without checking what
-  //it is given: with a single period, among all nodes; with several,
-  //among those listed for each period, which must be the zero-based
-  //positions of the nodes observed in it, every node once
+  //it is given: among those listed for each period, which must be the
+  //zero-based positions of the nodes observed in it, every node once
   for(arma::uword f = 0; f < fam.size(); ++f){
     const Family& fm = fam[f];
     //The batch sizes also scale the M-step of the monadic coefficients (in
     //full-batch fits too), by their sum: one per period, none of them zero
-    if(fm.n_nodes_batch.n_elem != ((N_TIME < 2) ? 1 : N_TIME)){
+    if(fm.n_nodes_batch.n_elem != N_TIME){
       Rcpp::stop("Node family %d needs one batch size per time period.", static_cast<int>(f + 1));
-    }
-    if(N_TIME < 2){
-      if((fm.n_nodes_batch[0] < 1) || (fm.n_nodes_batch[0] > fm.N_NODE)){
-        Rcpp::stop("The batch of node family %d is empty or larger than its number of nodes.", static_cast<int>(f + 1));
-      }
-      continue;
     }
     if((fm.n_nodes_time.n_elem < N_TIME) || (fm.node_id_period.n_elem < N_TIME)){
       Rcpp::stop("Batch sizes and node lists must cover every time period.");
@@ -952,21 +945,15 @@ void MMModel::sampleDyads(arma::uword iter)
 {
   // Sample nodes for stochastic variational update (batch sizes
   // and node lists were checked when the model was built)
-  if(N_TIME < 2){
+  arma::uvec node_batch_t;
+  std::vector<arma::uword> ind(fam.size(), 0);
+  for(arma::uword t = 0; t < N_TIME; ++t){
     for(arma::uword f = 0; f < fam.size(); ++f){
-      fam[f].node_batch = arma::randperm(fam[f].N_NODE, fam[f].n_nodes_batch[0]);
-    }
-  } else { // N_TIME  >= 2
-    arma::uvec node_batch_t;
-    std::vector<arma::uword> ind(fam.size(), 0);
-    for(arma::uword t = 0; t < N_TIME; ++t){
-      for(arma::uword f = 0; f < fam.size(); ++f){
-        Family& fm = fam[f];
-        node_batch_t = arma::randperm(fm.n_nodes_time[t], fm.n_nodes_batch[t]);
-        for(arma::uword p = 0; p < fm.n_nodes_batch[t]; ++p){
-          fm.node_batch[ind[f]] = fm.node_id_period[t][node_batch_t[p]];
-          ++ind[f];
-        }
+      Family& fm = fam[f];
+      node_batch_t = arma::randperm(fm.n_nodes_time[t], fm.n_nodes_batch[t]);
+      for(arma::uword p = 0; p < fm.n_nodes_batch[t]; ++p){
+        fm.node_batch[ind[f]] = fm.node_id_period[t][node_batch_t[p]];
+        ++ind[f];
       }
     }
   }

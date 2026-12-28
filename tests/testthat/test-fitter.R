@@ -1,14 +1,13 @@
 ## mmsbm_fit(), the interface to the estimation routine, called directly on a small
 ## one-mode model of two periods without predictors
 
-## Arguments of mmsbm_fit() for eight nodes in two groups observed in two periods
-fitter_args <- function(svi = TRUE){
+## Arguments of mmsbm_fit() for eight nodes in two groups observed in two periods (or in one)
+fitter_args <- function(svi = TRUE, n_periods = 2){
   n <- 8
-  n_periods <- 2
   k <- 2
   pairs <- expand.grid(s = seq_len(n), r = seq_len(n))
   pairs <- pairs[pairs$s != pairs$r, ]
-  dyad <- rbind(cbind(pairs, t = 0), cbind(pairs, t = 1))
+  dyad <- do.call(rbind, lapply(seq_len(n_periods) - 1, function(t)cbind(pairs, t = t)))
   n_dyad <- nrow(dyad)
   set.seed(1)
   group <- rep(1:2, length.out = n)
@@ -20,10 +19,10 @@ fitter_args <- function(svi = TRUE){
        y = as.numeric(y),
        trials = rep(1, n_dyad),
        time_id_dyad = dyad$t,
-       time_id_node = list(rep(0:1, each = n)),
-       nodes_per_period = list(c(n, n)),
+       time_id_node = list(rep(seq_len(n_periods) - 1, each = n)),
+       nodes_per_period = list(rep(n, n_periods)),
        node_id_dyad = cbind(dyad$s - 1 + n * dyad$t, dyad$r - 1 + n * dyad$t),
-       node_id_period = list(list(seq_len(n) - 1L, n + seq_len(n) - 1L)),
+       node_id_period = list(lapply(seq_len(n_periods) - 1L, function(t)t * n + seq_len(n) - 1L)),
        mu_b = matrix(c(5, -5, -5, 5), k, k),
        var_b = matrix(5, k, k),
        mu_beta = list(array(0, c(1, k, 1))),
@@ -39,7 +38,7 @@ fitter_args <- function(svi = TRUE){
                       threads = 1, eta = 1, forget_rate = if(svi) 0.75 else 0, delay = 1,
                       verbose = FALSE, vi_iter = 50, svi = svi, conv_tol = 1e-3,
                       opt_restart = FALSE, phi_shuffle = FALSE,
-                      batch_size = list(if(svi) c(4, 4) else c(n, n)),
+                      batch_size = list(rep(if(svi) 4 else n, n_periods)),
                       node_est = list(rep(1, n * n_periods))))
 }
 
@@ -88,6 +87,20 @@ test_that("mmsbm_fit() checks the lists of nodes of each period", {
   args <- fitter_args()
   args$time_id_dyad[1] <- 5
   expect_error(do.call(mmsbm_fit, args), "A dyad refers to a time period that is not in the model")
+})
+
+test_that("mmsbm_fit() draws batches and checks its node lists in the same way for a single period", {
+  for(svi in c(TRUE, FALSE)){
+    set.seed(1)
+    res <- do.call(mmsbm_fit, fitter_args(svi, n_periods = 1))
+    expect_equal(colSums(res$MixedMembership[[1]]), rep(1, 8), tolerance = 1e-8, info = paste("svi:", svi))
+    args <- fitter_args(svi, n_periods = 1)
+    args$node_id_period <- list(list(integer(0)))
+    expect_error(do.call(mmsbm_fit, args), "lists 0 nodes for time period 1 of node family 1, which has 8")
+  }
+  args <- fitter_args(n_periods = 1)
+  args$control$batch_size <- list(9)
+  expect_error(do.call(mmsbm_fit, args), "The batch of time period 1 of node family 1 is empty or larger than its number of nodes")
 })
 
 test_that("mmsbm_fit() needs one batch per period, neither empty nor larger than the period", {
