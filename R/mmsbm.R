@@ -141,6 +141,9 @@
 #'        \item{b_init_t}{Matrix. Optional initial values for blockmodel, with groups of receivers along rows and groups of senders along 
 #'                        columns: the transpose of the \code{BlockModel} that is returned. \code{n.blocks} by \code{n.blocks}; in bipartite 
 #'                        models, \code{n.blocks[2]} by \code{n.blocks[1]}. Also accepted as \code{block_init_t}.}
+#'        \item{b_init_mm}{Boolean. When \code{b_init_t} is not given, should the initial blockmodel be the one implied by the initial 
+#'                         mixed-memberships (the proportion of ties between every pair of groups), rather than a draw from its prior? Defaults 
+#'                         to \code{TRUE} for bipartite networks, and to \code{FALSE} otherwise.}
 #'        \item{beta_init}{Array, \code{predictors} (including the intercept) by \code{n.blocks} by \code{n.hmmstates}. Optional initial values 
 #'                         for monadic coefficients, on the scale of the standardized predictors. Given per family (also accepted as \code{beta1_init} 
 #'                         and \code{beta2_init}).}
@@ -157,8 +160,8 @@
 #'                            Groups are then given the same labels in all periods, by matching both the blockmodels of the periods and the 
 #'                            memberships of the nodes that they share. 
 #'                            Each of these fits uses the predictors that vary within its period, with the priors set for them (those of the first 
-#'                            hidden Markov state) and the values of \code{opt_iter}, \code{opt_restart}, \code{phi_shuffle}, \code{beta_init_ols} and 
-#'                            \code{threads}. Defaults to \code{c(5, 5)}.}
+#'                            hidden Markov state) and the values of \code{opt_iter}, \code{opt_restart}, \code{phi_shuffle}, \code{beta_init_ols}, 
+#'                            \code{b_init_mm} and \code{threads}. Defaults to \code{c(5, 5)}.}
 #'        \item{init_svi}{Boolean. Should those initial, period-specific fits use stochastic variational inference, whether or not the model itself does? 
 #'                        If so, they use \code{init_batch_size}, and the values of \code{forget_rate} and \code{delay} if given and valid for
 #'                        \code{svi=TRUE} (the defaults for \code{svi=TRUE} otherwise). Defaults to \code{TRUE}.}
@@ -587,7 +590,7 @@ mmsbm <- function(formula.dyad,
       return(des)
     })
     period_ctrl <- c(ctrl[c("mu_block", "var_block", "assortative", "opt_iter", "opt_restart",
-                            "phi_shuffle", "beta_init_ols", "threads")],
+                            "phi_shuffle", "beta_init_ols", "b_init_mm", "threads")],
                      .sviStep(mmsbm.control),
                      list(seed = seed,
                           svi = ctrl$init_svi,
@@ -683,7 +686,11 @@ mmsbm <- function(formula.dyad,
     Z <- matrix(0, nrow = nrow(Z), ncol = 1)
   
   if(is.null(ctrl[["b_init_t"]])){
-    ctrl$b_init_t <- array(rnorm(length(mu_block), mu_block, sqrt(var_block)), dim(mu_block))
+    ctrl$b_init_t <- if(ctrl$b_init_mm){
+      .initBlock(Y, trials, nt_id, mm_init_t[c(1, rf)], directed)
+    } else {
+      array(rnorm(length(mu_block), mu_block, sqrt(var_block)), dim(mu_block))
+    }
   } else if(!is.matrix(ctrl$b_init_t) || any(dim(ctrl$b_init_t) != dim(mu_block))){
     stop("b_init_t must be a matrix with a row per group of receivers (", K[rf], ") and a column per group of senders (",
          K[1], "): the transpose of the blockmodel that is returned.")
@@ -900,6 +907,7 @@ mmsbm <- function(formula.dyad,
                opt_restart = bipartite,
                phi_shuffle = bipartite,
                beta_init_ols = bipartite,
+               b_init_mm = bipartite,
                init_nstarts = c(5, 5),
                init_vi_iter = 1e4,
                init_conv_tol = 1e-3,

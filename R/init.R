@@ -368,6 +368,23 @@
   return(mm)
 }
 
+## Initial blockmodel implied by initial memberships (`mms`: those of the senders and of the
+## receivers, node-periods along columns): the log-odds of a tie between every pair of groups,
+## from the proportion of successes among the trials of the dyads expected to join them (half a
+## success and half a failure are added, so that it is finite). `ids` holds the zero-based
+## positions of the sender and of the receiver of every dyad. Receiver groups along rows.
+.initBlock <- function(y, trials, ids, mms, directed){
+  w_send <- t(mms[[1]][, ids[,1] + 1, drop = FALSE])
+  rec <- mms[[2]][, ids[,2] + 1, drop = FALSE]
+  ties <- rec %*% (w_send * y)
+  total <- rec %*% (w_send * trials)
+  if(!directed){
+    ties <- ties + t(ties)
+    total <- total + t(total)
+  }
+  qlogis((ties + 0.5) / (total + 1))
+}
+
 ## Initial monadic coefficients of one node family (predictors by blocks by HMM states):
 ## either the least-squares fit of the initial memberships on the design matrix, used for
 ## every state, or a draw from the prior.
