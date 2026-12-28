@@ -587,7 +587,8 @@
       }
       s_eta <- plogis(mod_Z %*% mod_gamma)
       D_mat <- diag(c(trials[samp_ind]*s_eta*(1-s_eta)))
-      hess_tmp <- ((t(mod_Z) %*% D_mat %*% mod_Z) - diag(1/lambda_vec, length(lambda_vec)))*(ncol(Z_d)/n_samp)
+      ## Information in the sampled dyads, scaled up to all of them, plus the prior precision
+      hess_tmp <- (t(mod_Z) %*% D_mat %*% mod_Z) * (ncol(Z_d)/n_samp) + diag(1/lambda_vec, length(lambda_vec))
       vc_tmp <- Matrix::forceSymmetric(solve(hess_tmp)) 
       ev <- eigen(vc_tmp)$value
       if(any(ev<0)){
