@@ -349,43 +349,16 @@ double MMModel::alphaLB(arma::uword f, bool all)
 {
   computeAlpha(f, all);
   const Family& fm = fam[f];
-  //Under stochastic VI, the sum over the nodes in the batch stands for
-  //the sum over all nodes of the family
-  const double scale = all ? 1.0 : (1. * fm.N_NODE) / fm.N_NODE_BATCH;
-  double res = 0.0, res_before = 0.0, res_int = 0.0, alpha_row = 0.0, alpha_val = 0.0;
-  for(arma::uword m = 0; m < N_STATE; ++m){
-    res_before = res;
-#pragma omp parallel for firstprivate(alpha_val, alpha_row, res_int) reduction(+: res)
-    for(arma::uword p = 0; p < fm.N_NODE; ++p){
-      if((fm.node_in_batch[p] == 1) || all){
-        alpha_row = 0.0;
-        res_int = 0.0;
-        for(arma::uword g = 0; g < fm.N_BLK; ++g){
-          alpha_val = fm.alpha(g, p, m);
-          alpha_row += alpha_val;
-          res_int += lgammaDiff(alpha_val, fm.e_c_t(g, p));
-        }
-        res_int += -lgammaDiff(alpha_row, fm.tot_nodes[p]);
-        //A batch node stands for the nodes of its period that were not sampled
-        const arma::uword t = fm.time_id_node[p];
-        const double kappa_w = all ? kappa_t(m, t) : kappa_t(m, t) * fm.batch_weight[t];
-        res += res_int * kappa_w;
-      }
-    }
-    //Only the node sum of this state is scaled: neither those of the
-    //states before it nor their priors, which res already holds
-    if(scale != 1.0){
-      res = res_before + scale * (res - res_before);
-    }
-
-    //Prior for beta
-    for(arma::uword g = 0; g < fm.N_BLK; ++g){
-      for(arma::uword x = 0; x < fm.N_PRED; ++x){
-        res -= 0.5 * pow(fm.beta(x, g, m) - fm.mu_beta(x, g, m), 2.0) / fm.var_beta(x, g, m);
-      }
-    }
+  double res;
+  if(all){
+    res = alphaObjective(fm.alpha, fm.e_c_t, fm.tot_nodes, fm.time_id_node, kappa_t, nullptr, 1.0,
+                         fm.beta, fm.mu_beta, fm.var_beta);
+  } else {
+    //Under stochastic VI, the sum over the nodes in the batch stands for
+    //the sum over all nodes of the family
+    res = alphaObjective(fm.alpha, fm.e_c_t, fm.tot_nodes, fm.time_id_node, batchWeight(fm), &fm.node_in_batch,
+                         (1. * fm.N_NODE) / fm.N_NODE_BATCH, fm.beta, fm.mu_beta, fm.var_beta);
   }
-
   return -res / fm.N_NODE;
 }
 
@@ -397,39 +370,24 @@ double MMModel::alphaLB(arma::uword f, bool all)
 void MMModel::alphaGr(arma::uword f, int N_PAR, double *gr)
 {
   const Family& fm = fam[f];
-  double res = 0.0, alpha_row = 0.0, prior_gr = 0.0;
-  for(arma::uword m = 0; m < N_STATE; ++m){
-    for(arma::uword g = 0; g < fm.N_BLK; ++g){
-      for(arma::uword x = 0; x < fm.N_PRED; ++x){
-        res = 0.0;
-#pragma omp parallel for firstprivate(alpha_row) reduction(+: res)
-        for(arma::uword p = 0; p < fm.N_NODE; ++p){
-          if(fm.node_in_batch[p] == 1){
-            alpha_row = 0.0;
-            for(arma::uword h = 0; h < fm.N_BLK; ++h){
-              alpha_row += fm.alpha(h, p, m);
-            }
-            const arma::uword t = fm.time_id_node[p];
-            const double kappa_w = kappa_t(m, t) * fm.batch_weight[t];
-            if(alpha_row < LARGE_ALPHA){
-              res += (R::digamma(alpha_row) - R::digamma(alpha_row + fm.tot_nodes[p])
-                        + R::digamma(fm.alpha(g, p, m) + fm.e_c_t(g, p)) - R::digamma(fm.alpha(g, p, m)))
-                * kappa_w * fm.alpha(g, p, m) * fm.x_t(x, p);
-            } else {
-              res += (digammaDiff(fm.alpha(g, p, m), fm.e_c_t(g, p)) - digammaDiff(alpha_row, fm.tot_nodes[p]))
-                * kappa_w * fm.alpha(g, p, m) * fm.x_t(x, p);
-            }
-          }
-        }
-        res *= (1. * fm.N_NODE) / fm.N_NODE_BATCH;
-        prior_gr = (fm.beta(x, g, m) - fm.mu_beta(x, g, m)) / fm.var_beta(x, g, m);
-        gr[x + fm.N_PRED * (g + fm.N_BLK * m)] = -(res - prior_gr);
-      }
-    }
-  }
+  alphaGradient(gr, fm.alpha, fm.x_t, fm.e_c_t, fm.tot_nodes, fm.time_id_node, batchWeight(fm), &fm.node_in_batch,
+                (1. * fm.N_NODE) / fm.N_NODE_BATCH, fm.beta, fm.mu_beta, fm.var_beta);
   for(int i = 0; i < N_PAR; ++i){
     gr[i] /= fm.N_NODE;
   }
+}
+
+// Weight of each state in each period for the nodes of a batch, each of
+// which stands for the nodes of its period that were not sampled
+arma::mat MMModel::batchWeight(const Family& fm) const
+{
+  arma::mat res(N_STATE, N_TIME);
+  for(arma::uword t = 0; t < N_TIME; ++t){
+    for(arma::uword m = 0; m < N_STATE; ++m){
+      res(m, t) = kappa_t(m, t) * fm.batch_weight[t];
+    }
+  }
+  return res;
 }
 
 

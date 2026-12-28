@@ -201,6 +201,7 @@ private:
   void computeTheta(bool all = false);
   double alphaLB(arma::uword f, bool all = false);
   void alphaGr(arma::uword f, int N_PAR, double *gr);
+  arma::mat batchWeight(const Family& fm) const;
   double thetaLB(bool entropy = false, bool all = false);
   void thetaGr(int N_PAR, double *gr);
   static double alphaLBW(int, double*, void*);

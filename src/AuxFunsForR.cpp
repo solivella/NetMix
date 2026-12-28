@@ -84,36 +84,9 @@ double alphaLBound(arma::vec par,
                arma::cube var_beta,
                arma::cube mu_beta)
 {
-  arma::uword N_NODE = x_t.n_cols, N_BLK = c_t.n_rows,
-    N_MONAD_PRED = x_t.n_rows,  N_STATE = s_mat.n_rows;
-  double linpred = 0.0, row_sum = 0.0, res = 0.0, res_int = 0.0;
-  for(arma::uword m = 0; m < N_STATE; ++m){
-    for(arma::uword p = 0; p < N_NODE; ++p){
-      row_sum = 0.0;
-      res_int = 0.0;
-      for(arma::uword g = 0; g < N_BLK; ++g){
-        linpred = 0.0;
-        for(arma::uword x = 0; x < N_MONAD_PRED; ++x){
-          linpred += x_t(x, p) * par[x + N_MONAD_PRED * (g + N_BLK * m)];
-        }
-        linpred = exp(linpred);
-        row_sum += linpred;
-        res_int += lgammaDiff(linpred, c_t(g, p));
-      }
-      res_int += -lgammaDiff(row_sum, tot_nodes[p]);
-      res += res_int * s_mat(m, t_id[p]);
-    }
-  }
-  
-  // Prior for beta
-  for(arma::uword m = 0; m < N_STATE; ++m){
-    for(arma::uword g = 0; g < N_BLK; ++g){
-      for(arma::uword x = 0; x < N_MONAD_PRED; ++x){
-        res -= 0.5 * pow(par[x + N_MONAD_PRED * (g + N_BLK * m)] - mu_beta(x, g, m), 2.0) / var_beta(x, g, m);
-      }
-    } 
-  }
-  return -res;
+  const arma::cube beta(par.memptr(), x_t.n_rows, c_t.n_rows, s_mat.n_rows, false, true);
+  return -alphaObjective(alphaFromBeta(x_t, beta), arma::conv_to<arma::mat>::from(c_t), tot_nodes, t_id,
+                         arma::conv_to<arma::mat>::from(s_mat), nullptr, 1.0, beta, mu_beta, var_beta);
 }
 
 //' @rdname auxfuns
@@ -127,52 +100,9 @@ arma::vec alphaGrad(arma::vec par,
                arma::cube var_beta,
                arma::cube mu_beta)
 {
-  arma::uword N_NODE = x_t.n_cols, N_BLK = c_t.n_rows,
-    N_MONAD_PRED = x_t.n_rows,  N_STATE = s_mat.n_rows;
-  double res=0.0, prior_gr=0.0, linpred = 0.0;
-  arma::uword U_NPAR = par.n_elem;
-  
-  arma::vec gr(U_NPAR, arma::fill::zeros);
-  
-  arma::cube alpha (N_BLK, N_NODE, N_STATE, arma::fill::zeros);
-  arma::mat alpha_row(N_NODE, N_STATE, arma::fill::zeros);
-  
-  for(arma::uword m = 0; m < N_STATE; ++m){
-    for(arma::uword p = 0; p < N_NODE; ++p){
-      for(arma::uword g = 0; g < N_BLK; ++g){
-        linpred = 0.0;
-        for(arma::uword x = 0; x < N_MONAD_PRED; ++x){
-          linpred += x_t(x, p) * par[x + N_MONAD_PRED * (g + N_BLK * m)];
-        }
-        alpha(g, p, m) = exp(linpred);
-        alpha_row(p, m) += alpha(g, p, m);
-      }
-    }
-  }
-  
-  
-  for(arma::uword m = 0; m < N_STATE; ++m){
-    for(arma::uword g = 0; g < N_BLK; ++g){
-      for(arma::uword x = 0; x < N_MONAD_PRED; ++x){
-        res = 0.0;
-#pragma omp parallel for reduction(+:res)
-        for(arma::uword p = 0; p < N_NODE; ++p){
-            if(alpha_row(p, m) < LARGE_ALPHA){
-              res += (R::digamma(alpha_row(p, m)) - R::digamma(alpha_row(p,m) + tot_nodes[p])
-                        + R::digamma(alpha(g, p, m) + c_t(g, p)) - R::digamma(alpha(g, p, m)))
-                * s_mat(m, t_id[p]) * alpha(g, p, m) * x_t(x, p);
-            } else {
-              res += (digammaDiff(alpha(g, p, m), c_t(g, p)) - digammaDiff(alpha_row(p, m), tot_nodes[p]))
-                * s_mat(m, t_id[p]) * alpha(g, p, m) * x_t(x, p);
-            }
-          }
-        prior_gr = (par[x + N_MONAD_PRED * (g + N_BLK * m)] - mu_beta(x, g, m)) / var_beta(x, g, m);
-        gr[x + N_MONAD_PRED * (g + N_BLK * m)] = -(res - prior_gr);
-      }
-    }
-  }
+  const arma::cube beta(par.memptr(), x_t.n_rows, c_t.n_rows, s_mat.n_rows, false, true);
+  arma::vec gr(par.n_elem, arma::fill::zeros);
+  alphaGradient(gr.memptr(), alphaFromBeta(x_t, beta), x_t, arma::conv_to<arma::mat>::from(c_t), tot_nodes, t_id,
+                arma::conv_to<arma::mat>::from(s_mat), nullptr, 1.0, beta, mu_beta, var_beta);
   return(gr);
 }
-
-
-
