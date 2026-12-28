@@ -126,12 +126,12 @@
     temp_res[[i]] <- list(BlockModel = BlockModel,
                           MixedMembership = MixedMembership)
   }
-  block_models <- lapply(temp_res, function(x)x$BlockModel)
-  target_ind <- which.max(sapply(soc_mats, ncol))
-  perms_temp <- .findPerm(block_models, target_mat = block_models[[target_ind]], use_perms = ctrl$permute)
-  phis_temp <- lapply(temp_res, function(x)x$MixedMembership)
-  mm_init_t <- do.call(cbind,mapply(function(phi,perm){perm %*% phi},
-                                    phis_temp, perms_temp, SIMPLIFY = FALSE))
+  ## Blocks get the labels they have in the period with most nodes
+  target <- temp_res[[which.max(sapply(soc_mats, ncol))]]$BlockModel
+  mm_init_t <- do.call(cbind, lapply(temp_res, function(x){
+    perm <- .alignBlocks(x$BlockModel, target, joint = TRUE, exhaustive = ctrl$permute)$perm[[1]]
+    x$MixedMembership[perm, , drop = FALSE]
+  }))
   rownames(mm_init_t) <- 1:n.blocks[1]
   return(mm_init_t)
 }
@@ -308,14 +308,23 @@
   lapply(perms, function(x)list(x[[1]][common[[1]]], x[[2]][common[[2]]]))
 }
 
-## Row and column permutations of a (possibly rectangular) blockmodel that bring it closest,
-## in Frobenius norm, to a target; all permutations are tried.
-.alignBlocks <- function(block, target){
+## Order of the rows and of the columns of a blockmodel (`block`, possibly rectangular) that
+## brings it closest, in Frobenius norm, to a target. With `joint = TRUE` rows and columns are
+## the blocks of one family of nodes, and are given the same order. All orders are tried,
+## unless `exhaustive = FALSE` (for a single family only): the blocks are then matched by graph
+## matching, which is faster for many blocks but may miss the closest order.
+.alignBlocks <- function(block, target, joint = FALSE, exhaustive = TRUE){
+  if(joint && !exhaustive){
+    P <- as.matrix(igraph::match_vertices(plogis(block), plogis(target),
+                                          m = 0, start = diag(ncol(block)), iteration = 10)$P)
+    perm <- max.col(P, ties.method = "first")
+    return(list(perm = list(perm, perm), dist = base::norm(block[perm, perm, drop = FALSE] - target, type = "f")))
+  }
   row_perms <- gtools::permutations(nrow(block), nrow(block))
   col_perms <- gtools::permutations(ncol(block), ncol(block))
   best <- list(perm = list(row_perms[1,], col_perms[1,]), dist = Inf)
   for(i in seq_len(nrow(row_perms))){
-    for(j in seq_len(nrow(col_perms))){
+    for(j in if(joint) i else seq_len(nrow(col_perms))){
       dist <- base::norm(block[row_perms[i,], col_perms[j,], drop = FALSE] - target, type = "f")
       if(isTRUE(dist < best$dist)){
         best <- list(perm = list(row_perms[i,], col_perms[j,]), dist = dist)

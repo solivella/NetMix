@@ -5,7 +5,6 @@ importFrom("graphics", "abline", "axis", "box", "hist", "image",
            "legend", "par", "plot", "points", "mtext", "text")
 importFrom("grDevices", "colorRamp", "rgb")
 importFrom("Matrix", "forceSymmetric")
-importFrom("methods", "as")
 importFrom("Rcpp", "evalCpp")
 importFrom("stats", "as.formula", "coef", "complete.cases",
              "fitted", "kmeans", "lm.fit", "median", "model.frame",

@@ -8,12 +8,6 @@
 #' 
 #' @param mat Numeric matrix.
 #' @param p Numeric scalar; power to raise matrix to.
-#' @param block_list List of matrices; each element is a square, numeric matrix 
-#'                   that defines a blockmodel,
-#' @param target_mat Numeric matrix; reference blockmodel that those in block_list should 
-#'                   be aligned to. Optional, defaults to \code{NULL}.
-#' @param use_perms Boolean; should all row/column permutations be explored when
-#'                  realigning matrices? defaults to \code{TRUE}.
 #' @param X Numeric matrix; design matrix of monadic predictors.
 #' @param beta Numeric array; array of coefficients associated with monadic predictors. 
 #'             It of dimensions Nr. Predictors by Nr. of Blocks by Nr. of HMM states.
@@ -51,7 +45,6 @@
 #' \describe{
 #'       \item{.cbind.fill}{Matrix of \code{cbind}'ed elements in \code{...}, with missing values in each vector filled with \code{NA}.}
 #'       \item{.mpower}{Matrix; the result of raising \code{mat} to the \code{p} power.}
-#'       \item{.findPerm}{List of permutation matrices, one per element of \code{block_list}, that align each blockmodel with the target.}
 #'       \item{.transf}{Matrix with transformed mixed-membership vectors along its rows, s.t. no element is equal to 0.0 or 1.0.}
 #'       \item{.compute.alpha}{List of predicted alpha matrices, one element per HMM state.}
 #'       \item{.e.pi}{Matrix of predicted mixed-membership vectors along its rows, with expectation computed over marginal 
@@ -193,39 +186,6 @@
     p <- p - 1 
   }
   return(mat)
-}
-
-#' @rdname auxfuns
-.findPerm <- function(block_list, target_mat=NULL, use_perms=TRUE){
-  tar_nprov <- is.null(target_mat) 
-  if(tar_nprov){
-    target_mat <- block_list[[1]] 
-  }
-  n <- ncol(target_mat)
-  if(use_perms){
-    all_perms <- gtools::permutations(n, n)
-  } 
-  res <- lapply(seq_along(block_list),
-                function(x, t_mat, tar_nprov){
-                  if(use_perms){
-                    norms <- apply(all_perms, 1,
-                                   function(p){
-                                     base::norm(block_list[[x]][p, p]-t_mat, type="f")
-                                   })
-                    P <- as.matrix(as(all_perms[which.min(norms),], "pMatrix"))
-                  } else {
-                    P <- as.matrix(igraph::match_vertices(plogis(block_list[[x]]),
-                                                          plogis(t_mat),
-                                                          m = 0,
-                                                          start = diag(ncol(block_list[[x]])),
-                                                          iteration = 10)$P)
-                  }
-                  if(tar_nprov){
-                    t_mat <- t(P) %*% block_list[[x]] %*% P
-                  }
-                  return(P)
-                }, t_mat = target_mat, tar_nprov = tar_nprov)
-  return(res)
 }
 
 #' @rdname auxfuns
