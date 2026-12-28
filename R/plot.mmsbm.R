@@ -233,7 +233,7 @@ plot.mmsbm <- function(x, type="groups", FX=NULL, node=NULL, family=1, nodelabel
     ggplot2::geom_tile(color = "white") +
     ggplot2::theme_bw() +
     ggplot2::scale_fill_gradient2(low = "#FEE0D2", mid = "#FB6A4A", high = "#99000D",
-                                  midpoint = max(dm$Val)/2, limit = c(0,max(dm$Val)), name="Edge\nProbability")
+                                  midpoint = max(dm$Val)/2, limits = c(0,max(dm$Val)), name="Edge\nProbability")
   print(p)
   invisible(NULL)
 }

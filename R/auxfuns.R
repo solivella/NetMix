@@ -310,7 +310,7 @@
 ## every variance what the lowest eigenvalue lacks; `repaired` tells whether that was done.
 .pdInverse <- function(hess){
   vc <- Matrix::forceSymmetric(solve(hess))
-  ev <- eigen(vc)$value
+  ev <- eigen(vc)$values
   repaired <- any(ev < 0)
   if(repaired){
     vc <- vc - diag(min(ev) - 1e-4, ncol(vc))
