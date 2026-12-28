@@ -126,7 +126,8 @@
 #'                              ten percent of the observed dyads are used if that is a larger number. Defaults to 100.}
 #'        \item{fixed_mm}{Optional character vector, with \code{"nodeID@timeID"} as elements, indicating which mixed-membership vectors
 #'                        should remain constant at their initial values throughout estimation. When only one year is observed, elements should be 
-#'                         \code{"nodeID@1"}. Typically used with \code{mm_init_t}. Given per family (also accepted as \code{fixed_mm1} and \code{fixed_mm2}).}                      
+#'                         \code{"nodeID@1"}. Elements that name no node in the model are ignored, with a warning. 
+#'                         Typically used with \code{mm_init_t}. Given per family (also accepted as \code{fixed_mm1} and \code{fixed_mm2}).}                      
 #'        \item{mm_init_t}{Matrix, \code{n.blocks} by nodes across years. Optional initial values for mixed-membership vectors.
 #'                           Although initial values need not be provided for all nodes, column names must have a \code{nodeID@timeID} format to 
 #'                           avoid ambiguity (columns with other names are ignored). When only one year is observed, names should be \code{"nodeID@1"}. 
@@ -406,6 +407,15 @@ mmsbm <- function(formula.dyad,
   ntid <- lapply(monad, function(x)x$id)
   node_est <- lapply(fams, function(f){
     if(!is.null(ctrl$fixed_mm[[f]])){
+      unknown <- setdiff(ctrl$fixed_mm[[f]], ntid[[f]])
+      if(length(unknown) > 0){
+        warning(.famLabel("fixed_mm", f, n_fam), " names ", length(unknown), " node", if(length(unknown) > 1) "s", 
+                " that ", if(length(unknown) > 1) "are" else "is", " not in the model, and ", 
+                if(length(unknown) > 1) "are" else "is", " ignored: ", 
+                paste(utils::head(unknown, 5), collapse = ", "), if(length(unknown) > 5) ", ...", 
+                ". Nodes are named \"nodeID@timeID\" (\"nodeID@1\" when a single time period is observed); e.g. \"", 
+                ntid[[f]][1], "\".", call. = FALSE)
+      }
       !(ntid[[f]] %in% ctrl$fixed_mm[[f]]) 
     } else{
       rep(1, length(ntid[[f]]))
