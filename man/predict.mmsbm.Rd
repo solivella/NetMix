@@ -23,7 +23,8 @@ to estimate the model. Its dyads must be formed by nodes (and time periods) foun
 those used to estimate the model or, for nodes with new monadic data, \code{new.data.monad}. Dyads of 
 other nodes get missing predictions, with a warning. Defaults to the dyads used to estimate the model.}
 
-\item{new.data.monad}{An optional \code{data.frame} object with monadic predictors, and node (and time) identifiers.
+\item{new.data.monad}{An optional \code{data.frame} object with monadic predictors, and node (and time) identifiers. 
+The node identifier can be left out when only mixed-memberships are asked for (\code{type = "mm"}).
 For bipartite networks, a list with one \code{data.frame} (or \code{NULL}) per family of nodes, senders first; 
 a family whose element is \code{NULL} keeps the nodes used to estimate the model. 
 Mixed-memberships of nodes with new monadic data are predicted from the monadic predictors alone; without 
@@ -63,7 +64,8 @@ For \code{type = "link"} and \code{type = "response"}, vector with one element p
     For \code{type = "mm"}, matrix of predicted mixed-memberships, with one row per group and one column per node 
     (and time period), in the order of the rows of the monadic data (the new data or, without them, the 
     \code{monadic.data} of the fitted model). Columns are named as those of the mixed-memberships of the fitted model, 
-    \code{"node@time"} (\code{"node@1"} for models of a single period). For bipartite networks, a list of two such matrices named 
+    \code{"node@time"} (\code{"node@1"} for models of a single period); for new monadic data without the node identifier, 
+    after the rows of the data. For bipartite networks, a list of two such matrices named 
     \code{MixedMembership1} (senders) and \code{MixedMembership2} (receivers). If \code{samples > 1}, results gain 
     a last dimension of length \code{samples}:
     a matrix with one column per draw of the coefficients, or three-dimensional arrays if \code{type = "mm"}.

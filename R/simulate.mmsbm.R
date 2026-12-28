@@ -101,7 +101,7 @@ simulate.mmsbm <- function(object,
   new.data.monad <- .newMonad(object, new.data.monad, list(...), "simulate()")
   dyad <- .predDyad(object, new.data.dyad)
   monad <- lapply(fams, function(f).predMonad(object, f, new.data.monad[[f]]))
-  ind <- .dyadNodes(dyad, monad[c(1L, rf)])
+  ind <- .dyadNodes(object, dyad, monad[c(1L, rf)])
   if(anyNA(unlist(ind))){
     stop("Some nodes in the dyadic data are not in the monadic data.")
   }

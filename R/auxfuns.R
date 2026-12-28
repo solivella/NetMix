@@ -829,7 +829,8 @@
 }
 
 ## Nodes of family `f` to predict memberships for: data, names of its identifiers, design
-## matrix, and counts of group instantiations (none for nodes with new data)
+## matrix, and counts of group instantiations (none for nodes with new data). New data may
+## lack the node identifier `nid`: memberships are predicted from the predictors alone.
 .predMonad <- function(object, f, new.data.monad = NULL){
   coefs <- .fam(object, "MonadCoef", f)
   if(is.null(new.data.monad)){
@@ -838,11 +839,6 @@
   } else {
     res <- .newTime(object, as.data.frame(new.data.monad))
     res$nid <- .newID(res$data, .famnode(object, f), "(nid)")
-    if(!(res$nid %in% colnames(res$data))){
-      node_var <- if(is.null(.famnode(object, f))) "(nid)" else .famnode(object, f)
-      stop("The new monadic data", if(.nfam(object) > 1L) paste(" of family", f), " must identify nodes in a column named '", 
-           node_var, "'", if(identical(node_var, "nid")) " (the name they have in a model estimated without monadic data)", ".")
-    }
     res$C_mat <- matrix(0, ncol = .fam(object, "n_blocks", f), nrow = nrow(res$data))
   }
   res$X <- .designMatrix(.famform(object, f), res$data, .famdata(object, f), rownames(coefs), "monadic",
@@ -850,9 +846,23 @@
   res
 }
 
+## Do the monadic data `monad` of a family (a result of .predMonad()) identify their nodes?
+.hasNodeID <- function(monad){
+  monad$nid %in% colnames(monad$data)
+}
+
 ## Position, in the monadic data of the families of senders and of receivers, of the
-## nodes of every dyad
-.dyadNodes <- function(dyad, monad){
+## nodes of every dyad. `monad` holds the results of .predMonad() for the two families;
+## new monadic data must identify their nodes for dyads to be matched to them.
+.dyadNodes <- function(object, dyad, monad){
+  for(r in 1:2){
+    if(!.hasNodeID(monad[[r]])){
+      f <- c(1L, .rfam(object))[r]
+      node_var <- if(is.null(.famnode(object, f))) "(nid)" else .famnode(object, f)
+      stop("The new monadic data", if(.nfam(object) > 1L) paste(" of family", f), " must identify nodes in a column named '", 
+           node_var, "'", if(identical(node_var, "nid")) " (the name they have in a model estimated without monadic data)", ".")
+    }
+  }
   node_ind <- function(id, m){
     match(paste(dyad$data[,id], dyad$data[,dyad$tid], sep = "@"),
           paste(m$data[,m$nid], m$data[,m$tid], sep = "@"))

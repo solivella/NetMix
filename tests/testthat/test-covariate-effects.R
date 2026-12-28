@@ -99,6 +99,10 @@ test_that("covMM() plots average predicted memberships over the range of a covar
                predict(fit, new.data.monad = data.frame(node = "a", x = 1), type = "mm")[1, 1], tolerance = 1e-10)
   with_null_device(expect_error(print(p), NA))
   expect_error(covMM(fit, "w"), "cov must be a variable in data.monad")
+  ## The nodes to average over need no identifier
+  expect_equal(covMM(fit, "x", data.monad = d$monad["x"], values = c(-1, 1))$data, at)
+  ## The family is checked before anything is read from a list of data
+  expect_error(covMM(fit, "x", data.monad = list(d$monad), family = 2), "'family' can only be 1")
 })
 
 test_that("covMM() takes the data of a family of a bipartite fit as a data frame or in a list", {
@@ -108,6 +112,7 @@ test_that("covMM() takes the data of a family of a bipartite fit as a data frame
   expected <- covMM(fit, "x", data.monad = receivers, family = 2, values = c(-1, 1))$data
   expect_identical(covMM(fit, "x", data.monad = list(NULL, receivers), family = 2, values = c(-1, 1))$data, expected)
   expect_error(covMM(fit, "x", data.monad = list(receivers), family = 2), "or a list with one data frame \\(or NULL\\) per family")
+  expect_error(covMM(fit, "x", data.monad = list(NULL, receivers), family = 3), "'family' must be 1 \\(senders\\) or 2 \\(receivers\\)")
 })
 
 test_that("covMM() works for both families of a dynamic bipartite fit", {

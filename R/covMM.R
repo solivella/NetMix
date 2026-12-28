@@ -6,8 +6,9 @@
 #'
 #' @param object An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.
 #' @param cov Character string identifying the monadic covariate, a variable in \code{data.monad}.
-#' @param data.monad Optional \code{data.frame} with the monadic predictors of the nodes to average over,
-#'                   and their node (and time) identifiers; see \code{new.data.monad} in \code{\link{predict.mmsbm}}. 
+#' @param data.monad Optional \code{data.frame} with the monadic predictors of the nodes to average over 
+#'                   (and, for models of several time periods, their time identifier; the node identifier is not needed); 
+#'                   see \code{new.data.monad} in \code{\link{predict.mmsbm}}. 
 #'                   For bipartite networks, the data frame of the nodes of \code{family}; a list with one data frame (or 
 #'                   \code{NULL}) per family, as \code{predict.mmsbm} takes, is also accepted, and its element for \code{family} is used.
 #'                   Defaults to the monadic data used to estimate the model.
@@ -79,6 +80,7 @@
 covMM <- function(object, cov, data.monad = NULL, family = 1, values = NULL, ...)
 {
   .needPackage("ggplot2")
+  .checkFam(object, family)
   if(!is.null(data.monad) && !is.data.frame(data.monad) && is.list(data.monad)){
     ## As the new monadic data of predict(): one element per family of nodes
     if(length(data.monad) != .nfam(object)){

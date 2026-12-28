@@ -86,6 +86,32 @@ test_that("memberships of nodes with new monadic data come from their predictors
                tolerance = 1e-10, ignore_attr = TRUE)
 })
 
+test_that("memberships are predicted for new monadic data that hold predictors only", {
+  fit <- test_fit("uni_static")
+  d <- test_data("uni_static")
+  new_monad <- data.frame(node = c("a", "b", "c"), x = c(-1, 0, 2))
+  ## Without the node identifier, columns are named after the rows of the data
+  mm <- predict(fit, new.data.monad = new_monad["x"], type = "mm")
+  expect_identical(unname(mm), unname(predict(fit, new.data.monad = new_monad, type = "mm")))
+  expect_identical(dimnames(mm), list(c("Group 1", "Group 2"), c("1", "2", "3")))
+  expect_identical(dim(predict(fit, new.data.monad = new_monad["x"], type = "mm", samples = 2)), c(2L, 3L, 2L))
+  ## One family of a bipartite fit, and a model of several periods (which needs the period)
+  bip <- test_fit("bi_static")
+  mm2 <- predict(bip, new.data.monad = list(NULL, new_monad["x"]), type = "mm")$MixedMembership2
+  expect_identical(unname(mm2), unname(predict(bip, new.data.monad = list(NULL, new_monad), type = "mm")$MixedMembership2))
+  dyn <- test_fit("uni_dynamic")
+  later <- data.frame(node = c("a", "b"), x = c(-1, 1), time = 2004)
+  expect_identical(unname(predict(dyn, new.data.monad = later[c("x", "time")], type = "mm")),
+                   unname(predict(dyn, new.data.monad = later, type = "mm")))
+  ## Predictions and simulations of ties match dyads to nodes, and need the identifier
+  expect_error(predict(fit, new.data.dyad = d$dyad, new.data.monad = d$monad["x"]),
+               "must identify nodes in a column named 'node'")
+  expect_error(simulate(fit, new.data.dyad = d$dyad, new.data.monad = d$monad["x"]),
+               "must identify nodes in a column named 'node'")
+  expect_error(predict(bip, new.data.monad = list(NULL, new_monad["x"])),
+               "of family 2 must identify nodes in a column named 'node'")
+})
+
 test_that("predictions for new dyads use the fitted memberships of their nodes", {
   fit <- test_fit("uni_dynamic")
   d <- test_data("uni_dynamic")
