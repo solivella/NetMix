@@ -62,7 +62,8 @@
 #'    to 1 (i.e. no HMM). More than one state is only of use for networks observed over several time periods: with a 
 #'    single period the states cannot be told apart, and the model is estimated with a warning.  
 #' @param directed Boolean. Is the network directed? Defaults to \code{TRUE}. Bipartite networks are always
-#'    treated as directed, from senders to receivers.
+#'    treated as directed, from senders to receivers. For an undirected network, \code{data.dyad} must list every dyad once: 
+#'    a dyad listed a second time with its two nodes exchanged is counted twice (a warning says so).
 #' @param bipartite Boolean. Is the network bipartite, so that senders and receivers are two different sets
 #'    of nodes, each with its own latent groups, nodal attributes and coefficients? Defaults to \code{FALSE}.
 #' @param trialsID Optional character string. Quoted name of the variable in \code{data.dyad} with the number of
@@ -552,6 +553,17 @@ mmsbm <- function(formula.dyad,
   }
   if(anyDuplicated(mfd[,c("(tid)","(sid)","(rid)")])){
     stop("timeID, senderID, and receiverID do not uniquely identify observations in data.dyad.")
+  }
+  if(!directed){
+    ## Every row is one dyad: a pair of nodes listed in both orders is counted twice
+    node_1 <- as.character(mfd[["(sid)"]])
+    node_2 <- as.character(mfd[["(rid)"]])
+    n_twice <- sum(duplicated(data.frame(pmin(node_1, node_2), pmax(node_1, node_2), mfd[["(tid)"]])))
+    if(n_twice > 0){
+      warning("directed = FALSE, but ", n_twice, " of the ", nrow(mfd), " rows of data.dyad repeat a dyad with its two nodes ",
+              "exchanged. Every row is taken as a dyad of its own, so these dyads count twice, and standard errors are ",
+              "too small: list each dyad of an undirected network once.", call. = FALSE)
+    }
   }
   
   ## Time periods, in the order in which the Markov chain runs through them: increasing, unless

@@ -78,6 +78,17 @@ test_that("a dyadic predictor without variation is reported before estimation", 
   expect_warning(fit_uni(data.dyad = flat), "Dyadic predictor without variation: z.*not an estimate")
 })
 
+test_that("an undirected network that lists its dyads in both directions is reported", {
+  d <- test_data("uni_undirected")
+  both <- rbind(d$dyad, transform(d$dyad, sender = receiver, receiver = sender))
+  expect_warning(fit <- fit_uni(data.dyad = both, data.monad = d$monad, directed = FALSE),
+                 "190 of the 380 rows of data.dyad repeat a dyad with its two nodes exchanged")
+  expect_identical(nrow(fit$dyadic.data), 380L)
+  ## Listed once, or in a directed network, there is nothing to report
+  expect_warning(fit_uni(data.dyad = d$dyad, data.monad = d$monad, directed = FALSE), NA)
+  expect_warning(fit_uni(data.dyad = both, data.monad = d$monad), NA)
+})
+
 test_that("edge values and numbers of trials are checked", {
   d <- test_data("uni_static")
   expect_error(fit_uni(data.dyad = transform(d$dyad, y = as.character(y))), "must be a numeric variable")

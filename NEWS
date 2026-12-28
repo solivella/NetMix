@@ -316,6 +316,12 @@ Input checking
 - Dyads with missing values in the edge variable or in an identifier are
   left out of the model, as before; a message now says how many.
 
+- directed = FALSE with dyads listed in both directions, (i, j) and
+  (j, i), gives a warning: every row is a dyad of its own, so such dyads
+  count twice and standard errors are too small (in an example, 0.076
+  instead of 0.101 for a dyadic coefficient). lazega_dyadic is laid out
+  in this way, for a directed network.
+
 - fixed_mm elements that match no node (for instance written without
   "@period") give a warning; they were dropped without notice, and the
   nodes left free.

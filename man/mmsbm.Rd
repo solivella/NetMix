@@ -81,7 +81,8 @@ to 1 (i.e. no HMM). More than one state is only of use for networks observed ove
 single period the states cannot be told apart, and the model is estimated with a warning.}
 
 \item{directed}{Boolean. Is the network directed? Defaults to \code{TRUE}. Bipartite networks are always
-treated as directed, from senders to receivers.}
+treated as directed, from senders to receivers. For an undirected network, \code{data.dyad} must list every dyad once: 
+a dyad listed a second time with its two nodes exchanged is counted twice (a warning says so).}
 
 \item{bipartite}{Boolean. Is the network bipartite, so that senders and receivers are two different sets
 of nodes, each with its own latent groups, nodal attributes and coefficients? Defaults to \code{FALSE}.}
