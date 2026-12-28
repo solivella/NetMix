@@ -21,7 +21,9 @@ gof(x, ...)
 \arguments{
 \item{x}{An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.}
 
-\item{...}{Currently ignored.}
+\item{...}{\code{new.data.monad1} and \code{new.data.monad2}, the names under which earlier development versions took the 
+new monadic data of senders and of receivers, are accepted in place of \code{new.data.monad}. Other arguments are ignored, 
+with a warning for named ones.}
 
 \item{gof_stat}{Character vector. Accepts any subset from "Geodesics","Degree", "Indegree", "Outdegree", "3-Motifs",
 "Dyad Shared Partners", "Edge Shared Partners", and "Incoming K-stars", or "all". Defaults to 

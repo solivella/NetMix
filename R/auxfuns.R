@@ -680,9 +680,32 @@
 ## Each of these takes either the data stored in the fitted object, or new data named as the
 ## data given to mmsbm(). Monadic data are handled one family of nodes at a time.
 
-## New monadic data as a list with one element (possibly NULL) per family of nodes
-.newMonad <- function(object, new.data.monad){
+## New monadic data as a list with one element (possibly NULL) per family of nodes. `dots` are
+## the other arguments of the calling method: the methods for bipartite fits of earlier
+## development versions took the new monadic data of each family as `new.data.monad1` and
+## `new.data.monad2`, which are still accepted; any other named argument is not used, and
+## says so (it would otherwise be dropped without notice, and in-sample values returned).
+.newMonad <- function(object, new.data.monad, dots = list(), caller = "predict()"){
   n_fam <- .nfam(object)
+  old <- c("new.data.monad1", "new.data.monad2")
+  given <- intersect(old, names(dots))
+  if(length(given) > 0){
+    if(!is.null(new.data.monad)){
+      stop("New monadic data are given more than once: as 'new.data.monad' and as '", paste(given, collapse = "', '"), "'.")
+    }
+    if((n_fam == 1L) && ("new.data.monad2" %in% given)){
+      stop("'new.data.monad2' is for the receivers of a bipartite network, a family of nodes that the model does not have.")
+    }
+    new.data.monad <- lapply(old[seq_len(n_fam)], function(nm)dots[[nm]])
+    if(n_fam == 1L){
+      new.data.monad <- new.data.monad[[1]]
+    }
+  }
+  ignored <- setdiff(names(dots), c(old, ""))
+  if(length(ignored) > 0){
+    warning("Arguments that ", caller, " does not use for 'mmsbm' objects were ignored: ", paste(ignored, collapse = ", "), ".",
+            call. = FALSE)
+  }
   if(is.null(new.data.monad)){
     return(vector("list", n_fam))
   }

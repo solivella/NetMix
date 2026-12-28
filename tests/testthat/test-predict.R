@@ -240,3 +240,22 @@ test_that("dyads whose nodes are not in the monadic data get missing predictions
 test_that("an unknown type of prediction is refused", {
   expect_error(predict(test_fit("uni_static"), type = "probability"), "'arg' should be one of")
 })
+
+test_that("the argument names of the earlier bipartite methods are not dropped in silence", {
+  fit <- test_fit("bi_static")
+  d <- test_data("bi_static")
+  shifted <- lapply(d$monad, function(m)transform(m, x = x + 3))
+  expected <- predict(fit, new.data.monad = shifted, type = "mm")
+  expect_gt(max(abs(expected$MixedMembership1 - fit$MixedMembership1)), 0.01)
+  ## new.data.monad1 and new.data.monad2 stand for the two elements of new.data.monad
+  expect_identical(predict(fit, new.data.monad1 = shifted[[1]], new.data.monad2 = shifted[[2]], type = "mm"), expected)
+  expect_identical(predict(fit, new.data.monad2 = shifted[[2]], type = "mm"),
+                   predict(fit, new.data.monad = list(NULL, shifted[[2]]), type = "mm"))
+  expect_identical(simulate(fit, nsim = 2, seed = 4, new.data.monad1 = shifted[[1]], new.data.monad2 = shifted[[2]]),
+                   simulate(fit, nsim = 2, seed = 4, new.data.monad = shifted))
+  expect_error(predict(fit, new.data.monad = shifted, new.data.monad1 = shifted[[1]]), "given more than once")
+  expect_error(predict(test_fit("uni_static"), new.data.monad2 = shifted[[2]]), "a family of nodes that the model does not have")
+  ## Any other named argument is reported
+  expect_warning(predict(fit, new.data.mond = shifted, type = "mm"), "predict\\(\\) does not use.*new.data.mond")
+  expect_warning(simulate(fit, seed = 4, parametric_mm = TRUE), "simulate\\(\\) does not use.*parametric_mm")
+})

@@ -349,7 +349,12 @@ For users of the development branches dynBipartite and complete
 
 - Earlier names that are still accepted: controls mm_init_t1 and
   mm_init_t2, beta1_init and beta2_init, fixed_mm1 and fixed_mm2,
-  block_init_t; plot types "membership_1" and "membership_2".
+  block_init_t; plot types "membership_1" and "membership_2"; arguments
+  new.data.monad1 and new.data.monad2 of predict(), simulate() and gof(),
+  which now take the new monadic data of both families as new.data.monad,
+  a list of two. Other arguments of the earlier methods, such as
+  parametric_mm of simulate(), are ignored with a warning: memberships
+  are always drawn, as the help page of simulate() describes.
 
 - Removed: boot.mmsbm(), boot.mmsbmB(), plotwebB(), vcovBeta_ext(),
   vcovGamma_ext(), vertboot_matrix_rcpp2() and run_job(); replaced:

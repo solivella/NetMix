@@ -30,7 +30,9 @@ networks, a list with one \code{data.frame} (or \code{NULL}) per family of nodes
 Every node in the dyadic data must be in the monadic data (those used to estimate the model 
 or, for nodes with new monadic data, these).}
 
-\item{...}{Currently ignored}
+\item{...}{\code{new.data.monad1} and \code{new.data.monad2}, the names under which earlier development versions took the 
+new monadic data of senders and of receivers, are accepted in place of \code{new.data.monad}. Other arguments are ignored, 
+with a warning for named ones.}
 }
 \value{
 List of length \code{nsim} of simulated networks. 

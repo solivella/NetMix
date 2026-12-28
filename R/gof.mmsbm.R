@@ -49,7 +49,9 @@
 #'                      observed edges, under the name of the response in the dyadic formula of the model.
 #' @param new.data.monad See \code{\link{simulate.mmsbm}}. Enables out-of-sample checking.
 #' @param seed See \code{\link{simulate.mmsbm}}.
-#' @param ... Currently ignored.
+#' @param ... \code{new.data.monad1} and \code{new.data.monad2}, the names under which earlier development versions took the 
+#'     new monadic data of senders and of receivers, are accepted in place of \code{new.data.monad}. Other arguments are ignored, 
+#'     with a warning for named ones.
 #'
 #' @return A \code{ggplot} object, with a panel per structural feature: the observed distribution (red line) over the 
 #'         intervals, of level \code{level}, of the distributions in the simulated networks (gray bars). In models of several 
@@ -119,6 +121,7 @@ gof.mmsbm <- function(x,
                       ...
                       ){
   .needPackage("ggplot2")
+  new.data.monad <- .newMonad(x, new.data.monad, list(...), "gof()")
   if(!is.null(x$forms$trialsID)){
     stop("Goodness of fit statistics are only available for models of binary edges.")
   }

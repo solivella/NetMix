@@ -90,6 +90,13 @@ test_that("gof() takes new data for out-of-sample checks", {
   in_sample <- gof(fit, gof_stat = "Indegree", samples = 3, seed = 1)$data
   as_new <- gof(fit, gof_stat = "Indegree", samples = 3, seed = 1, new.data.dyad = d$dyad)$data
   expect_equal(as_new$Observed, in_sample$Observed)
+  ## New monadic data of a bipartite model under the argument names of the earlier methods
+  bip <- test_fit("bi_static")
+  shifted <- lapply(test_data("bi_static")$monad, function(m)transform(m, x = x + 3))
+  expect_identical(gof(bip, gof_stat = "Degree", samples = 3, seed = 1, new.data.monad1 = shifted[[1]],
+                       new.data.monad2 = shifted[[2]])$data,
+                   gof(bip, gof_stat = "Degree", samples = 3, seed = 1, new.data.monad = shifted)$data)
+  expect_warning(gof(fit, gof_stat = "Indegree", samples = 3, seed = 1, sample = 3), "gof\\(\\) does not use.*sample")
 })
 
 test_that("gof() refuses statistics that are not defined for the network", {

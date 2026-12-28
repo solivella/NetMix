@@ -52,7 +52,9 @@ regression coefficients from their approximate sampling distributions, with the 
 its estimate (requires a model estimated with \code{hessian = TRUE}). Defaults to 1: predictions based on
 the estimated coefficients.}
 
-\item{...}{Currently ignored}
+\item{...}{\code{new.data.monad1} and \code{new.data.monad2}, the names under which earlier development versions took the 
+new monadic data of senders and of receivers, are accepted in place of \code{new.data.monad}. Other arguments are ignored, 
+with a warning for named ones.}
 }
 \value{
 For \code{type = "link"} and \code{type = "response"}, vector with one element per dyad: of
