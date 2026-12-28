@@ -188,9 +188,9 @@
 #'       \item{monadic.data, dyadic.data}{Model frames used during estimation (stripped of attributes). For bipartite networks, 
 #'                                        \code{monadic.data} is a list of two model frames.}
 #'       \item{Y}{Vector of edge values.}
-#'       \item{forms}{Values of selected formal arguments used by other methods. For bipartite networks, its elements \code{formula.monad} and
-#'                    \code{nodeID} are lists of two, \code{n.blocks} has two elements, and formulas are stored as they were used in estimation 
-#'                    (with the indicators of missing values added by \code{missing = "indicator method"}) rather than as they were written in the call.}
+#'       \item{forms}{Values of selected formal arguments used by other methods. Formulas are stored as they were used in estimation: 
+#'                    \code{formula} objects, with the indicators of missing values added by \code{missing = "indicator method"}. 
+#'                    For bipartite networks, its elements \code{formula.monad} and \code{nodeID} are lists of two, and \code{n.blocks} has two elements.}
 #'       \item{seed}{The value of RNG seed used during estimation.}
 #'       \item{call}{Original (unevaluated) function call.}
 #'       \item{bipartite}{Was a bipartite model estimated?}
@@ -236,7 +236,6 @@ mmsbm <- function(formula.dyad,
                   mmsbm.control = list()){
   
   cl <- match.call(expand.dots = FALSE)
-  formulas <- cl[match(c("formula.dyad","formula.monad"), names(cl))]
   
   ## Node families: a single one when every node can send and receive ties; senders (1)
   ## and receivers (2) in bipartite networks. Everything node-level is kept in lists
@@ -779,10 +778,8 @@ mmsbm <- function(formula.dyad,
   ## Include node id's
   fit$NodeIndex <- nt_id
   
-  ## Include a few formals needed by other methods. Formulas of two-mode models are stored
-  ## as they were used: formula objects, with the indicators of missing values added to
-  ## them. Those of one-mode models are still stored as they were written in the call, as
-  ## earlier versions of the package did
+  ## Include a few formals needed by other methods. Formulas are stored as they were used:
+  ## formula objects, with the indicators of missing values added to them
   fit$forms <- list(directed = directed,
                     senderID = senderID,
                     receiverID = receiverID,
@@ -791,8 +788,8 @@ mmsbm <- function(formula.dyad,
                     t_id_d = t_id_d,
                     n.blocks = one_or_all(K),
                     hessian = ctrl$hessian,
-                    formula.dyad = if(bipartite) formula.dyad else formulas[[1]],
-                    formula.monad = if(bipartite) formula.monad else formulas[[2]])
+                    formula.dyad = formula.dyad,
+                    formula.monad = one_or_all(formula.monad))
   fit$forms$trialsID <- trialsID
   
   ## Include used seed

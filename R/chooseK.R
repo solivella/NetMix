@@ -106,16 +106,14 @@ chooseK <- function(formula.dyad,
   train_models <- pred <- vector("list", nrow(ktry))
   model_auc <- rep(NA, nrow(ktry))
   for(i in seq_len(nrow(ktry))){
-    ## Fitted objects of one-mode models keep the formulas as they are written in the call,
-    ## for other methods to evaluate: the formulas themselves are written into it
-    train_models[[i]] <- eval(bquote(mmsbm(formula.dyad = .(formula.dyad), formula.monad = .(formula.monad),
-                                           senderID = senderID, receiverID = receiverID,
-                                           nodeID = nodeID, timeID = timeID,
-                                           data.dyad = train.data.dyad, data.monad = train.data.monad,
-                                           n.blocks = unlist(ktry[i, ]),
-                                           n.hmmstates = n.hmmstates, directed = directed,
-                                           bipartite = bipartite, trialsID = trialsID,
-                                           mmsbm.control = mmsbm.control)))
+    train_models[[i]] <- mmsbm(formula.dyad = formula.dyad, formula.monad = formula.monad,
+                               senderID = senderID, receiverID = receiverID,
+                               nodeID = nodeID, timeID = timeID,
+                               data.dyad = train.data.dyad, data.monad = train.data.monad,
+                               n.blocks = unlist(ktry[i, ]),
+                               n.hmmstates = n.hmmstates, directed = directed,
+                               bipartite = bipartite, trialsID = trialsID,
+                               mmsbm.control = mmsbm.control)
     pred[[i]] <- predict(train_models[[i]],
                          new.data.dyad = test.data.dyad,
                          new.data.monad = test.data.monad,

@@ -351,26 +351,35 @@
   if(.nfam(x) == 1L) x$monadic.data else x$monadic.data[[f]]
 }
 
-## Monadic formula of family `f`, as a formula object (NULL if the model has none)
+## Monadic formula of family `f`, as it was used in estimation
 .famform <- function(x, f = 1){
   .checkFam(x, f)
-  .storedFormula(if(.nfam(x) == 1L) x$forms$formula.monad else x$forms$formula.monad[[f]])
+  .usedFormula(if(.nfam(x) == 1L) x$forms$formula.monad else x$forms$formula.monad[[f]],
+               rownames(.fam(x, "MonadCoef", f)))
 }
 
-## Dyadic formula of the model, as a formula object
+## Dyadic formula of the model, as it was used in estimation
 .dyadform <- function(x){
-  .storedFormula(x$forms$formula.dyad)
+  .usedFormula(x$forms$formula.dyad, names(x$DyadCoef))
 }
 
-## Formula kept in a fitted object, as a formula object. One-mode models keep their formulas
-## as they were written in the call to mmsbm(): one that was given through a variable is
-## looked up from the global environment, where no variable of the functions that need the
-## formula can mask it.
-.storedFormula <- function(form){
-  if(is.null(form) || inherits(form, "formula")){
-    return(form)
+## Formula kept in a fitted object. It is the one used in estimation, unless the model was
+## fitted with a version of the package before 0.3.0. Those kept formulas as they were written
+## in the call to mmsbm(): not evaluated (a formula given through a variable is looked up from
+## the global environment; none means no predictors), and without the indicators of missing
+## values that the model has coefficients for (`coef_names`), which are added here.
+.usedFormula <- function(form, coef_names){
+  if(is.null(form)){
+    form <- ~ 1
   }
-  stats::as.formula(eval(form, globalenv()))
+  if(!inherits(form, "formula")){
+    form <- stats::as.formula(eval(form, globalenv()))
+  }
+  miss <- setdiff(grep("_missing$", coef_names, value = TRUE), attr(terms(form), "term.labels"))
+  if(length(miss) > 0){
+    form <- update(form, paste(c("~ .", miss), collapse = " + "))
+  }
+  form
 }
 
 ## Name of the node identifier in the monadic data of family `f`
@@ -652,15 +661,6 @@
   if(!is.null(id) && (id %in% colnames(dat))) id else mf_id
 }
 
-## Formula with the indicators of missing values that the model estimated coefficients for
-.withMissing <- function(form, coef_names){
-  miss <- grep("missing", coef_names, value = TRUE)
-  if(length(miss) > 0){
-    form <- update(form, paste(c("~ .", miss), collapse = " + "))
-  }
-  form
-}
-
 ## New data handled as the data used in estimation were by the "indicator method" for
 ## missing values: for every indicator `<variable>_missing` that the model has a coefficient
 ## for (`coef_names`) and the data lack, the indicator is added and the missing values of the
@@ -732,8 +732,7 @@
     res$sid <- .newID(res$data, object$forms$senderID, "(sid)")
     res$rid <- .newID(res$data, object$forms$receiverID, "(rid)")
   }
-  form <- .withMissing(.dyadform(object), names(object$DyadCoef))
-  res$X <- .designMatrix(form, res$data, object$dyadic.data, c("(Intercept)", names(object$DyadCoef)), "dyadic")
+  res$X <- .designMatrix(.dyadform(object), res$data, object$dyadic.data, c("(Intercept)", names(object$DyadCoef)), "dyadic")
   if(!is.null(object$forms$trialsID)){
     res$trials <- res$data[[.newID(res$data, object$forms$trialsID, "(trialid)")]]
   }
@@ -752,9 +751,7 @@
     res$nid <- .newID(res$data, .famnode(object, f), "(nid)")
     res$C_mat <- matrix(0, ncol = .fam(object, "n_blocks", f), nrow = nrow(res$data))
   }
-  form <- .famform(object, f)
-  form <- if(is.null(form)) ~ 1 else .withMissing(form, rownames(coefs))
-  res$X <- .designMatrix(form, res$data, .famdata(object, f), rownames(coefs), "monadic")
+  res$X <- .designMatrix(.famform(object, f), res$data, .famdata(object, f), rownames(coefs), "monadic")
   res
 }
 
