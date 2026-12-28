@@ -207,6 +207,53 @@ MMModel::MMModel(const arma::mat& z_t,
     }
   }
 
+  //The batch sampler draws nodes by position, without checking what
+  //it is given: with a single period, among all nodes; with several,
+  //among those listed for each period, which must be the zero-based
+  //positions of the nodes observed in it, every node once
+  for(arma::uword f = 0; f < fam.size(); ++f){
+    const Family& fm = fam[f];
+    if(N_TIME < 2){
+      if(fm.n_nodes_batch.n_elem < 1){
+        Rcpp::stop("Batch sizes and node lists must cover every time period.");
+      }
+      if(fm.n_nodes_batch[0] > fm.N_NODE){
+        Rcpp::stop("The batch of node family %d is larger than its number of nodes.", static_cast<int>(f + 1));
+      }
+      continue;
+    }
+    if((fm.n_nodes_batch.n_elem < N_TIME) || (fm.n_nodes_time.n_elem < N_TIME)
+         || (fm.node_id_period.n_elem < N_TIME)){
+      Rcpp::stop("Batch sizes and node lists must cover every time period.");
+    }
+    arma::uvec listed(fm.N_NODE, arma::fill::zeros);
+    for(arma::uword t = 0; t < N_TIME; ++t){
+      const arma::uvec& ids = fm.node_id_period[t];
+      if(fm.n_nodes_batch[t] > fm.n_nodes_time[t]){
+        Rcpp::stop("The batch of time period %d of node family %d is larger than its number of nodes.",
+                   static_cast<int>(t + 1), static_cast<int>(f + 1));
+      }
+      if(ids.n_elem != fm.n_nodes_time[t]){
+        Rcpp::stop("'node_id_period' lists %d nodes for time period %d of node family %d, which has %d.",
+                   static_cast<int>(ids.n_elem), static_cast<int>(t + 1), static_cast<int>(f + 1),
+                   static_cast<int>(fm.n_nodes_time[t]));
+      }
+      for(arma::uword i = 0; i < ids.n_elem; ++i){
+        if((ids[i] >= fm.N_NODE) || (fm.time_id_node[ids[i]] != t) || (listed[ids[i]] > 0)){
+          Rcpp::stop("'node_id_period' must hold, for every time period, the zero-based positions of the nodes "
+                     "observed in it, each of them once: element %d of time period %d of node family %d (%d) "
+                     "is out of range, of another period, or repeated.",
+                     static_cast<int>(i + 1), static_cast<int>(t + 1), static_cast<int>(f + 1),
+                     static_cast<int>(ids[i]));
+        }
+        listed[ids[i]] = 1;
+      }
+    }
+    if(arma::accu(listed) != fm.N_NODE){
+      Rcpp::stop("'node_id_period' does not list every node of node family %d.", static_cast<int>(f + 1));
+    }
+  }
+
   //Assign initial values to W parameters
   for(arma::uword t = 1; t < N_TIME; ++t){
     for(arma::uword m = 0; m < N_STATE; ++m){
@@ -793,17 +840,8 @@ void MMModel::updatePhi()
 
 void MMModel::sampleDyads(arma::uword iter)
 {
-  //Batch sizes and node lists are only read here, without bounds checking
-  for(arma::uword f = 0; f < fam.size(); ++f){
-    const Family& fm = fam[f];
-    if((N_TIME < 2) ? (fm.n_nodes_batch.n_elem < 1)
-         : ((fm.n_nodes_batch.n_elem < N_TIME) || (fm.n_nodes_time.n_elem < N_TIME)
-              || (fm.node_id_period.n_elem < N_TIME))){
-      Rcpp::stop("Batch sizes and node lists must cover every time period.");
-    }
-  }
-
-  // Sample nodes for stochastic variational update
+  // Sample nodes for stochastic variational update (batch sizes
+  // and node lists were checked when the model was built)
   if(N_TIME < 2){
     for(arma::uword f = 0; f < fam.size(); ++f){
       fam[f].node_batch = arma::randperm(fam[f].N_NODE, fam[f].n_nodes_batch[0]);
@@ -814,9 +852,6 @@ void MMModel::sampleDyads(arma::uword iter)
     for(arma::uword t = 0; t < N_TIME; ++t){
       for(arma::uword f = 0; f < fam.size(); ++f){
         Family& fm = fam[f];
-        if(fm.node_id_period[t].n_elem < fm.n_nodes_time[t]){
-          Rcpp::stop("Nodes of a time period are missing from 'node_id_period'.");
-        }
         node_batch_t = arma::randperm(fm.n_nodes_time[t], fm.n_nodes_batch[t]);
         for(arma::uword p = 0; p < fm.n_nodes_batch[t]; ++p){
           fm.node_batch[ind[f]] = fm.node_id_period[t][node_batch_t[p]];
@@ -830,10 +865,7 @@ void MMModel::sampleDyads(arma::uword iter)
     Family& fm = fam[f];
     fm.node_in_batch.zeros();
     for(arma::uword i = 0; i < fm.node_batch.n_elem; ++i){
-      //A sampled id that is not a node of the family selects nothing
-      if(fm.node_batch[i] < fm.N_NODE){
-        fm.node_in_batch[fm.node_batch[i]] = 1;
-      }
+      fm.node_in_batch[fm.node_batch[i]] = 1;
     }
   }
 
