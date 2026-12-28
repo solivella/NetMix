@@ -57,7 +57,10 @@ New features
   many hidden Markov states as time periods or more, and time periods with
   no more nodes than latent groups. Several states with a single time
   period are estimated with a warning: the states cannot be told apart,
-  and are given the same probability.
+  and are given the same probability. Such a fit is close to the fit
+  with one state, not equal to it: the prior of the monadic coefficients
+  counts once per state, so they are shrunk more, and their standard
+  errors are larger. Use n.hmmstates = 1 for a network observed once.
 
 - One-mode models of a single period no longer search all orders of
   their groups when they are initialized, a search that the single period

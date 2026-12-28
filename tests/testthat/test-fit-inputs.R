@@ -270,4 +270,17 @@ test_that("a model with several hidden Markov states is estimated on a single pe
   pred <- predict(fit, new.data.dyad = d$dyad, new.data.monad = d$monad, forecast = TRUE, type = "response")
   expect_true(all(is.finite(pred)))
   expect_equal(pred, predict(fit, new.data.dyad = d$dyad, new.data.monad = d$monad, type = "response"))
+  ## With standard errors, the warning about the states is not followed by one per draw of
+  ## the latent variables saying that states are empty
+  seen <- character()
+  fit <- withCallingHandlers(mmsbm(y ~ z, ~ x, senderID = "sender", receiverID = "receiver", nodeID = "node",
+                                   data.dyad = d$dyad, data.monad = d$monad, n.blocks = 2, n.hmmstates = 2,
+                                   mmsbm.control = list(seed = 123, svi = FALSE, se_sim = 3)),
+                             warning = function(w){
+                               seen <<- c(seen, conditionMessage(w))
+                               invokeRestart("muffleWarning")
+                             })
+  expect_identical(sum(grepl("cannot be told apart", seen)), 1L)
+  expect_false(any(grepl("states are empty", seen)))
+  expect_false(anyNA(fit$vcov_monad))
 })

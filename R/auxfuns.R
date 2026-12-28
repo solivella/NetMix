@@ -269,7 +269,9 @@
         s_matrix <- matrix(1, ncol=periods)
       }
       tot_in_state <- rowSums(s_matrix)
-      if(any(tot_in_state == 0.0)){
+      ## (with a single period all states but one are empty in every draw, and mmsbm() has
+      ## already said that the states cannot be told apart)
+      if(any(tot_in_state == 0.0) && (periods > 1)){
         warning("Some HMM states are empty; no standard errors will be returned for coefficients associated with them.")
       }  
       hess_tmp <- optimHess(c(beta_vec),alphaLBound,alphaGrad,
