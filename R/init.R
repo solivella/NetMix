@@ -320,7 +320,8 @@
 }
 
 ## Initial memberships supplied by the user for one node family (`what` is how they are
-## called in messages), checked against the model: a row per block, and columns either named
+## called in messages), checked against the model: a row per block, columns that are
+## probability vectors, and columns either named
 ## after the node-periods they are for ("node@time"; names of other node-periods are ignored)
 ## or, without names, one per node-period in the order nodes are stored in (`ntid`).
 .userMM <- function(mm, n.blocks, ntid, what){
@@ -329,6 +330,9 @@
   }
   if(!is.matrix(mm) || !is.numeric(mm) || (nrow(mm) != n.blocks)){
     stop(what, " must be a numeric matrix with a row per group (", n.blocks, ") and a column per node and time period.")
+  }
+  if(anyNA(mm) || any(mm < 0) || !isTRUE(all.equal(colSums(mm), rep(1.0, ncol(mm)), check.attributes = FALSE))){
+    stop("Columns of ", what, " must be mixed-membership vectors: values that are not negative and sum to one.")
   }
   if(is.null(colnames(mm))){
     if(ncol(mm) != length(ntid)){

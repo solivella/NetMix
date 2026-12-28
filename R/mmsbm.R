@@ -495,7 +495,7 @@ mmsbm <- function(formula.dyad,
       stop("kappa_init_t must be a matrix with a row per hidden Markov state (", n.hmmstates, 
            ") and a column per time period (", periods, ").")
     }
-    if(isFALSE(all.equal(colSums(ctrl$kappa_init_t), rep(1.0, ncol(ctrl$kappa_init_t)), check.names = FALSE)) || any(ctrl$kappa_init_t < 0.0)){
+    if(!isTRUE(all.equal(colSums(ctrl$kappa_init_t), rep(1.0, ncol(ctrl$kappa_init_t)), check.names = FALSE)) || any(ctrl$kappa_init_t < 0.0)){
       stop("Elements in kappa_init_t must be positive, and its columns must sum to one.")
     }
     ctrl$kappa_init_t <- t(.transf(t(ctrl$kappa_init_t)))

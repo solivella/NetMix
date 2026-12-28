@@ -107,7 +107,12 @@
     names(tmp) <- colnames(des.mat)
   }
   if(length(orig) > 1){
-    unknown <- setdiff(if(is_array) rownames(orig) else names(orig), colnames(des.mat))
+    given <- if(is_array) rownames(orig) else names(orig)
+    if(is.null(given)){
+      stop("'", what, "' holds several values, so ", if(is_array) "its rows" else "they", " must be named after the predictors ",
+           "that they are for. Predictors in the model: ", paste(colnames(des.mat), collapse = ", "), ".")
+    }
+    unknown <- setdiff(given, colnames(des.mat))
     if(length(unknown) > 0){
       stop("'", what, "' is named after predictors that are not in the model: ", paste(unknown, collapse = ", "),
            ". Predictors in the model: ", paste(colnames(des.mat), collapse = ", "), ".")
