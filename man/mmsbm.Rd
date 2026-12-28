@@ -193,8 +193,10 @@ hold values for specific nodes or predictors, and must be a list of two (senders
                         for bipartite networks, and to \code{FALSE} otherwise.}
    \item{gamma_init}{Vector. Optional initial values for dyadic coefficients.}
    \item{permute}{Boolean. Should all permutations be tested to realign initial block models in dynamic, unipartite case? If \code{FALSE}, realignment is 
-                 done via faster graph matching algorithm, but may not be exact. Defaults to \code{TRUE}. (Not used for dynamic, bipartite 
-                 networks; see \code{init_nstarts}.)}
+                 done via faster graph matching algorithm, but may not be exact. Defaults to \code{TRUE}. All \code{n.blocks!} orders of 
+                 the groups are then tried in every time period but the one with most nodes, which takes minutes with ten groups and is not 
+                 feasible with many more: set it to \code{FALSE} for unipartite models with several periods and ten or more groups. Models 
+                 of a single period need no realignment. (Not used for dynamic, bipartite networks; see \code{init_nstarts}.)}
    \item{init_nstarts}{Vector of two integers. Bipartite networks observed over several time periods are initialized by fitting a static model to
                        each period, from this many random starts in the first period and in each of the later periods, respectively. In the first period, 
                        the start reaching the highest lower bound is kept; in later periods, that with a blockmodel closest to the first period's. 

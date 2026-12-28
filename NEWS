@@ -54,6 +54,13 @@ New features
   period are estimated with a warning: the states cannot be told apart,
   and are given the same probability.
 
+- One-mode models of a single period no longer search all orders of
+  their groups when they are initialized, a search that the single period
+  does not need: fits are identical, and models with ten or more groups,
+  which took minutes (48 seconds with ten groups) or did not finish (with
+  twelve), now start at once. With several periods the search is still
+  made for all periods but one; see control permute.
+
 - ggraph (groups plot of bipartite fits) and future.apply
   (init_parallel = TRUE) are new suggested packages, asked for when they
   are needed. scales is no longer suggested and methods no longer

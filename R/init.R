@@ -131,8 +131,17 @@
                           MixedMembership = MixedMembership)
   }
   ## Blocks get the labels they have in the period with most nodes
-  target <- temp_res[[which.max(sapply(soc_mats, ncol))]]$BlockModel
-  mm_init_t <- do.call(cbind, lapply(temp_res, function(x){
+  ref <- which.max(sapply(soc_mats, ncol))
+  target <- temp_res[[ref]]$BlockModel
+  mm_init_t <- do.call(cbind, lapply(seq_along(temp_res), function(i){
+    x <- temp_res[[i]]
+    ## That period needs no search: among all orders of its blocks, the exhaustive search keeps
+    ## the first one at the smallest distance from the target, which is the order they are in.
+    ## (The search tries all n.blocks! orders, which is not feasible beyond some ten blocks; a
+    ## model of a single period, whose only period is the reference, never needs it.)
+    if((i == ref) && isTRUE(ctrl$permute)){
+      return(x$MixedMembership)
+    }
     perm <- .alignBlocks(x$BlockModel, target, joint = TRUE, exhaustive = ctrl$permute)$perm[[1]]
     x$MixedMembership[perm, , drop = FALSE]
   }))

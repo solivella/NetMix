@@ -119,3 +119,15 @@ test_that("verbose fits report their progress", {
   expect_true(any(grepl("Estimating model", out, fixed = TRUE)))
   expect_true(any(grepl("done after", out, fixed = TRUE)))
 })
+
+test_that("a model of a single period with many groups does not try every order of its groups", {
+  ## Trying the 11! orders of eleven groups would take hours; a single period needs none
+  d <- test_data("uni_static")
+  setTimeLimit(elapsed = 60, transient = TRUE)
+  on.exit(setTimeLimit(elapsed = Inf))
+  fit <- suppressWarnings(mmsbm(y ~ 1, ~ 1, senderID = "sender", receiverID = "receiver",
+                                data.dyad = d$dyad, n.blocks = 11,
+                                mmsbm.control = list(seed = 123, svi = FALSE, hessian = FALSE, vi_iter = 3)))
+  expect_identical(dim(fit$MixedMembership), c(11L, 20L))
+  expect_identical(dim(fit$BlockModel), c(11L, 11L))
+})
