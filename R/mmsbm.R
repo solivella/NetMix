@@ -62,7 +62,9 @@
 #'     \describe{
 #'        \item{seed}{Integer. Seed the RNG. By default, a random seed is generated and returned for reproducibility purposes.}
 #'        \item{spectral}{Boolean. Type of initialization algorithm for mixed-membership vectors of unipartite networks when \code{init_gibbs=FALSE}. 
-#'                    If \code{TRUE} (default), use spectral clustering with degree correction; otherwise, use kmeans algorithm.}
+#'                    If \code{TRUE} (default), use spectral clustering with degree correction; otherwise, use kmeans algorithm. 
+#'                    (Bipartite networks observed in a single time period are initialized by spectral co-clustering: k-means on the leading 
+#'                    singular vectors of the sociomatrix, scaled by the degrees of senders and receivers.)}
 #'        \item{init_gibbs}{Boolean. Should a collapsed Gibbs sampler of non-regression mmsbm be used to initialize
 #'                    mixed-membership vectors of unipartite networks, instead of a spectral or simple kmeans initialization?
 #'                    Setting to \code{TRUE} will result in slower initialization and faster model estimation. When \code{TRUE}, results are typically very sensitive to

@@ -5,7 +5,7 @@
 ## named "node@time"). Columns follow the sociomatrices, not the order nodes are stored in:
 ## they are to be matched to nodes by name. The strategy depends on the model:
 ##   one-mode networks             -> .initPiUnipartite()  spectral / k-means / collapsed Gibbs
-##   two-mode networks, one period -> .initPiCocluster()   binary co-clustering
+##   two-mode networks, one period -> .initPiCocluster()   spectral co-clustering
 ##   two-mode networks, T periods  -> .initPiRefit()       static fits per period, with block
 ##                                                         labels matched over time
 
@@ -27,8 +27,8 @@
   }
 }
 
-## Sociomatrix with binary ties, for the initializers that are made for them (co-clustering,
-## collapsed Gibbs sampler): other edge values (e.g. the proportions of successes of binomial
+## Sociomatrix with binary ties, for the initializer that is made for them (collapsed Gibbs
+## sampler): other edge values (e.g. the proportions of successes of binomial
 ## outcomes) are split at their mean.
 .binaryTies <- function(soc_mat){
   if(any(soc_mat != 0 & soc_mat != 1)){
@@ -137,24 +137,29 @@
 }
 
 ## Two-mode network observed once: hard block assignments of senders (rows) and receivers
-## (columns) from a binary latent block model. When the co-clustering fails, or leaves some of
-## the requested blocks of either family empty (it can report success with every node in one
-## class), nodes are assigned to blocks at random instead.
+## (columns) by spectral co-clustering (Dhillon, 2001): k-means on the leading singular vectors
+## of the sociomatrix, once its rows and columns are scaled by their degrees (regularized by
+## the average degree). As many vectors are used as the family with fewer blocks has blocks:
+## the rank of a matrix of tie probabilities with that block structure, beyond which singular
+## vectors only hold noise. Edge values other than zero and one (e.g. the proportions of
+## successes of binomial outcomes) are used as they are. When this fails, or leaves some of the
+## requested blocks of either family empty, nodes are assigned to blocks at random instead.
 .initPiCocluster <- function(soc_mat, n.blocks){
-  if(!requireNamespace("blockcluster", quietly = TRUE)){
-    stop("Package 'blockcluster' is needed to initialize the mixed-memberships of bipartite networks. ",
-         "Install it, or supply initial values through 'mm_init_t'.")
-  }
   n_nodes <- dim(soc_mat)
-  ## blockcluster reports its progress with cat()
-  utils::capture.output(clust <- tryCatch(blockcluster::coclusterBinary(.binaryTies(soc_mat), nbcocluster = n.blocks[1:2]),
-                                          error = function(e)NULL))
-  classes <- if(!is.null(clust) && clust@successful) list(clust@rowclass, clust@colclass) else list(NULL, NULL)
+  classes <- tryCatch({
+    scale <- lapply(list(rowSums(soc_mat), colSums(soc_mat)), function(deg)sqrt(deg + mean(deg)))
+    n_vec <- min(n.blocks[1:2], n_nodes)
+    dec <- svd(soc_mat / scale[[1]] / rep(scale[[2]], each = n_nodes[1]), nu = n_vec, nv = n_vec)
+    lapply(1:2, function(f){
+      suppressWarnings(kmeans(list(dec$u, dec$v)[[f]] / scale[[f]], centers = n.blocks[f],
+                              iter.max = 30, nstart = 20))$cluster
+    })
+  }, error = function(e)list(NULL, NULL))
   usable <- all(vapply(1:2, function(f){
     (length(classes[[f]]) == n_nodes[f]) && (length(unique(classes[[f]])) == n.blocks[f])
   }, TRUE))
   lapply(1:2, function(f){
-    block <- if(usable) classes[[f]] + 1 else sample(rep_len(seq_len(n.blocks[f]), n_nodes[f]))
+    block <- if(usable) classes[[f]] else sample(rep_len(seq_len(n.blocks[f]), n_nodes[f]))
     mm <- matrix(0, n.blocks[f], n_nodes[f], dimnames = list(NULL, dimnames(soc_mat)[[f]]))
     mm[cbind(block, seq_len(n_nodes[f]))] <- 1
     mm
