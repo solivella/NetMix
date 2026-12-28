@@ -91,7 +91,7 @@ The AUC is the probability that a test dyad with an edge has a larger predicted 
          if one is given); estimates, and with them the AUC, vary with the seed. \code{bestk} is the candidate with the largest AUC, 
          however small its margin: look at \code{model_auc}, and prefer the smaller model when candidates are within about 0.01 of 
          each other. In simulations with two groups in every family, the larger candidates often won by less than that in bipartite 
-         networks, where an extra group of senders was chosen in about half of the data sets.
+         networks, where an extra group of senders was chosen in 15 of 20 data sets.
          The variational lower bound of the fitted models (\code{LowerBound}) is not used: it is not comparable across 
          numbers of groups (see \code{\link{mmsbm}}).
 }

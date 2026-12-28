@@ -40,7 +40,7 @@
 //'          This function is for internal use only. End-users should always resort to \code{\link{mmsbm}}.
 //'          In particular, that interface post-processes the return value of this internal in important ways.
 //'
-//' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (adelinel@@princeton.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
+//' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
 //' @keywords internal
 // [[Rcpp::export]]
 Rcpp::List mmsbm_fit(const arma::mat& z_t,

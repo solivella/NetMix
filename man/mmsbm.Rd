@@ -168,7 +168,7 @@ hold values for specific nodes or predictors, and must be a list of two (senders
                   Defaults to a common prior mean of 0.0 for all dyadic coefficients.}
    \item{var_gamma}{See \code{mu_gamma}. Defaults to a single common prior variance of 5.0 for all (standardized) dyadic coefficients.}
    \item{eta}{Numeric positive value. Concentration hyper-parameter for HMM. Defaults to the number of time periods divided by
-              \code{n.hmmstates} when the model has more than one hidden Markov state, and to 1.0 otherwise.}
+              \code{n.hmmstates} when the model has several time periods and more than one hidden Markov state, and to 1.0 otherwise.}
    \item{se_sim}{Number of samples from variational posterior of latent variables on which approximation to variance-covariance
                  matrices are based. Defaults to 10.}
    \item{dyad_vcov_samp}{Minimum number of dyads to sample in computation of variance-covariance of dyadic and blockmodel parameters; 
@@ -284,7 +284,8 @@ Object of class \code{mmsbm}. List with named components (for bipartite networks
                        \code{MixedMembership} (for bipartite networks, of \code{MixedMembership1} and \code{MixedMembership2}, respectively).}
       \item{monadic.data, dyadic.data}{Model frames used during estimation (stripped of attributes). Node, sender, receiver and time 
                                        identifiers are in columns \code{(nid)}, \code{(sid)}, \code{(rid)} and \code{(tid)} (the 
-                                       latter equal to 1 when a single time period is observed). For bipartite networks, 
+                                       latter equal to 1 when a single time period is observed), and the numbers of trials 
+                                       in column \code{(trialid)} of \code{dyadic.data} when \code{trialsID} is given. For bipartite networks, 
                                        \code{monadic.data} is a list of two model frames.}
       \item{Y}{Vector of edge values (numbers of successes, when \code{trialsID} is given).}
       \item{forms}{Values of selected formal arguments used by other methods: \code{directed}, \code{senderID}, \code{receiverID}, 
@@ -349,7 +350,10 @@ every iteration or on random batches of nodes (stochastic variational inference;
         of hidden Markov states. \code{\link{chooseK}} compares numbers of groups by their out-of-sample predictions instead.
   \item \emph{Starting values.} The algorithm finds a local optimum that depends on its (partly random) starting values, 
         and the latent groups are identified only up to their labels: fits from different seeds can differ, or number 
-        the same groups differently. Set \code{seed} for reproducible results, and consider comparing a few seeds.
+        the same groups differently. Set \code{seed} for reproducible results, and consider comparing a few seeds. 
+        With the same seed, results can still differ between machines: the initial groups come from k-means, which numbers 
+        its clusters in an order that can depend on rounding in the linear algebra library (BLAS) that R is linked to, and 
+        another numbering can lead to another local optimum.
 }
 }
 \section{Bipartite networks}{

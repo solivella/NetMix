@@ -24,8 +24,8 @@
 #'       and understate the uncertainty about these parameters, whose estimates are also pulled toward zero when memberships 
 #'       are mixed. In simulations from the model (two groups, 30 data sets per kind of model), intervals of 
 #'       plus or minus 1.96 standard errors covered the true dyadic coefficient in 0 to 73 percent of the data sets, depending 
-#'       on the kind of model, and the true blockmodel entries in 0 to 36 percent. Version 0.2.0.4 gave the same coverage on 
-#'       the data sets of the static unipartite model.
+#'       on the kind of model, and the true blockmodel entries in 0 to 36 percent. Version 0.2.0.4 gave about the same coverage on 
+#'       the data sets of the static unipartite model (the same for the dyadic coefficient).
 #'
 #' @method vcov mmsbm
 #' 

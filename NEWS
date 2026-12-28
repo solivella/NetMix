@@ -615,15 +615,29 @@ Known limitations
 - chooseK() reports the candidate with the largest out-of-sample AUC,
   however small its margin. With two groups planted in every family, it
   chose two groups in 17 of 20 one-mode data sets, but in 5 of 20
-  bipartite ones, where a third group of senders won by AUC margins of
-  0.001 to 0.005. Look at model_auc before taking bestk.
+  bipartite ones, where a larger model won, mostly by small margins: in
+  the ten static bipartite data sets, by an AUC of 0.003 or less in five
+  of its six wins and by 0.020 in the other. Mean AUC was 0.722 against
+  0.721 for two groups there, and 0.729 against 0.724 in the ten dynamic
+  ones. Look at model_auc before taking bestk.
 
-- With an OpenMP build and more than two threads (control threads),
+- With an OpenMP build and more than one thread (control threads),
   identical calls need not give identical results: sums are accumulated
   in an order that varies between runs, and the differences grow over the
   iterations of a fit that does not converge (up to 0.011 in memberships
-  between five identical stochastic fits on four threads; none with one
-  or two threads).
+  between five identical stochastic fits on four threads). With two
+  threads only the last digit of some values of LowerBound_full was seen
+  to differ; with one thread results are reproduced exactly.
+
+- With the same seed and one thread, estimates can still differ between
+  machines. Initial memberships come from k-means, which numbers its
+  clusters in an order that can depend on rounding in the linear algebra
+  library (BLAS) that R is linked to, and another numbering of the
+  initial groups can lead to another local optimum. A static bipartite
+  model of simulated data (14 by 10 nodes) converged to a lower bound of
+  -68.5 under Apple's Accelerate and of -70.2 under R's reference BLAS,
+  with different estimates; the models of the help pages were the same
+  under both.
 
 - Nodes whose memberships were fixed with fixed_mm are not recorded in
   the fitted object: predict(), simulate(), covFX(), covMM() and

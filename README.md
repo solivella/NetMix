@@ -26,7 +26,7 @@ The development version is compiled from C++ sources when it is installed, which
 Some functions use packages that are installed separately, and ask for them when they are missing: `ggplot2` (most plots, `gof()`, `covMM()` and `covGroup()`), `ggraph` (plot of the groups of a bipartite model), `ergm` and `network` (some of the statistics of `gof()`), and `future.apply` (parallel initialization of bipartite models with several time periods).
 
 # Examples
-A one-mode network: who socializes with whom among the 71 lawyers of a law firm, with two latent groups, attributes of the lawyers as predictors of group membership, and working together as a predictor of ties.
+A one-mode network: who socializes with whom among the 71 lawyers of a law firm, with two latent groups, attributes of the lawyers as predictors of group membership, and working in the same office as a predictor of ties.
 
 ```r
 library(NetMix)
