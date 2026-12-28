@@ -38,7 +38,7 @@
 #' @param timeID Character string. Quoted name of the variable in both \code{data.dyad} and
 #'     \code{data.monad} indicating the time in which network (and corresponding nodal attributes)
 #'     were observed: typically integers (such as years), although dates (class \code{Date}), character strings and factors are 
-#'     also accepted; date-times (class \code{POSIXct}) are not. 
+#'     also accepted; date-times (class \code{POSIXct}) are not, unless they hold a single time period. 
 #'     Cannot contain special character "`@`".
 #'     Time periods are taken in increasing order of this variable, whatever the order of the rows of the data (if it holds 
 #'     character strings, or is a factor that is not ordered, in the order in which its values first appear in \code{data.dyad}). 
@@ -489,7 +489,8 @@ mmsbm <- function(formula.dyad,
   }
   .checkVars(c(all.vars(formula.dyad[[length(formula.dyad)]]), senderID, receiverID, timeID, trialsID),
              data.dyad, "data.dyad")
-  if(!is.null(timeID) && inherits(data.dyad[[timeID]], "POSIXt")){
+  ## (the values of a time variable that holds a single period are not used)
+  if(!is.null(timeID) && inherits(data.dyad[[timeID]], "POSIXt") && (length(unique(data.dyad[[timeID]])) > 1)){
     stop("timeID ('", timeID, "') holds date-times (class ", class(data.dyad[[timeID]])[1], "), which are not supported: ",
          "give the time periods as dates (as.Date()), numbers or character strings, in data.dyad and in data.monad.")
   }

@@ -58,6 +58,11 @@ test_that("data that cannot be used say why", {
   args$data.dyad$time <- origin + args$data.dyad$time
   args$data.monad$time <- origin + args$data.monad$time
   expect_error(do.call(mmsbm, args), "holds date-times \\(class POSIXct\\), which are not supported")
+  ## The values of a time variable with a single period are not used, whatever their class
+  static <- fit_uni(timeID = "time", data.dyad = transform(d$dyad, time = origin), data.monad = transform(d$monad, time = origin))
+  plain <- fit_uni()
+  expect_identical(static$MixedMembership, plain$MixedMembership)
+  expect_identical(colnames(static$Kappa), "1")
 })
 
 test_that("dyads with missing edge values or identifiers are left out with a message", {

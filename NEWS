@@ -368,9 +368,15 @@ Input checking
 - These stop with a message of their own instead of an error from R or
   from the compiled code: n.blocks and n.hmmstates that are not whole
   numbers of at least one (n.blocks = 2.5 was fitted with two groups
-  without notice); data without rows; monadic data given without nodeID;
-  a timeID that holds date-times (class POSIXct; dates of class Date are
-  accepted).
+  without notice); data without rows; monadic data given without nodeID.
+
+- A timeID that holds date-times (class POSIXct) is refused for models
+  of several time periods: give the periods as dates (class Date),
+  numbers or character strings. This is a new restriction. 0.2.0.4
+  estimated such models, with the estimates of the same model with
+  whole-number periods, named the periods by their number of seconds,
+  and then failed in predict(). A timeID with a single period is not
+  used, and is accepted whatever its class.
 
 - A dyadic predictor that takes a single value cannot be told from the
   blockmodel. With hessian = TRUE it stopped after estimation ("Bad
