@@ -916,8 +916,14 @@
   ## A single state has probability one in every period (and no transition kernel)
   if(nrow(kappa) > 1L){
     last_kappa <- object$Kappa[,ncol(object$Kappa)]
+    ## A model with several states and a single period has no transitions (its kernel holds
+    ## zeros): later periods keep the state probabilities of that period
+    kernel <- object$TransitionKernel
+    if(all(kernel == 0)){
+      kernel <- diag(nrow(kernel))
+    }
     for(t in which(ahead)){
-      last_kappa <- last_kappa %*% object$TransitionKernel
+      last_kappa <- last_kappa %*% kernel
       kappa[,t] <- last_kappa
     }
   }

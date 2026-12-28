@@ -262,4 +262,12 @@ test_that("a model with several hidden Markov states is estimated on a single pe
   expect_true(all(is.finite(fit$MixedMembership)))
   expect_equal(colSums(fit$MixedMembership), rep(1, ncol(fit$MixedMembership)), ignore_attr = TRUE)
   expect_true(all(is.finite(predict(fit))))
+  ## There are no transitions to run forward: forecasts keep the state probabilities, and
+  ## are the in-sample predictions
+  expect_true(all(fit$TransitionKernel == 0))
+  expect_equal(predict(fit, forecast = TRUE), predict(fit))
+  expect_equal(predict(fit, forecast = TRUE, type = "mm"), predict(fit, type = "mm"))
+  pred <- predict(fit, new.data.dyad = d$dyad, new.data.monad = d$monad, forecast = TRUE, type = "response")
+  expect_true(all(is.finite(pred)))
+  expect_equal(pred, predict(fit, new.data.dyad = d$dyad, new.data.monad = d$monad, type = "response"))
 })
