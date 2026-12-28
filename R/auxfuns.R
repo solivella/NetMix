@@ -436,9 +436,10 @@
 ## Data preparation
 ## ---------------------------------------------------------------------------------------------
 ## Missing values in the predictors of one dataset. "indicator method": missing values are set
-## to zero, and an indicator `<variable>_missing` is added to the data and, as one more term, to
-## the formula (whose own terms are kept as written). "listwise deletion": incomplete
-## observations are dropped.
+## to zero (in a predictor that is not numeric, to a category of their own, "0"), and an
+## indicator `<variable>_missing` is added to the data and, as one more term, to the formula
+## (whose own terms are kept as written). "listwise deletion": incomplete observations are
+## dropped.
 .missHandle <- function(form, dat, method){
   pred <- all.vars(form[[length(form)]])
   if((length(pred) == 0L) || is.null(dat)){
@@ -452,11 +453,15 @@
         ifelse(is.na(x), 1, 0)
       })
       colnames(m.ind) <- paste(mvars, "_missing", sep="")
-      filled <- apply(as.data.frame(dat[,mvars]), 2, function(x){
+      ## Each predictor is filled on its own, so that it keeps its type whatever the others are
+      for(v in mvars){
+        x <- dat[[v]]
+        if(!(is.numeric(x) || is.logical(x))){
+          x <- as.character(x)
+        }
         x[is.na(x)] <- 0
-        return(x)
-      })
-      dat[,mvars] <- as.vector(filled)
+        dat[[v]] <- x
+      }
       dat <- cbind(dat, m.ind)
       new_terms <- paste(sprintf("`%s`", colnames(m.ind)), collapse = " + ")
       form <- update(form, as.formula(paste(if(length(form) == 3L) ". ~ . +" else "~ . +", new_terms)))

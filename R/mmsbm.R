@@ -68,7 +68,9 @@
 #'                    choice of alpha (see below). Defaults to \code{TRUE} if \code{n.hmmstates > 1}, and to \code{FALSE} otherwise.}            
 #'        \item{alpha}{Numeric positive value. Concentration parameter for collapsed Gibbs sampler to find initial
 #'                     mixed-membership values when \code{init_gibbs=TRUE}. Defaults to 1.0.}            
-#'        \item{missing}{Means of handling missing data. One of "indicator method" (default) or "listwise deletion".}  
+#'        \item{missing}{Means of handling missing data. One of "indicator method" (default) or "listwise deletion". Under the indicator method, 
+#'                       missing values of a predictor are set to zero (to a category of their own, \code{"0"}, if the predictor is not numeric), 
+#'                       and an indicator named after the predictor, with suffix \code{_missing}, is added to the model.}  
 #'        \item{svi}{Boolean; should stochastic variational inference be used? Defaults to \code{TRUE}.}     
 #'        \item{vi_iter}{Number of maximum iterations in stochastic variational updates. Defaults to 5e2.}
 #'        \item{batch_size}{When \code{svi=TRUE}, proportion of nodes sampled in each local step (greater than zero, at most one); set per family. 
