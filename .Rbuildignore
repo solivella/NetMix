@@ -1,4 +1,9 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
-.travis.yml
-\.github/*
+^\.Rhistory$
+^\.RData$
+^\.gitignore$
+^\.github$
+^\.travis\.yml$
+^.*\.Rcheck$
+^.*\.tar\.gz$
