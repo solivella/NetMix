@@ -239,6 +239,12 @@ mmsbm <- function(formula.dyad,
   
   cl <- match.call(expand.dots = FALSE)
   
+  ## The default monadic formula is created by this call. Left as it is, it would carry the
+  ## environment of the call, with all the objects in it, wherever the fitted object goes
+  if(missing(formula.monad)){
+    environment(formula.monad) <- parent.frame()
+  }
+  
   ## Node families: a single one when every node can send and receive ties; senders (1)
   ## and receivers (2) in bipartite networks. Everything node-level is kept in lists
   ## with one element per family.

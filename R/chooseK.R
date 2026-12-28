@@ -86,6 +86,11 @@ chooseK <- function(formula.dyad,
                     directed = TRUE,
                     trialsID = NULL,
                     mmsbm.control = list()){
+  ## The default monadic formula is created by this call, and kept by the models that are
+  ## returned: it is not to carry the environment of the call along with it
+  if(missing(formula.monad)){
+    environment(formula.monad) <- parent.frame()
+  }
   if(any(k1 < 2)){
     stop("All values in k1 must be greater than 1.")
   }
