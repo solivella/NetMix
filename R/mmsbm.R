@@ -437,8 +437,10 @@ mmsbm <- function(formula.dyad,
   nt_id <- cbind(match(dntid[,1], ntid[[1]]) - 1, match(dntid[,2], ntid[[rf]]) - 1)
   t_id_d <- match(mfd[["(tid)"]], ut) - 1
   t_id_n <- lapply(mfm, function(x)match(x[["(tid)"]], ut) - 1)
-  nodes_pp <- lapply(mfm, function(x)c(by(x, x[["(tid)"]], nrow)))
-  dyads_pp <- c(by(mfd, mfd[["(tid)"]], nrow))
+  ## Nodes and dyads per period, in the order of the period indices above (that in which
+  ## periods first appear in the dyadic data)
+  nodes_pp <- lapply(t_id_n, function(x)tabulate(x + 1, periods))
+  dyads_pp <- tabulate(t_id_d + 1, periods)
   ## Nodes of each period, as zero-based positions: the batch sampler of stochastic VI
   ## uses them as they are
   node_id_period <- lapply(fams, function(f)split(seq_len(nrow(X[[f]])) - 1L, t_id_n[[f]]))
@@ -599,11 +601,12 @@ mmsbm <- function(formula.dyad,
   }, TRUE)
   init_info <- NULL
   if(!all(mm_given)){
+    ## Sociomatrices are in increasing order of time
     mm_init_t <- .initPi(soc_mats,
                          dyads,
                          edges,
-                         nodes_pp[[1]],
-                         dyads_pp,
+                         nodes_pp[[1]][order(ut)],
+                         dyads_pp[order(ut)],
                          K, periods, directed, ctrl,
                          bipartite, fit_period)
     init_info <- attr(mm_init_t, "init")
