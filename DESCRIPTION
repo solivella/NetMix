@@ -1,8 +1,8 @@
 Package: NetMix
 Type: Package
-Title: Dynamic Mixed-Membership Network Regression Model
-Version: 0.2.0.4
-Date: 2026-11-15
+Title: Dynamic Mixed-Membership Regression for One-Mode and Bipartite Networks
+Version: 0.3.0
+Date: 2026-12-28
 Encoding: UTF-8
 Authors@R: c(
     person("Santiago", "Olivella", email = "olivella@unc.edu", role = c("aut", "cre")),
@@ -10,25 +10,30 @@ Authors@R: c(
     person("Tyler", "Pratt", role = "aut"),
     person("Kosuke", "Imai", role = "aut"))
 Description: Stochastic collapsed variational inference on mixed-membership stochastic blockmodel for networks,
-             incorporating node-level predictors of mixed-membership vectors, as well as 
-             dyad-level predictors. For networks observed over time, the model defines a hidden
-             Markov process that allows the effects of node-level predictors to evolve in discrete,
-             historical periods. In addition, the package offers a variety of utilities for 
-             exploring results of estimation, including tools for conducting posterior 
-             predictive checks of goodness-of-fit and several plotting functions. The package 
-             implements methods described in Olivella, Pratt and Imai (2019) 'Dynamic Stochastic
-             Blockmodel Regression for Social Networks: Application to International Conflicts',
-             available at <https://www.santiagoolivella.info/pdfs/socnet.pdf>.
+             incorporating node-level predictors of mixed-membership vectors, as well as
+             dyad-level predictors. The model accommodates one-mode networks, in which every
+             node can send and receive ties, and two-mode (bipartite) networks, in which senders
+             and receivers are different sets of nodes, each with its own latent groups and
+             node-level predictors. Networks of either kind can be observed once (static models)
+             or over several time periods (dynamic models). For networks observed over time, the
+             model defines a hidden Markov process that allows the effects of node-level
+             predictors to evolve in discrete, historical periods. In addition, the package
+             offers a variety of utilities for exploring results of estimation, including tools
+             for conducting posterior predictive checks of goodness-of-fit and several plotting
+             functions. The package implements methods described in Olivella, Pratt and Imai
+             (2019) 'Dynamic Stochastic Blockmodel Regression for Social Networks: Application
+             to International Conflicts', available at
+             <https://www.santiagoolivella.info/pdfs/socnet.pdf>.
 BugReports: https://github.com/solivella/NetMix/issues
 NeedsCompilation: yes
 License: GPL (>= 2)
 Depends: R (>= 4.1.0)
-Suggests: ergm (>= 3.9.4), ggplot2 (>= 3.1.1), network (>= 1.13),
-        scales (>= 1.0.0)
 Imports: clue (>= 0.3-58), graphics (>= 3.5.2), grDevices (>= 3.5.2),
-        gtools (>= 3.8.1), igraph (>= 1.2.4.1), lda (>= 1.4.2), Matrix
-        (>= 1.2-15), MASS (>= 7.3-51.4), methods (>= 3.5.2), poisbinom
-        (>= 1.0.1), Rcpp (>= 1.0.2), stats (>= 3.5.2), utils (>= 3.5.2)
+        gtools (>= 3.8.1), igraph (>= 1.2.4.1), lda (>= 1.4.2),
+        MASS (>= 7.3-51.4), Matrix (>= 1.2-15), poisbinom (>= 1.0.1),
+        Rcpp (>= 1.0.2), stats (>= 3.5.2), utils (>= 3.5.2)
+Suggests: ergm (>= 3.9.4), future.apply, ggplot2 (>= 3.1.1),
+        ggraph (>= 2.2.1), network (>= 1.13), testthat (>= 3.0.0)
 LinkingTo: Rcpp, RcppArmadillo
-RoxygenNote: 7.1.1
-Packaged: 2023-12-12 04:13:09 UTC; olivella
+Config/testthat/edition: 3
+RoxygenNote: 7.3.3
