@@ -157,6 +157,8 @@ gof.mmsbm <- function(x,
     if(x$forms$directed & ("Degree"%in%gof_stat)){
       gof_stat <- c(gof_stat[-which(gof_stat=="Degree")],"Indegree","Outdegree")
     }
+    ## (a statistic asked for twice, as "Indegree" next to "Degree" or in "all", is computed once)
+    gof_stat <- unique(gof_stat)
     undefined <- intersect(gof_stat, c("Indegree", "Outdegree", "3-Motifs", "Incoming K-stars"))
     if((length(undefined) > 0) && !x$forms$directed){
       stop("Requested statistic not meaningful for undirected networks: ", paste(undefined, collapse = ", "), ".")

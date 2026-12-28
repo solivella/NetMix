@@ -22,6 +22,9 @@ test_that("gof() returns a plot with the observed and simulated statistics behin
   expect_false(anyNA(stats))
   ## The same seed gives the same simulated networks
   expect_identical(gof(fit, samples = 5, seed = 1)$data, stats)
+  ## A statistic that is asked for twice ("Degree" stands for the other two) is reported once
+  expect_identical(gof(fit, gof_stat = c("Geodesics", "Degree", "Indegree", "Outdegree"), samples = 5, seed = 1)$data, stats)
+  expect_identical(anyDuplicated(stats[c("GOF", "Val")]), 0L)
 })
 
 test_that("degree statistics are reported at the degrees they belong to", {

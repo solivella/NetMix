@@ -280,7 +280,10 @@ Methods and other functions
   partners); it stopped, because "all" included statistics of directed
   networks. Asking an undirected fit for "Incoming K-stars" is an error
   of gof() that names the statistic, as for "Indegree", "Outdegree" and
-  "3-Motifs"; it was an error of ergm.
+  "3-Motifs"; it was an error of ergm. On a directed fit, "all" (and
+  "Degree" given together with "Indegree" or "Outdegree") returned the
+  rows of the indegree and outdegree distributions four times; they are
+  returned once.
 
 - gof() takes numeric node identifiers of one-mode networks as labels.
   They were taken as positions of nodes, so that identifiers other than
