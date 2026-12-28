@@ -724,8 +724,8 @@ mmsbm <- function(formula.dyad,
     .transfBeta(fit[["MonadCoef"]][[f]], n.hmmstates, X_mean[[f]], X_sd[[f]], K[f], colnames(X[[f]]))
   })
   
-  ## Add other names
-  colnames(fit[["Kappa"]]) <- ut
+  ## Add other names. Periods are named as they are in the names of nodes ("node@time")
+  colnames(fit[["Kappa"]]) <- as.character(ut)
   block_names <- lapply(fams, function(f)paste(if(bipartite) paste(f, "Group") else "Group", 1:K[f]))
   dimnames(fit[["BlockModel"]]) <- block_names[fam_of_role]
   dimnames(fit[["TransitionKernel"]]) <- replicate(2,paste("State",1:n.hmmstates), simplify = FALSE)
