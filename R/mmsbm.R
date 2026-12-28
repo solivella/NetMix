@@ -443,8 +443,9 @@ mmsbm <- function(formula.dyad,
          if(is.list(bipartite)) paste(" A list was given: the arguments bipartite and trialsID come before",
                                       "mmsbm.control, so the list of controls must be passed by name (mmsbm.control = )."))
   }
+  ## (a number computed in floating point, such as 0.1 * 3 * 10, can be a hair off a whole one)
   whole <- function(x){
-    is.numeric(x) && (length(x) > 0L) && !anyNA(x) && all(x >= 1) && all(x == round(x))
+    is.numeric(x) && (length(x) > 0L) && !anyNA(x) && all(round(x) >= 1) && all(abs(x - round(x)) < 1e-8)
   }
   if(!whole(n.blocks)){
     stop("n.blocks must be a whole number of groups, at least one", 
@@ -453,6 +454,8 @@ mmsbm <- function(formula.dyad,
   if(!(whole(n.hmmstates) && (length(n.hmmstates) == 1L))){
     stop("n.hmmstates must be a single whole number of hidden Markov states, at least one.")
   }
+  n.blocks <- round(n.blocks)
+  n.hmmstates <- round(n.hmmstates)
   n_fam <- if(bipartite) 2L else 1L
   fams <- seq_len(n_fam)
   rf <- n_fam                                             # family of receivers

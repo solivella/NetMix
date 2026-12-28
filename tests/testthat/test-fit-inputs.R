@@ -35,6 +35,14 @@ test_that("malformed descriptions of the network are refused", {
 })
 
 test_that("the sizes of the model must be whole numbers of at least one", {
+  ## A whole number computed in floating point (0.1 * 3 * 10 is not exactly 3) is taken as
+  ## that number
+  three <- fit_uni(n.blocks = 3)
+  for(k in list(0.1 * 3 * 10, 3 + 1e-12, 3 - 1e-12)){
+    nearly <- fit_uni(n.blocks = k)
+    expect_identical(nearly$forms$n.blocks, 3)
+    expect_identical(nearly$MixedMembership, three$MixedMembership)
+  }
   for(k in list(0, -1, 2.5, "2", NA, numeric(0))){
     expect_error(fit_uni(n.blocks = k), "n.blocks must be a whole number of groups, at least one")
   }
