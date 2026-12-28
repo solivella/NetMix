@@ -440,12 +440,16 @@ void MMModel::alphaGr(arma::uword f, int N_PAR, double *gr)
 void MMModel::computeAlpha(arma::uword f, bool all)
 {
   Family& fm = fam[f];
-  fm.alpha_term.zeros();
-  double linpred, row_sum, correct_fact;
+  //The node terms of the state update are read by updateKappa() only,
+  //which asks for all nodes: the M-step, which evaluates alpha for
+  //the batch at every step of its optimizer, does not need them
+  if(all){
+    fm.alpha_term.zeros();
+  }
+  double linpred, row_sum;
   for(arma::uword m = 0; m < N_STATE; ++m){
     for(arma::uword p = 0; p < fm.N_NODE; ++p){
       if((fm.node_in_batch[p] == 1) || all){
-        correct_fact = all ? 1.0 : ((1. * fm.N_NODE) / fm.N_NODE_BATCH) * fm.batch_weight[fm.time_id_node[p]];
         row_sum = 0.0;
         for(arma::uword g = 0; g < fm.N_BLK; ++g){
           linpred = 0.0;
@@ -455,9 +459,13 @@ void MMModel::computeAlpha(arma::uword f, bool all)
           linpred = exp(linpred);
           row_sum += linpred;
           fm.alpha(g, p, m) = linpred;
-          fm.alpha_term(m, fm.time_id_node[p]) += correct_fact * lgammaDiff(linpred, fm.e_c_t(g, p));
+          if(all){
+            fm.alpha_term(m, fm.time_id_node[p]) += lgammaDiff(linpred, fm.e_c_t(g, p));
+          }
         }
-        fm.alpha_term(m, fm.time_id_node[p]) += correct_fact * -lgammaDiff(row_sum, fm.tot_nodes[p]);
+        if(all){
+          fm.alpha_term(m, fm.time_id_node[p]) += -lgammaDiff(row_sum, fm.tot_nodes[p]);
+        }
       }
     }
   }

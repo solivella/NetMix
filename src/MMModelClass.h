@@ -56,7 +56,7 @@ struct Family
   betaold,
   alpha;                       // N_BLK x N_NODE x N_STATE
 
-  arma::mat alpha_term,        // N_STATE x N_TIME, enters the HMM update
+  arma::mat alpha_term,        // N_STATE x N_TIME, enters the HMM update (computed over all nodes)
   e_c_t;                       // N_BLK x N_NODE expected block counts
 
   arma::uvec tot_nodes,        // dyad roles played by each node
