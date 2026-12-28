@@ -443,7 +443,7 @@ void MMModel::computeAlpha(arma::uword f, bool all)
 
 double MMModel::thetaLB(bool entropy, bool all)
 {
-  computeTheta();
+  computeTheta(all);
 
   double res = 0.0;
 #pragma omp parallel for reduction(+: res)
@@ -556,7 +556,7 @@ void MMModel::thetaGr(int N_PAR, double *gr)
  COMPUTE THETA
  */
 
-void MMModel::computeTheta()
+void MMModel::computeTheta(bool all)
 {
   for(arma::uword g = 0; g < N_BLK_S; ++g){
     for(arma::uword h = 0; h < N_BLK_R; ++h){
@@ -565,7 +565,9 @@ void MMModel::computeTheta()
   }
   double linpred;
   for(arma::uword d = 0; d < N_DYAD; ++d){
-    if(dyad_in_batch[d] == 1){
+    //Under stochastic VI the M-step needs the dyads in the batch only;
+    //the lower bound and the E-step that follows it need them all
+    if((dyad_in_batch[d] == 1) || all){
       linpred = 0.0;
       for(arma::uword z = 0; z < N_DYAD_PRED; ++z){
         gamma[z] = theta_par[N_B_PAR + z];

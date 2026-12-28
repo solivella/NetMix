@@ -193,7 +193,7 @@ private:
                                           const Rcpp::List& control);
 
   void computeAlpha(arma::uword f, bool all = false);
-  void computeTheta();
+  void computeTheta(bool all = false);
   double alphaLB(arma::uword f, bool all = false);
   void alphaGr(arma::uword f, int N_PAR, double *gr);
   double thetaLB(bool entropy = false, bool all = false);
