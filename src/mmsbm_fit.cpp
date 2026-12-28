@@ -18,7 +18,7 @@
 //' @param node_id_dyad Integer matrix; zero-based sender and receiver identifier per dyad. The first column indexes
 //'        nodes of the sender family, and the second column nodes of the receiver family.
 //' @param node_id_period List, one element per node family; each element is a list of integer vectors with the
-//'        identifiers of the nodes observed in each time period.
+//'        zero-based identifiers of the nodes observed in each time period.
 //' @param mu_b Numeric matrix; matrix of prior means for elements in blockmodel matrix. Receiver blocks along rows.
 //' @param var_b Numeric matrix; matrix of prior variances for elements in blockmodel matrix. Receiver blocks along rows.
 //' @param mu_beta List of numeric arrays, one per node family; prior means of monadic coefficients (predictors by blocks by HMM states).

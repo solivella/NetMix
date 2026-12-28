@@ -439,7 +439,9 @@ mmsbm <- function(formula.dyad,
   t_id_n <- lapply(mfm, function(x)match(x[["(tid)"]], ut) - 1)
   nodes_pp <- lapply(mfm, function(x)c(by(x, x[["(tid)"]], nrow)))
   dyads_pp <- c(by(mfd, mfd[["(tid)"]], nrow))
-  node_id_period <- lapply(fams, function(f)split(1:nrow(X[[f]]), t_id_n[[f]]))
+  ## Nodes of each period, as zero-based positions: the batch sampler of stochastic VI
+  ## uses them as they are
+  node_id_period <- lapply(fams, function(f)split(seq_len(nrow(X[[f]])) - 1L, t_id_n[[f]]))
   
   ## Translate batch size to number of nodes
   batch_size <- lapply(fams, function(f){
