@@ -1,0 +1,101 @@
+## mmsbm_fit(), the interface to the estimation routine, called directly on a small
+## one-mode model of two periods without predictors
+
+## Arguments of mmsbm_fit() for eight nodes in two groups observed in two periods
+fitter_args <- function(svi = TRUE){
+  n <- 8
+  n_periods <- 2
+  k <- 2
+  pairs <- expand.grid(s = seq_len(n), r = seq_len(n))
+  pairs <- pairs[pairs$s != pairs$r, ]
+  dyad <- rbind(cbind(pairs, t = 0), cbind(pairs, t = 1))
+  n_dyad <- nrow(dyad)
+  set.seed(1)
+  group <- rep(1:2, length.out = n)
+  y <- rbinom(n_dyad, 1, ifelse(group[dyad$s] == group[dyad$r], 0.8, 0.1))
+  mm <- matrix(0.2, k, n * n_periods)
+  mm[cbind(rep(group, n_periods), seq_len(n * n_periods))] <- 0.8
+  list(z_t = matrix(0, 1, n_dyad),
+       x_t = list(matrix(1, 1, n * n_periods)),
+       y = as.numeric(y),
+       trials = rep(1, n_dyad),
+       time_id_dyad = dyad$t,
+       time_id_node = list(rep(0:1, each = n)),
+       nodes_per_period = list(c(n, n)),
+       node_id_dyad = cbind(dyad$s - 1 + n * dyad$t, dyad$r - 1 + n * dyad$t),
+       node_id_period = list(list(seq_len(n) - 1L, n + seq_len(n) - 1L)),
+       mu_b = matrix(c(5, -5, -5, 5), k, k),
+       var_b = matrix(5, k, k),
+       mu_beta = list(array(0, c(1, k, 1))),
+       var_beta = list(array(5, c(1, k, 1))),
+       mu_gamma = numeric(0),
+       var_gamma = numeric(0),
+       pi_init = list(mm),
+       kappa_init_t = matrix(1, 1, n_periods),
+       b_init_t = matrix(c(1, -1, -1, 1), k, k),
+       beta_init = list(array(0, c(1, k, 1))),
+       gamma_init = 0,
+       control = list(blocks = k, states = 1, times = n_periods, directed = TRUE, opt_iter = 1e4,
+                      threads = 1, eta = 1, forget_rate = if(svi) 0.75 else 0, delay = 1,
+                      verbose = FALSE, vi_iter = 50, svi = svi, conv_tol = 1e-3,
+                      opt_restart = FALSE, phi_shuffle = FALSE,
+                      batch_size = list(if(svi) c(4, 4) else c(n, n)),
+                      node_est = list(rep(1, n * n_periods))))
+}
+
+test_that("mmsbm_fit() returns node-level results as lists with one element per family", {
+  set.seed(1)
+  res <- do.call(mmsbm_fit, fitter_args(svi = FALSE))
+  expect_named(res, c("MixedMembership", "CountMatrix", "SenderPhi", "ReceiverPhi", "TotNodes", "BlockModel",
+                      "DyadCoef", "TransitionKernel", "MonadCoef", "Kappa", "n_states", "n_blocks",
+                      "LowerBound", "niter", "converged", "LowerBound_full"))
+  for(el in c("MixedMembership", "CountMatrix", "TotNodes", "MonadCoef")){
+    expect_type(res[[el]], "list")
+    expect_length(res[[el]], 1)
+  }
+  expect_identical(dim(res$MixedMembership[[1]]), c(2L, 16L))
+  expect_equal(colSums(res$MixedMembership[[1]]), rep(1, 16), tolerance = 1e-8)
+  expect_identical(dim(res$CountMatrix[[1]]), c(16L, 2L))
+  expect_equal(c(res$TotNodes[[1]]), rep(14, 16))
+  expect_identical(dim(res$SenderPhi), c(2L, 112L))
+  expect_identical(dim(res$MonadCoef[[1]]), c(1L, 2L, 1L))
+  expect_true(as.logical(res$converged))
+  ## The planted groups (odd and even nodes) are found
+  odd <- rep(c(TRUE, FALSE), 8)
+  expect_gt(abs(mean(res$MixedMembership[[1]][1, odd]) - mean(res$MixedMembership[[1]][1, !odd])), 0.8)
+})
+
+test_that("mmsbm_fit() runs stochastic inference on batches of the nodes of each period", {
+  set.seed(1)
+  res <- do.call(mmsbm_fit, fitter_args(svi = TRUE))
+  expect_equal(colSums(res$MixedMembership[[1]]), rep(1, 16), tolerance = 1e-8)
+  expect_true(is.finite(res$LowerBound))
+})
+
+test_that("mmsbm_fit() checks the lists of nodes of each period", {
+  ## Positions are zero-based: lists numbered from one are refused, also in full batch
+  for(svi in c(TRUE, FALSE)){
+    args <- fitter_args(svi)
+    args$node_id_period <- list(lapply(args$node_id_period[[1]], function(x)x + 1L))
+    expect_error(do.call(mmsbm_fit, args), "must hold, for every time period, the zero-based positions of the nodes")
+  }
+  args <- fitter_args()
+  args$node_id_period[[1]][[1]][1] <- 9L
+  expect_error(do.call(mmsbm_fit, args), "element 1 of time period 1 of node family 1 \\(9\\) is out of range, of another period, or repeated")
+  args <- fitter_args()
+  args$node_id_period[[1]][[1]][2] <- 0L
+  expect_error(do.call(mmsbm_fit, args), "out of range, of another period, or repeated")
+  args <- fitter_args()
+  args$time_id_dyad[1] <- 5
+  expect_error(do.call(mmsbm_fit, args), "A dyad refers to a time period that is not in the model")
+})
+
+test_that("mmsbm_fit() needs one batch per period, neither empty nor larger than the period", {
+  args <- fitter_args()
+  args$control$batch_size <- list(c(4, 0))
+  expect_error(do.call(mmsbm_fit, args), "The batch of time period 2 of node family 1 is empty or larger than its number of nodes")
+  args$control$batch_size <- list(c(4, 20))
+  expect_error(do.call(mmsbm_fit, args), "The batch of time period 2 of node family 1 is empty or larger than its number of nodes")
+  args$control$batch_size <- list(c(4, 4, 4))
+  expect_error(do.call(mmsbm_fit, args), "Node family 1 needs one batch size per time period")
+})

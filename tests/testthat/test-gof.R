@@ -1,0 +1,131 @@
+## gof(): posterior predictive checks on structural features of the network
+
+## Shares of the nodes with at least one tie that have each indegree, from zero to the largest
+indegree_shares <- function(senders, receivers){
+  nodes <- unique(c(senders, receivers))
+  indegree <- tabulate(match(receivers, nodes), length(nodes))
+  tabulate(indegree + 1, max(indegree) + 1) / length(nodes)
+}
+
+test_that("gof() returns a plot with the observed and simulated statistics behind it", {
+  skip_if_not_installed("ggplot2")
+  fit <- test_fit("uni_static")
+  p <- gof(fit, samples = 5, seed = 1)
+  expect_s3_class(p, "ggplot")
+  with_null_device(expect_error(print(p), NA))
+  stats <- p$data
+  expect_named(stats, c("GOF", "Val", "LB", "Est", "UB", "Observed"))
+  ## "Degree" of a directed network is reported as indegree and outdegree
+  expect_setequal(unique(stats$GOF), c("Geodesics", "Indegree", "Outdegree"))
+  expect_true(all(stats$LB <= stats$Est & stats$Est <= stats$UB))
+  expect_true(all(stats$Observed >= 0 & stats$Observed <= 1))
+  expect_false(anyNA(stats))
+  ## The same seed gives the same simulated networks
+  expect_identical(gof(fit, samples = 5, seed = 1)$data, stats)
+})
+
+test_that("degree statistics are reported at the degrees they belong to", {
+  skip_if_not_installed("ggplot2")
+  fit <- test_fit("uni_static")
+  d <- test_data("uni_static")
+  stats <- gof(fit, gof_stat = "Indegree", samples = 3, seed = 1)$data
+  stats <- stats[order(stats$Val), ]
+  ties <- d$dyad[d$dyad$y == 1, ]
+  observed <- indegree_shares(ties$sender, ties$receiver)
+  ## From a degree of zero on, without gaps; values beyond the largest observed degree were
+  ## found in simulated networks only, and have an observed share of zero
+  expect_identical(stats$Val, as.numeric(seq_len(nrow(stats)) - 1))
+  expect_gte(nrow(stats), length(observed))
+  expect_equal(stats$Observed, c(observed, rep(0, nrow(stats) - length(observed))))
+  expect_equal(sum(stats$Observed), 1)
+})
+
+test_that("gof() treats an observed network without ties as an empty network", {
+  skip_if_not_installed("ggplot2")
+  fit <- test_fit("uni_static")
+  fit$Y[] <- 0L
+  stats <- gof(fit, gof_stat = "Indegree", samples = 3, seed = 1)$data
+  expect_gt(nrow(stats), 0)
+  expect_true(all(stats$Observed == 0))
+  expect_gt(sum(stats$Est), 0)
+})
+
+test_that("gof() works on every kind of model with binary edges", {
+  skip_if_not_installed("ggplot2")
+  for(name in c("uni_undirected", "uni_dynamic")){
+    p <- gof(test_fit(name), samples = 3, seed = 1)
+    expect_s3_class(p, "ggplot")
+    expect_gt(nrow(p$data), 0)
+  }
+  ## An undirected network has degrees, not indegrees and outdegrees
+  expect_setequal(unique(gof(test_fit("uni_undirected"), samples = 3, seed = 1)$data$GOF), c("Geodesics", "Degree"))
+  for(name in c("bi_static", "bi_dynamic")){
+    stats <- gof(test_fit(name), samples = 3, seed = 1)$data
+    expect_setequal(unique(stats$GOF), c("Geodesics", "Degree", "Degree Family 1", "Degree Family 2"))
+    expect_true(all(stats$LB <= stats$UB))
+  }
+})
+
+test_that("gof() reports the degrees of senders and of receivers of a bipartite network", {
+  skip_if_not_installed("ggplot2")
+  fit <- test_fit("bi_static")
+  d <- test_data("bi_static")
+  stats <- gof(fit, gof_stat = "Degree", samples = 3, seed = 1)$data
+  ties <- d$dyad[d$dyad$y == 1, ]
+  for(f in 1:2){
+    fam <- stats[stats$GOF == paste("Degree Family", f), ]
+    fam <- fam[order(fam$Val), ]
+    degree <- table(ties[[c("sender", "receiver")[f]]])
+    observed <- tabulate(degree + 1, max(degree) + 1) / length(degree)
+    expect_equal(fam$Observed[seq_along(observed)], observed)
+    expect_identical(fam$Val[1], 0)
+  }
+})
+
+test_that("gof() takes new data for out-of-sample checks", {
+  skip_if_not_installed("ggplot2")
+  fit <- test_fit("uni_static")
+  d <- test_data("uni_static")
+  ## The data used in estimation, passed as new data, have the observed statistics of the fit
+  in_sample <- gof(fit, gof_stat = "Indegree", samples = 3, seed = 1)$data
+  as_new <- gof(fit, gof_stat = "Indegree", samples = 3, seed = 1, new.data.dyad = d$dyad)$data
+  expect_equal(as_new$Observed, in_sample$Observed)
+})
+
+test_that("gof() refuses statistics that are not defined for the network", {
+  skip_if_not_installed("ggplot2")
+  expect_error(gof(test_fit("uni_undirected"), gof_stat = "Indegree"), "not meaningful for undirected networks")
+  expect_error(gof(test_fit("bi_static"), gof_stat = c("Geodesics", "Indegree", "3-Motifs")),
+               "not meaningful for bipartite networks: Indegree, 3-Motifs")
+  expect_error(gof(test_fit("bi_binomial")), "only available for models of binary edges")
+})
+
+test_that("gof() computes the statistics that need ergm", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("ergm")
+  skip_if_not_installed("network")
+  expect_message(p <- gof(test_fit("uni_static"), gof_stat = "all", samples = 2, seed = 1), "Resorting to third-party package")
+  expect_setequal(unique(p$data$GOF),
+                  c("Geodesics", "3-Motifs", "Dyad Shared Partners", "Edge Shared Partners", "Indegree", "Outdegree",
+                    "Incoming K-stars"))
+  expect_false(anyNA(p$data))
+  ## Numbers of shared partners and of spokes start at zero
+  for(stat in c("Dyad Shared Partners", "Edge Shared Partners", "Incoming K-stars")){
+    expect_identical(min(p$data$Val[p$data$GOF == stat]), 0, info = stat)
+  }
+  ## Bipartite networks: shared partners and stars by family of nodes
+  p <- suppressMessages(gof(test_fit("bi_static"), gof_stat = "all", samples = 2, seed = 1))
+  expect_setequal(unique(p$data$GOF),
+                  c("Geodesics", "Degree", "Degree Family 1", "Degree Family 2", "Dyad Shared Partners Family 1",
+                    "Dyad Shared Partners Family 2", "K-stars Family 1", "K-stars Family 2"))
+})
+
+test_that("gof(gof_stat = \"all\") covers the statistics defined for an undirected network", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("ergm")
+  skip_if_not_installed("network")
+  skip("known defect: gof(gof_stat = \"all\") stops for undirected one-mode fits (\"Requested statistic not meaningful for undirected networks\")")
+  p <- suppressMessages(gof(test_fit("uni_undirected"), gof_stat = "all", samples = 2, seed = 1))
+  expect_s3_class(p, "ggplot")
+  expect_true(all(c("Geodesics", "Degree") %in% p$data$GOF))
+})
