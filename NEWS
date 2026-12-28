@@ -287,8 +287,12 @@ Methods and other functions
   1, 2, ... added a node without ties for every whole number up to the
   largest identifier (with identifiers 1001 to 1040, 96% of the nodes
   in the observed and in the simulated networks had degree zero), and
-  identifiers that are not whole numbers were an error. Results for
-  identifiers 1, 2, ... and for character identifiers are unchanged.
+  identifiers that are not whole numbers were an error. In models of
+  several periods the nodes of a period are those of its own dyads, so
+  that nodes present in other periods only are not counted in it as
+  nodes without ties. Results for character identifiers, and for
+  identifiers 1, 2, ... when every period has the same nodes, are
+  unchanged.
 
 - simulate() returns NA for the dyads of a node whose mixed-membership
   cannot be computed (missing values in its predictors in new monadic

@@ -191,3 +191,24 @@ test_that("dyads of nodes without memberships are left out of the observed and s
     expect_equal(observed(stats), observed(rest))
   }
 })
+
+test_that("numeric identifiers of the nodes of other periods add no nodes to a period", {
+  skip_if_not_installed("ggplot2")
+  ## Two periods with different nodes: the first eight in one, the other seven in the next
+  d <- test_data("uni_dynamic")
+  nodes <- unique(d$monad$node)
+  first <- nodes[1:8]
+  keep_dyad <- ((d$dyad$time == 2001) & (d$dyad$sender %in% first) & (d$dyad$receiver %in% first)) |
+    ((d$dyad$time == 2002) & !(d$dyad$sender %in% first) & !(d$dyad$receiver %in% first))
+  keep_monad <- ((d$monad$time == 2001) & (d$monad$node %in% first)) | ((d$monad$time == 2002) & !(d$monad$node %in% first))
+  stats <- lapply(c(FALSE, TRUE), function(numeric){
+    id <- function(x) if(numeric) 1000 + match(x, nodes) else x
+    dyad <- transform(d$dyad[keep_dyad, ], sender = id(sender), receiver = id(receiver))
+    monad <- transform(d$monad[keep_monad, ], node = id(node))
+    fit <- mmsbm(y ~ z, ~ x, senderID = "sender", receiverID = "receiver", nodeID = "node", timeID = "time",
+                 data.dyad = dyad, data.monad = monad, n.blocks = 2,
+                 mmsbm.control = list(seed = 123, svi = FALSE, hessian = FALSE))
+    gof(fit, gof_stat = "Degree", samples = 3, seed = 1)$data
+  })
+  expect_identical(stats[[2]], stats[[1]])
+})

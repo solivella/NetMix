@@ -28,8 +28,8 @@
 #' 
 #' For bipartite networks, and for networks whose nodes are identified by character strings, structural features are computed on the nodes 
 #' that have at least one connection in the corresponding (observed or simulated) network. In unipartite networks whose nodes are identified 
-#' by numbers, nodes are taken in the order of their identifiers, and those without a connection are also counted, up to the last node 
-#' that has one; the identifiers themselves need not be consecutive, or whole numbers. The function is only available for models of 
+#' by numbers, the nodes of each time period are taken in the order of their identifiers, and those without a connection are also 
+#' counted, up to the last node that has one; the identifiers themselves need not be consecutive, or whole numbers. The function is only available for models of 
 #' binary edges.  
 #' 
 #' Dyads for which \code{\link{simulate.mmsbm}} returns no tie (those of nodes with missing values in the predictors of 
@@ -256,16 +256,17 @@ gof.mmsbm <- function(x,
                                        })
     )
   }
-  ## Network with the given edges (senders in the first column, receivers in the second). 
+  ## Network with the given edges (senders in the first column, receivers in the second) of 
+  ## a time period whose nodes are `node_ids`, in increasing order. 
   ## Nodes of the two families of a bipartite network are told apart by a suffix, 
   ## as they may share identifiers (no edges, no nodes). 
-  edge_net <- function(edges){
+  edge_net <- function(edges, node_ids){
     if(!bipartite){
       if(is.numeric(edges[,1]) && is.numeric(edges[,2])){
         ## graph_from_edgelist() takes numbers as positions of vertices, and makes a vertex
         ## for every whole number up to the largest one: numeric identifiers are replaced
-        ## by their rank among the identifiers of the model, so that identifiers other than
-        ## 1, 2, ... add no vertices (and identifiers 1, 2, ... are left as they are)
+        ## by their rank among the identifiers of the period, so that identifiers other than
+        ## 1, 2, ... (and the nodes of other periods) add no vertices
         edges <- cbind(match(edges[,1], node_ids), match(edges[,2], node_ids))
       }
       return(igraph::graph_from_edgelist(as.matrix(edges), x$forms$directed))
@@ -319,22 +320,27 @@ gof.mmsbm <- function(x,
   el_obs <- obs_dyad[obs_y==1, , drop = FALSE]
 
 
-  ## Convert to igraph objects
-  node_ids <- sort(unique(c(obs_dyad[,1], obs_dyad[,2])))
+  ## Convert to igraph objects, one network per time period
+  periods <- sort(unique(obs_dyad[,3]))
+  node_ids <- lapply(periods,
+                     function(y){
+                       in_period <- obs_dyad[,3] == y
+                       sort(unique(c(obs_dyad[in_period,1], obs_dyad[in_period,2])))
+                     })
   nets_sim <- lapply(el,
                  function(i){
                    x_full <- cbind(obs_dyad, i)
                    x_sub <- x_full[x_full[,4] == 1, c(1, 2, 3)]
-                   lapply(sort(unique(x_full[,3])),
-                          function(y){
-                            edge_net(x_sub[x_sub[,3]==y, c(1,2)])
+                   lapply(seq_along(periods),
+                          function(k){
+                            edge_net(x_sub[x_sub[,3]==periods[k], c(1,2)], node_ids[[k]])
                           })
                  })
   ## One observed network per time period, as for the simulated ones: a period without ties
   ## is a network without edges
-  net_obs <- lapply(sort(unique(obs_dyad[,3])),
-                    function(y){
-                      edge_net(el_obs[el_obs[,3]==y, c(1, 2)])
+  net_obs <- lapply(seq_along(periods),
+                    function(k){
+                      edge_net(el_obs[el_obs[,3]==periods[k], c(1, 2)], node_ids[[k]])
                     })
   ## Compute for simulated nets
   sim_stats_l <- lapply(gof_stat, gof_getter, nets = unlist(nets_sim, recursive = FALSE))
