@@ -280,8 +280,12 @@ double MMModel::alphaLB(arma::uword f, bool all)
 {
   computeAlpha(f, all);
   const Family& fm = fam[f];
-  double res = 0.0, res_int = 0.0, alpha_row = 0.0, alpha_val = 0.0;
+  //Under stochastic VI, the sum over the nodes in the batch stands for
+  //the sum over all nodes of the family
+  const double scale = all ? 1.0 : (1. * fm.N_NODE) / fm.N_NODE_BATCH;
+  double res = 0.0, res_before = 0.0, res_int = 0.0, alpha_row = 0.0, alpha_val = 0.0;
   for(arma::uword m = 0; m < N_STATE; ++m){
+    res_before = res;
 #pragma omp parallel for firstprivate(alpha_val, alpha_row, res_int) reduction(+: res)
     for(arma::uword p = 0; p < fm.N_NODE; ++p){
       if((fm.node_in_batch[p] == 1) || all){
@@ -296,7 +300,11 @@ double MMModel::alphaLB(arma::uword f, bool all)
         res += res_int * kappa_t(m, fm.time_id_node[p]);
       }
     }
-    res *= all ? 1.0 : (1. * fm.N_NODE) / fm.N_NODE_BATCH;
+    //Only the node sum of this state is scaled: neither those of the
+    //states before it nor their priors, which res already holds
+    if(scale != 1.0){
+      res = res_before + scale * (res - res_before);
+    }
 
     //Prior for beta
     for(arma::uword g = 0; g < fm.N_BLK; ++g){
