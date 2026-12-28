@@ -78,7 +78,7 @@ std::vector<Family> MMModel::makeFamilies(const Rcpp::List& x_t,
                                           const Rcpp::List& beta_init,
                                           const Rcpp::List& control)
 {
-  const arma::uword n_fam = x_t.size();
+  const arma::uword n_fam = static_cast<arma::uword>(x_t.size());
   const arma::uvec blocks = Rcpp::as<arma::uvec>(control["blocks"]);
   const Rcpp::List batch_size = control["batch_size"];
   const Rcpp::List node_est = control["node_est"];
@@ -1082,7 +1082,7 @@ bool MMModel::convCheck(const std::vector<arma::cube>& beta_old,
 
 arma::uword MMModel::nFamilies() const
 {
-  return fam.size();
+  return static_cast<arma::uword>(fam.size());
 }
 
 const arma::mat& MMModel::getB() const

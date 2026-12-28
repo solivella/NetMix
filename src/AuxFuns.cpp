@@ -13,11 +13,13 @@ double logSumExp(const arma::vec& invec)
 
 /*
  // Adaptation of vmmin in optim.c to
- // enable use in threaded call
+ // enable use in threaded call. The arguments are those of vmmin();
+ // trace and nREPORT are kept for that reason and are not used:
+ // nothing is printed.
  */
 void vmmin_ours(int n0, double *b, double *Fmin, optimfn fminfn, optimgr fmingr,
-                int maxit, int trace, int *mask,
-                double abstol, double reltol, int nREPORT, void *ex,
+                int maxit, int /* trace */, int *mask,
+                double abstol, double reltol, int /* nREPORT */, void *ex,
                 int *fncount, int *grcount, int *fail)
 {
   bool accpoint, enough;
