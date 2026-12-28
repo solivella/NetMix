@@ -54,8 +54,8 @@
 #' @param trialsID Optional character string. Quoted name of the variable in \code{data.dyad} with the number of
 #'    (binomial) trials of each dyad (whole numbers, at least one), in which case the LHS of \code{formula.dyad} is 
 #'    the number of successes. Defaults to \code{NULL}, a single trial per dyad.
-#' @param mmsbm.control A named list of optional algorithm control parameters; elements with any other name are ignored 
-#'     (with a warning, in bipartite models). In bipartite models, parameters described as set ``per family'' accept either a single 
+#' @param mmsbm.control A named list of optional algorithm control parameters; elements with any other name are ignored, 
+#'     with a warning. In bipartite models, parameters described as set ``per family'' accept either a single 
 #'     value, used for senders and receivers alike, or a list of two values (senders first); those described as given ``per family'' 
 #'     hold values for specific nodes or predictors, and must be a list of two (senders first; \code{NULL} for a family without values).
 #'     \describe{
@@ -73,7 +73,8 @@
 #'                       and an indicator named after the predictor, with suffix \code{_missing}, is added to the model.}  
 #'        \item{svi}{Boolean; should stochastic variational inference be used? Defaults to \code{TRUE}.}     
 #'        \item{vi_iter}{Number of maximum iterations in stochastic variational updates. Defaults to 5e2.}
-#'        \item{batch_size}{When \code{svi=TRUE}, proportion of nodes sampled in each local step (greater than zero, at most one); set per family. 
+#'        \item{batch_size}{When \code{svi=TRUE}, proportion of nodes sampled in each local step: a single value greater than zero and at most one 
+#'                          (at least one node is sampled in every time period); set per family. 
 #'                          Defaults to 0.05 when \code{svi=TRUE}, and to 1.0 otherwise.}                                 
 #'        \item{forget_rate}{When \code{svi=TRUE}, value between (0.5,1], controlling speed of decay of weight of prior
 #'                            parameter values in global steps. Defaults to 0.75 when \code{svi=TRUE}, and to 0.0 otherwise.}
@@ -915,10 +916,9 @@ mmsbm <- function(formula.dyad,
       mmsbm.control[old] <- NULL
     }
   }
-  ## Anything else is ignored. One-mode models still do so silently, as earlier versions
-  ## of the package did
+  ## Anything else is ignored
   unknown <- setdiff(names(mmsbm.control), c(names(ctrl), optional, ""))
-  if(bipartite && (length(unknown) > 0)){
+  if(length(unknown) > 0){
     warning("Ignoring elements of mmsbm.control that are not control parameters: ", paste(unknown, collapse = ", "), ".")
   }
   mmsbm.control[unknown] <- NULL
@@ -973,15 +973,12 @@ mmsbm <- function(formula.dyad,
 }
 
 ## Checks the proportions of nodes sampled in each local step of stochastic VI (list, one
-## element per family of nodes; `what` is how they are called in messages). One-mode models
-## still take what earlier versions of the package did: zero (a single node is then sampled),
-## and several values (the largest is then used).
+## element per family of nodes; `what` is how they are called in messages)
 .checkBatchSize <- function(sizes, what){
   n_fam <- length(sizes)
   for(f in seq_len(n_fam)){
     size <- sizes[[f]]
-    valid <- is.numeric(size) && (length(size) > 0L) && !anyNA(size) && all(size <= 1.0) &&
-      (if(n_fam == 1L) all(size >= 0.0) else (length(size) == 1L) && (size > 0.0))
+    valid <- is.numeric(size) && (length(size) == 1L) && !is.na(size) && (size > 0.0) && (size <= 1.0)
     if(!valid){
       stop(.famLabel(what, f, n_fam), " must be a single proportion of nodes, greater than zero and at most one.")
     }
