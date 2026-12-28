@@ -7,7 +7,6 @@
 #' @details These functions are meant for internal use only.
 #' 
 #' @param mat Numeric matrix.
-#' @param p Numeric scalar; power to raise matrix to.
 #' @param X Numeric matrix; design matrix of monadic predictors.
 #' @param beta Numeric array; array of coefficients associated with monadic predictors. 
 #'             It of dimensions Nr. Predictors by Nr. of Blocks by Nr. of HMM states.
@@ -44,7 +43,6 @@
 #' @return See individual return section for each function:
 #' \describe{
 #'       \item{.cbind.fill}{Matrix of \code{cbind}'ed elements in \code{...}, with missing values in each vector filled with \code{NA}.}
-#'       \item{.mpower}{Matrix; the result of raising \code{mat} to the \code{p} power.}
 #'       \item{.transf}{Matrix with transformed mixed-membership vectors along its rows, s.t. no element is equal to 0.0 or 1.0.}
 #'       \item{.compute.alpha}{List of predicted alpha matrices, one element per HMM state.}
 #'       \item{.e.pi}{Matrix of predicted mixed-membership vectors along its rows, with expectation computed over marginal 
@@ -177,16 +175,6 @@
 }
 
 
-
-#' @rdname auxfuns
-.mpower <- function(mat, p){
-  orig <- mat
-  while(p > 1){
-    mat <- mat %*% orig
-    p <- p - 1 
-  }
-  return(mat)
-}
 
 #' @rdname auxfuns
 .transf <- function(mat){
