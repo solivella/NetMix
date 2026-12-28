@@ -88,14 +88,23 @@ Estimation: results that differ from 0.2.0.4
   networks) now recomputes the tie probabilities of all dyads after each
   M-step, not only those of the dyads in the batch. Every stochastic fit
   with a batch smaller than the network changes, one-mode fits with
-  default settings included, while fits with svi = FALSE do not; in
-  simulations, fits were neither better nor worse on average.
+  default settings included, while fits with svi = FALSE do not. In the
+  simulations made for this change, fits were neither better nor worse on
+  average. In a later check on directed one-mode networks of 100 nodes
+  and two groups (4 data sets by 3 seeds), default fits, none of which
+  converged within vi_iter = 500 in either version, stopped further from
+  the truth than those of 0.2.0.4: correlation of memberships with the
+  truth 0.91 against 0.92, error of the blockmodel (root mean square, on
+  the logit scale) 0.97 against 0.66. With vi_iter = 3000 most of the
+  difference closed on the two data sets tried, and fits with svi = FALSE
+  reached 0.98. See Known limitations.
 
 - Stochastic fits of models with several time periods: the batch sampler
   was handed node positions that were off by one and, for unbalanced
   panels with rows not in increasing order of time, the node counts of
   other periods. Both are corrected; in simulation the first correction
-  did not improve accuracy.
+  did not improve accuracy (membership error was unchanged, and recovery
+  of the hidden Markov states slightly lower).
 
 - Stochastic fits of models with several time periods now also weight
   batch nodes and dyads by the sampling rate of their own period and, with
@@ -112,14 +121,25 @@ Estimation: results that differ from 0.2.0.4
 - The update of the state probabilities now covers the first period, has
   no transition out of the last one and does not depend on the numbering
   of the states. All estimates of models with several states change with
-  this too; in simulation state recovery stayed about the same and fits
-  took more iterations.
+  this too. In the simulations made for this change, state recovery
+  stayed about the same and full-batch fits took more iterations. In a
+  later check on stochastic fits (svi = TRUE, the default for one-mode
+  networks) of directed one-mode networks with two states (50 nodes, 8
+  periods; 4 data sets by 3 seeds, vi_iter = 3000), memberships and
+  coefficients were recovered less well after this change than before it:
+  correlation of memberships with the truth 0.88 against 0.94, error of
+  the slopes (root mean square) 1.41 against 1.04, although more periods
+  were assigned to their true state (0.92 against 0.88) and fits stopped
+  earlier (638 iterations against 1943 on average). Fits of the same data
+  with svi = FALSE were not affected (0.98 before and after). See Known
+  limitations.
 
 - Undirected networks (directed = FALSE): the M-step of the blockmodel
   used half of the likelihood gradient of the off-diagonal entries and
   counted their prior twice in the objective. With both corrected, all
   estimates of undirected models change; in simulation, recovery of
-  memberships and blockmodel did not change beyond noise.
+  memberships and blockmodel did not change beyond noise, and the error of
+  the dyadic coefficient rose by 2% to 6% with three groups.
 
 - Undirected models of several periods: the blockmodels used to give
   groups the same labels in all periods are now computed as undirected,
@@ -138,7 +158,9 @@ Estimation: results that differ from 0.2.0.4
   dyadic data they carried the names of other periods, and with a Date
   timeID they were named with day numbers; methods that look periods up by
   name (predict(), simulate(), head(), covFX(), gof(), plots of
-  memberships and states) then used the wrong period or stopped.
+  memberships and states) then used the wrong period or stopped. A fit
+  made by 0.2.0.4 with a Date timeID keeps its day-number names: estimate
+  it again before using these methods on it.
 
 - Initial mixed memberships are matched to nodes by name. One-mode models
   whose monadic data are not in the order in which nodes first appear in
@@ -165,8 +187,10 @@ Estimation: results that differ from 0.2.0.4
 - Differences of log-gamma and digamma functions at Dirichlet
   concentrations of 1e6 or more are computed by an asymptotic expansion;
   the plain differences lose all precision there. Fits whose optimizer
-  reaches such values change (mostly stochastic fits, of models with
-  several periods above all); other fits are identical.
+  reaches such values change; other fits are identical. Most of them are
+  stochastic fits of models with several periods, but full-batch fits of
+  static models are among them: the model of the mmsbm() help page fitted
+  with svi = FALSE changes for two of eight seeds tried.
 
 - The Gibbs initializer (init_gibbs = TRUE, the default with several
   hidden Markov states) is given binary ties: edge values other than 0 and
@@ -410,9 +434,31 @@ For users of the development branches dynBipartite and complete
   TransitionKernel is smoothed by eta, as in one-mode models; a group
   indicator that is not finite is perturbed instead of stopping the fit.
 
+- Relating a fit to one made with dynBipartite: started from the same
+  initial values (mm_init_t, b_init_t, beta_init, gamma_init), with the
+  priors and tolerance of dynBipartite (var_beta = list(1, 2),
+  conv_tol = 1e-2) and the control list given above, a full-batch fit
+  (svi = FALSE) of a model with one hidden Markov state is the
+  dynBipartite fit up to the random order of the indicator updates:
+  identical in four examples when both start from the same random stream,
+  and otherwise as far from it as two runs of dynBipartite are from each
+  other (1e-4 to 3e-2 in the memberships of three examples with
+  predictors, 0.26 in one without). Fits with several states differ
+  through the corrected update of the state probabilities, and stochastic
+  fits through the tie probabilities that are now recomputed for all
+  dyads. Stochastic fits of several periods, the default on dynBipartite,
+  cannot be reproduced: its batch sampler read the node positions of each
+  period from the wrong place.
+
 - Standard errors come from one method for every model: that of the CRAN
   releases, with the corrections listed above. The analytic Hessian of
-  complete and the rescalings of dynBipartite are not carried over.
+  complete, the rescalings of dynBipartite and the Hessian at Gibbs draws
+  of the group indicators of dynBipartite_hess are not carried over.
+  Standard errors of bipartite models are much smaller than on
+  dynBipartite: in two examples with the same estimates, 4 to 7 times
+  smaller for monadic coefficients and 17 to 23 times smaller for a dyadic
+  coefficient (0.14 against 3.26 and 2.42). See Known limitations for
+  what these standard errors leave out.
 
 - trialsID also works for bipartite networks; on complete it was limited
   to one-mode networks.
@@ -426,12 +472,34 @@ For users of the development branches dynBipartite and complete
   parametric_mm of simulate(), are ignored with a warning: memberships
   are always drawn, as the help page of simulate() describes.
 
-- Removed: boot.mmsbm(), boot.mmsbmB(), plotwebB(), vcovBeta_ext(),
-  vcovGamma_ext(), vertboot_matrix_rcpp2() and run_job(); replaced:
-  mmsbm_fitBi() by mmsbm_fit(), covFXB() by covFX(family = ), covGroupB()
-  by covGroup(), topmmB() by topmm(), and the methods for class "mmsbmB"
-  by those for "mmsbm". The data sets lazega_dyadic_dyn, lazega_monadic1
+- Removed, without a replacement: boot.mmsbm() and boot.mmsbmB()
+  (bootstrap of the coefficients; as written on the branches they
+  returned after their first replicate and refitted the model to predicted
+  probabilities instead of simulated ties), plotwebB() (web plot of a
+  two-mode sociomatrix), vcovBeta_ext(), vcovGamma_ext(),
+  vertboot_matrix_rcpp2() and run_job(). Replaced: mmsbm_fitBi() by
+  mmsbm_fit(), covFXB() by covFX(family = ), covGroupB() by covGroup(),
+  topmmB() by topmm(), and the methods for class "mmsbmB" by those for
+  "mmsbm", which are called through their generics (summary(fit), not
+  summary.mmsbmB(fit)). The data sets lazega_dyadic_dyn, lazega_monadic1
   and lazega_monadic2 are not included.
+
+- Arguments that changed: mmsbm() has the argument order of the CRAN
+  releases, with bipartite and trialsID after directed, so calls that
+  passed arguments by position in the order of dynBipartite must name
+  them. covFX() takes cov and family where covFXB() took cov1 and cov2.
+  head() takes t and t.correct (time and time.correct on the branches;
+  these are ignored with a warning that names the new arguments).
+  chooseK() has no argument seed: give the seed in mmsbm.control.
+
+- Prior arrays in mu_beta and var_beta must have their rows named after
+  the predictors they are for, as in one-mode models; the branches also
+  accepted an unnamed array of predictors by groups by states. The error
+  lists the names of the predictors.
+
+- With trialsID, the left-hand side of formula.dyad must hold numbers of
+  successes (whole numbers no larger than the trials); complete did not
+  check it.
 
 Known limitations
 
@@ -441,6 +509,27 @@ Known limitations
   inflates the standard errors by an amount that varies between draws of
   the latent variables. mmsbm() warns when this happens; until the
   computation is revised, read these standard errors with caution.
+
+- Standard errors of the blockmodel and of dyadic coefficients take the
+  groups instantiated in every dyad as known, and the estimates
+  themselves are pulled toward zero when memberships are mixed (a dyadic
+  coefficient of 0.5 was estimated at 0.41 to 0.46 on average, depending
+  on the kind of model, and no closer to 0.5 in networks of 400 nodes
+  than in networks of 100). In simulations from the model with two groups
+  (30 data sets per kind of model), intervals of plus or minus 1.96
+  standard errors covered the true dyadic coefficient in 0% to 73% of the
+  data sets, depending on the kind of model, and the true blockmodel
+  entries in 0% to 36%. Version 0.2.0.4 behaves in the same way on static
+  one-mode data (coverage of the dyadic coefficient 50% in both).
+
+- predict(type = "response") is the inverse logit of the log-odds of the
+  blockmodel averaged over the memberships of sender and receiver, as in
+  0.2.0.4. This is not the probability of a tie under the model, and is
+  below it when memberships are mixed: for the elite_bipartite example,
+  predictions average 0.23 where 28% of the dyads are donations.
+  Predictions rank dyads well; networks drawn by simulate() have about
+  the observed number of ties. covFX() and chooseK() build on the same
+  predictions.
 
 - A family of nodes without monadic predictors in a bipartite model can
   end with nearly the same mixed membership for all its nodes, as the 26
@@ -454,8 +543,63 @@ Known limitations
   which is why svi is FALSE by default for bipartite networks (figures
   above). It is still TRUE for one-mode networks: in a small check on
   one-mode networks simulated with two groups, the default call recovered
-  the planted memberships in 3 of 20 networks of 40 nodes and in 20 of 20
-  networks of 100 nodes, and svi = FALSE in 20 of 20 at both sizes.
+  the planted memberships (correlation of at least 0.8 with the truth) in
+  10 of 20 networks of 40 nodes and in 20 of 20 networks of 100 nodes, and
+  svi = FALSE in 20 of 20 at both sizes; 1 and 3 of the 20 default fits
+  converged within vi_iter.
+
+- Stochastic VI (svi = TRUE, the default for one-mode networks) often
+  stops at vi_iter = 500 without converging, further from the truth than
+  a full-batch fit of the same data, and with several hidden Markov
+  states it recovers memberships and coefficients less well than
+  0.2.0.4 did (figures under "Estimation" above: correlation of
+  memberships with the truth 0.88 against 0.94 in one design, where
+  svi = FALSE gives 0.98). For networks of up to a few hundred nodes,
+  svi = FALSE is the safer choice, and in the checks made it was no
+  slower.
+
+- Bipartite models with several time periods are the least reliable kind
+  of model. They are initialized from static fits to each period, and
+  their results depend strongly on those fits: on the simulation design
+  of the authors, default fits reached a correlation of memberships with
+  the truth of 0.72, against 0.90 for fits started at the truth. In
+  another design (60 by 40 nodes, 5 periods, 2 states, 30 data sets), 9
+  of 30 default fits stopped at vi_iter without converging, and
+  memberships of senders correlated 0.76 with the truth on average,
+  against 0.91 in static bipartite networks of the same size. Compare
+  several seeds, and check the fit with simulate() or gof().
+
+- One-mode models with several periods give the groups of every period
+  the labels of the period with most nodes by comparing approximate
+  blockmodels. With three groups the spectral initializer left groups
+  with different labels in different periods in about half of the
+  undirected data sets simulated. With ten or more groups the comparison
+  tries every order of the groups in every other period and takes
+  minutes or more; set permute = FALSE.
+
+- chooseK() reports the candidate with the largest out-of-sample AUC,
+  however small its margin. With two groups planted in every family, it
+  chose two groups in 17 of 20 one-mode data sets, but in 5 of 20
+  bipartite ones, where a third group of senders won by AUC margins of
+  0.001 to 0.005. Look at model_auc before taking bestk.
+
+- With an OpenMP build and more than two threads (control threads),
+  identical calls need not give identical results: sums are accumulated
+  in an order that varies between runs, and the differences grow over the
+  iterations of a fit that does not converge (up to 0.011 in memberships
+  between five identical stochastic fits on four threads; none with one
+  or two threads).
+
+- Nodes whose memberships were fixed with fixed_mm are not recorded in
+  the fitted object: predict(), simulate(), covFX(), covMM() and
+  chooseK() compute their memberships as those of any other node, which
+  gives values close to the fixed ones but not equal to them (0.89 to
+  0.94 for five nodes fixed at 0.9 in an example). The same holds in
+  0.2.0.4.
+
+- plot(type = "blockmodel") of a model with several periods draws the
+  union of the ties of all periods as the observed network, which can be
+  almost entirely black.
 
 - LowerBound can be compared between fits of the same model to the same
   data, for instance from different seeds, but not between models with

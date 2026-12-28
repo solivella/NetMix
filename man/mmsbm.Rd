@@ -96,7 +96,9 @@ with a warning. In bipartite models, parameters described as set ``per family'' 
 value, used for senders and receivers alike, or a list of two values (senders first); those described as given ``per family'' 
 hold values for specific nodes or predictors, and must be a list of two (senders first; \code{NULL} for a family without values).
 \describe{
-   \item{seed}{Integer. Seed the RNG. By default, a random seed is generated and returned for reproducibility purposes.}
+   \item{seed}{Integer. Seed of the RNG. \code{mmsbm} calls \code{set.seed} with it, so every call restarts the stream of random 
+               numbers of the session at this seed. By default, a seed between 1 and 500 is drawn at random and returned in the fitted 
+               object, for reproducibility purposes.}
    \item{spectral}{Boolean. Type of initialization algorithm for mixed-membership vectors of unipartite networks when \code{init_gibbs=FALSE}. 
                If \code{TRUE} (default), use spectral clustering with degree correction; otherwise, use kmeans algorithm. 
                (Bipartite networks observed in a single time period are initialized by spectral co-clustering: k-means on the leading 
@@ -131,7 +133,10 @@ hold values for specific nodes or predictors, and must be a list of two (senders
                       (for each dyad and iteration), rather than updating the sender's first? Defaults to \code{FALSE}. With a random 
                       order, estimates vary more from one \code{seed} to another, and the algorithm often fails to converge under the 
                       default \code{conv_tol}, even with \code{svi=FALSE}.}
-   \item{threads}{Number of threads used in the estimation, if the package was compiled with OpenMP support. Defaults to 1.}
+   \item{threads}{Number of threads used in the estimation, if the package was compiled with OpenMP support. Defaults to 1. 
+                  With several threads, sums over nodes and dyads can be accumulated in an order that varies between runs, so that 
+                  identical calls need not give results that are identical to the last digit, and the differences grow over the 
+                  iterations of a fit that does not converge. Use one thread when results must be reproduced exactly.}
    \item{hessian}{Boolean indicating whether approximate variance-covariance matrices of the regression coefficients and of the 
                   blockmodel should be computed and returned (see \code{vcov_monad}, \code{vcov_dyad} and \code{vcov_blockmodel} 
                   under Value). Defaults to \code{TRUE}.}
@@ -171,6 +176,9 @@ hold values for specific nodes or predictors, and must be a list of two (senders
    \item{fixed_mm}{Optional character vector, with \code{"nodeID@timeID"} as elements, indicating which mixed-membership vectors
                    should remain constant at their initial values throughout estimation. When only one year is observed, elements should be 
                     \code{"nodeID@1"}. Elements that name no node in the model are ignored, with a warning. 
+                    The fitted object does not record which nodes were fixed: \code{predict}, \code{simulate} and the functions 
+                    built on them treat these nodes as any other, and compute their mixed-memberships from the monadic coefficients 
+                    and group counts, which gives values close to the fixed ones, not equal to them. 
                     Typically used with \code{mm_init_t}. Given per family (also accepted as \code{fixed_mm1} and \code{fixed_mm2}).}                      
    \item{mm_init_t}{Matrix, \code{n.blocks} by nodes across years. Optional initial values for mixed-membership vectors.
                       Although initial values need not be provided for all nodes, column names must have a \code{nodeID@timeID} format to 
@@ -181,8 +189,11 @@ hold values for specific nodes or predictors, and must be a list of two (senders
                   parameters for state probabilities. Columns must follow the order of the time periods (see \code{timeID}), 
                   and sum to one.}
    \item{b_init_t}{Matrix. Optional initial values for blockmodel, with groups of receivers along rows and groups of senders along 
-                   columns: the transpose of the \code{BlockModel} that is returned. \code{n.blocks} by \code{n.blocks}; in bipartite 
-                   models, \code{n.blocks[2]} by \code{n.blocks[1]}. Also accepted as \code{block_init_t}.}
+                   columns: laid out as the transpose of the \code{BlockModel} that is returned. \code{n.blocks} by \code{n.blocks}; in bipartite 
+                   models, \code{n.blocks[2]} by \code{n.blocks[1]}. In models with dyadic predictors the values are, like 
+                   \code{gamma_init}, those of the model of the standardized predictors: log-odds of a tie at the mean of every dyadic 
+                   predictor, whereas the \code{BlockModel} that is returned holds them for predictors at zero. 
+                   Also accepted as \code{block_init_t}.}
    \item{b_init_mm}{Boolean. When \code{b_init_t} is not given, should the initial blockmodel be the one implied by the initial 
                     mixed-memberships (the proportion of ties between every pair of groups), rather than a draw from its prior? Defaults 
                     to \code{TRUE} for bipartite networks, and to \code{FALSE} otherwise. The period-specific fits that initialize 
@@ -193,7 +204,11 @@ hold values for specific nodes or predictors, and must be a list of two (senders
    \item{beta_init_ols}{Boolean. When \code{beta_init} is not given, should initial monadic coefficients be the least-squares coefficients of the 
                         initial mixed-memberships on the (standardized) monadic predictors, rather than draws from their prior? Defaults to \code{TRUE} 
                         for bipartite networks, and to \code{FALSE} otherwise.}
-   \item{gamma_init}{Vector. Optional initial values for dyadic coefficients.}
+   \item{gamma_init}{Vector. Optional initial values for dyadic coefficients, on the scale of the standardized predictors, as 
+                     \code{beta_init}: predictors are centered and, if they take more than two values, divided by twice their standard 
+                     deviation. The \code{DyadCoef} that is returned are on the scale of the predictors as given, so the estimates of 
+                     an earlier fit have to be multiplied by twice the standard deviation of their predictor (if it takes more than 
+                     two values) to be used here.}
    \item{permute}{Boolean. Should all permutations be tested to realign initial block models in dynamic, unipartite case? If \code{FALSE}, realignment is 
                  done via faster graph matching algorithm, but may not be exact. Defaults to \code{TRUE}. All \code{n.blocks!} orders of 
                  the groups are then tried in every time period but the one with most nodes, which takes minutes with ten groups and is not 
@@ -312,7 +327,11 @@ every iteration or on random batches of nodes (stochastic variational inference;
         standard errors by an amount that varies from draw to draw. A warning says in how many draws this happened; when it is issued, 
         the standard errors of monadic coefficients (and what is computed from them, as in \code{\link{coef_delta}} or in 
         \code{predict} with \code{samples > 1}) should be read with caution. The matrices of the blockmodel and of the 
-        dyadic coefficients are not affected: their Hessian is positive definite by construction.
+        dyadic coefficients do not need this repair: their Hessian is positive definite by construction.
+  \item \emph{Standard errors of the blockmodel and of dyadic coefficients.} These are computed as if the groups that the two nodes 
+        of every dyad instantiate were known, and the estimates themselves are pulled toward zero when memberships are mixed. In simulations 
+        from the model, intervals of plus or minus 1.96 standard errors covered the true blockmodel and dyadic coefficients much less often 
+        than 95 percent of the time (see \code{\link{vcov.mmsbm}}): they understate the uncertainty about these parameters.
   \item \emph{Families of nodes without monadic predictors.} When the mixed-memberships of a family of nodes have no predictors 
         (\code{formula.monad = ~ 1}), estimation can end with practically the same mixed-membership vector for every node of 
         the family. The algorithm converges as usual in that case, so it has to be checked for in the estimated mixed-memberships 
@@ -366,7 +385,12 @@ Some defaults of \code{mmsbm.control} differ for bipartite networks: \code{svi} 
 \code{beta_init_ols} are \code{TRUE}. Initial mixed-memberships come from spectral co-clustering of the sociomatrix when a 
 single time period is observed. With several time periods they come from static models fitted to each period, from several 
 random starts (see \code{init_nstarts} and the other controls whose names start with \code{init_}); these fits usually 
-take most of the time that estimation of such a model needs.
+take most of the time that estimation of such a model needs. 
+
+Fits of bipartite models with several time periods depend strongly on these initial fits, and are less reliable than the other 
+kinds of model: in simulations with default settings they recovered the latent groups less well than fits of a single period, 
+and often stopped at \code{vi_iter} without converging. Compare a few seeds, consider a larger \code{vi_iter}, and check the 
+result with \code{\link{simulate.mmsbm}} or \code{\link{gof}}.
 }
 
 \examples{

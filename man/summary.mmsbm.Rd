@@ -38,6 +38,10 @@ The function summarizes the output of a dynMMSBM model object: its size, the est
 regression coefficients (with standard errors, if available), and the average memberships in latent groups 
 and hidden Markov states.
 }
+\note{
+The standard errors are approximate, and intervals built from them cover the true values less often than their 
+      nominal level; see the Notes in \code{\link{mmsbm}} and \code{\link{vcov.mmsbm}}.
+}
 \examples{
 library(NetMix)
 ## Load datasets

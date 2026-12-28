@@ -19,10 +19,12 @@
 
 \item{type}{character string denoting the type of plot. The default, "\code{groups}," plots the estimated matrix of
 group by group edge formation probabilities as a network plot, with nodes representing groups (sized proportional to relative membership)
-and edge colors encoding probability of between-group ties. For bipartite models, the groups of senders are drawn above those of receivers.
+and edge colors encoding probability of between-group ties. For bipartite models, the groups of senders (labelled G1, G2, ...) are drawn 
+above those of receivers (H1, H2, ...).
 "\code{blockmodel}" plots the same information, but using a tile plot instead of a network plot; it is preceded by a plot of the observed
 network, with nodes sorted by the group they are most likely to instantiate (senders along rows and receivers along columns for bipartite
-models).  "\code{membership}" plots average membership in each latent group by time period ("\code{membership_1}" and "\code{membership_2}" 
+models). In that plot a cell is black if its two nodes have a tie in any time period: for models of several periods it shows the union 
+of the networks of all periods, which can leave few cells white.  "\code{membership}" plots average membership in each latent group by time period ("\code{membership_1}" and "\code{membership_2}" 
 are accepted as shorthand for the senders and the receivers of bipartite models). "\code{effect}" provides a series of plots
 showing the estimated effect of a shift in monadic covariate values. "\code{effectchange}" plots the average predicted probability of edge
 formation of each node before and after such a shift. "\code{hmm}" plots the estimated probability of each hidden Markov state by time period.}
@@ -99,5 +101,5 @@ if(requireNamespace("ggplot2", quietly = TRUE)){
 
 }
 \author{
-Santiago Olivella (olivella@unc.edu), Adeline Lo (aaylo@wisc.edu), Tyler Pratt (tyler.pratt@yale.edu), Kosuke Imai (imai@harvard.edu)
+Santiago Olivella (olivella@unc.edu), Adeline Lo (aylo@wisc.edu), Tyler Pratt (tyler.pratt@yale.edu), Kosuke Imai (imai@harvard.edu)
 }

@@ -19,6 +19,13 @@
 #'         
 #' @note The matrix of the monadic coefficients often requires a correction that inflates its variances, in which case 
 #'       \code{\link{mmsbm}} issues a warning when the model is estimated. See the Note in \code{\link{mmsbm}}.
+#'       
+#'       The matrices of the blockmodel and of the dyadic coefficients take the groups instantiated in every dyad as known, 
+#'       and understate the uncertainty about these parameters, whose estimates are also pulled toward zero when memberships 
+#'       are mixed. In simulations from the model (two groups, 30 data sets per kind of model), intervals of 
+#'       plus or minus 1.96 standard errors covered the true dyadic coefficient in 0 to 73 percent of the data sets, depending 
+#'       on the kind of model, and the true blockmodel entries in 0 to 36 percent. Version 0.2.0.4 gave the same coverage on 
+#'       the data sets of the static unipartite model.
 #'
 #' @method vcov mmsbm
 #' 

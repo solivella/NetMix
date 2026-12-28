@@ -28,9 +28,10 @@
 #'     In bipartite networks, periods are counted over the new data of both families of nodes; if new data are given for 
 #'     one family only, the nodes of the other family keep the time periods of the estimated model, which are not forecast. 
 #'     \code{\link{simulate.mmsbm}} counts steps in the same way.
-#' @param type Character string. The default is to use the linear predictor of edges. The alternative
-#'     "response" returns predicted probabilities (of a success in each trial, for models with a binomial outcome). 
-#'     The alternative "mm" returns predicted mixed-membership vectors.
+#' @param type Character string. The default, "link", is the linear predictor of edges: the log-odds of a tie between the 
+#'     groups of sender and receiver, averaged over their mixed-memberships, plus the effects of the dyadic predictors. The alternative
+#'     "response" returns its inverse logit, as predicted probabilities (of a success in each trial, for models with a binomial 
+#'     outcome); see the details. The alternative "mm" returns predicted mixed-membership vectors.
 #' @param samples Integer. If larger than 1, number of predictions based on as many draws of the monadic and dyadic
 #'     regression coefficients from their approximate sampling distributions, with the blockmodel held at
 #'     its estimate (requires a model estimated with \code{hessian = TRUE}). Defaults to 1: predictions based on
@@ -48,6 +49,21 @@
 #'     \code{MixedMembership1} (senders) and \code{MixedMembership2} (receivers). If \code{samples > 1}, results gain 
 #'     a last dimension of length \code{samples}:
 #'     a matrix with one column per draw of the coefficients, or three-dimensional arrays if \code{type = "mm"}.
+#'
+#' @details With \code{type = "response"}, the log-odds of the blockmodel are averaged over the mixed-memberships of sender and 
+#'     receiver before the inverse logit is taken. This is not the probability of a tie under the model, which averages the probabilities 
+#'     of the pairs of groups instead, and it is lower than that probability when memberships are mixed and ties are rare: in the 
+#'     bipartite example below, predictions average 0.23 for an observed share of donations of 0.28. Predictions rank dyads well, but 
+#'     their level should not be read as a calibrated probability; networks drawn by \code{\link{simulate.mmsbm}} follow the model itself, 
+#'     and have about the observed number of ties.
+#'     
+#'     Without new monadic data, nodes whose memberships were fixed in estimation (control \code{fixed_mm} of \code{\link{mmsbm}}) are 
+#'     treated as any other node: their memberships are computed from the monadic coefficients and group counts, and are close to the 
+#'     fixed values, not equal to them. 
+#'     
+#'     A model estimated without monadic data stores its nodes under the identifier \code{nid}: new monadic data for such a model (needed 
+#'     to predict or simulate a time period that is not in the model) must have a column \code{nid} with the node identifiers, next to 
+#'     the time variable.
 #'
 #' @method predict mmsbm
 #'

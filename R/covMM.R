@@ -24,7 +24,7 @@
 #'          predictors alone. In models with several hidden Markov states, each node-period uses the estimated state probabilities 
 #'          of its time period. Requires package \code{ggplot2}.
 #'  
-#' @author Kosuke Imai (imai@@harvard.edu), Adeline Lo (aylo@@wisc.edu), Santiago Olivella (olivella@@unc.edu), Tyler Pratt (tyler.pratt@@yale.edu) 
+#' @author Kosuke Imai, Adeline Lo, Santiago Olivella, Tyler Pratt
 #' 
 #' @examples 
 #' library(NetMix)

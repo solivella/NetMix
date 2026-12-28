@@ -27,6 +27,9 @@
 #'     \code{Percent of Observations in Each Family 1 Block}, \code{Percent of Observations in Each Family 2 Block}, 
 #'     \code{Monadic Coefficients 1} and \code{Monadic Coefficients 2}.
 #'     
+#' @note The standard errors are approximate, and intervals built from them cover the true values less often than their 
+#'       nominal level; see the Notes in \code{\link{mmsbm}} and \code{\link{vcov.mmsbm}}.
+#'     
 #' @method summary mmsbm
 #' 
 #' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)

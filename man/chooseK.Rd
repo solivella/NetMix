@@ -88,7 +88,10 @@ The AUC is the probability that a test dyad with an edge has a larger predicted 
          without (ties counting one half); for binomial outcomes, successes and failures are compared in the same way. 
          It is missing (\code{NA}) if the test dyads have only edges or only non-edges, or if no test dyad can be predicted. 
          Each candidate model is estimated once, with the same \code{mmsbm.control} (and so from the same \code{seed}, 
-         if one is given); estimates, and with them the AUC, vary with the seed. 
+         if one is given); estimates, and with them the AUC, vary with the seed. \code{bestk} is the candidate with the largest AUC, 
+         however small its margin: look at \code{model_auc}, and prefer the smaller model when candidates are within about 0.01 of 
+         each other. In simulations with two groups in every family, the larger candidates often won by less than that in bipartite 
+         networks, where an extra group of senders was chosen in about half of the data sets.
          The variational lower bound of the fitted models (\code{LowerBound}) is not used: it is not comparable across 
          numbers of groups (see \code{\link{mmsbm}}).
 }
@@ -140,5 +143,5 @@ cbind(elite_k$k, auc = elite_k$model_auc)
 
 }
 \author{
-Kosuke Imai (imai@harvard.edu), Adeline Lo (aylo@wisc.edu), Santiago Olivella (olivella@unc.edu), Tyler Pratt (tyler.pratt@yale.edu)
+Kosuke Imai, Adeline Lo, Santiago Olivella, Tyler Pratt
 }
