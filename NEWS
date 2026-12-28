@@ -384,10 +384,13 @@ Input checking
   blockmodel. With hessian = TRUE it stopped after estimation ("Bad
   sample for dyadic vcov computation"); it now stops before, naming the
   predictor. With hessian = FALSE the model is fitted, with a warning
-  that the coefficient is not an estimate.
+  that the coefficient is not an estimate. A character or factor
+  predictor with a single value stops in either case; the error was
+  "contrasts can be applied only to factors with 2 or more levels".
 
-- Dyads with missing values in the edge variable or in an identifier are
-  left out of the model, as before; a message now says how many.
+- Dyads with missing values in the edge variable or in an identifier, or
+  for which a term of formula.dyad cannot be computed, are left out of
+  the model, as before; a message now says how many.
 
 - directed = FALSE with dyads listed in both directions, (i, j) and
   (j, i), gives a warning: every row is a dyad of its own, so such dyads

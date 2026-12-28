@@ -578,7 +578,17 @@ mmsbm <- function(formula.dyad,
       stop("No dyad in data.dyad is free of missing values in the edge variable, the identifiers and the predictors.")
     }
     message(nrow(data.dyad) - nrow(mfd), " of ", nrow(data.dyad), " dyads were left out of the model: they have missing values ",
-            "in the edge variable", if(!is.null(trialsID)) ", the trials", " or an identifier.")
+            "in the edge variable", if(!is.null(trialsID)) ", the trials", ", an identifier or a term of formula.dyad that ",
+            "cannot be computed for them.")
+  }
+  ## A categorical predictor with a single value has no contrasts: model.matrix() would stop
+  pred_vars <- setdiff(names(mfd)[-1L], c("(tid)", "(sid)", "(rid)", "(trialid)"))
+  one_level <- pred_vars[vapply(pred_vars, function(v){
+    (is.factor(mfd[[v]]) || is.character(mfd[[v]])) && (length(unique(mfd[[v]])) < 2L)
+  }, TRUE)]
+  if(length(one_level) > 0){
+    stop("Dyadic predictor", if(length(one_level) > 1) "s", " without variation: ", paste(one_level, collapse = ", "), 
+         ". A predictor that takes a single value cannot be told from the blockmodel: remove it from formula.dyad.")
   }
   if(anyDuplicated(mfd[,c("(tid)","(sid)","(rid)")])){
     stop("timeID, senderID, and receiverID do not uniquely identify observations in data.dyad.")

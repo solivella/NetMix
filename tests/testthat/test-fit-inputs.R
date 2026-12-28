@@ -80,6 +80,11 @@ test_that("dyads with missing edge values or identifiers are left out with a mes
   dyad$sender[7] <- NA
   expect_message(fit <- fit_uni(data.dyad = dyad), "3 of 380 dyads were left out of the model")
   expect_identical(nrow(fit$dyadic.data), 377L)
+  ## So are dyads for which a term of the formula cannot be computed
+  negative <- transform(d$dyad, z = replace(z, 7, -20))
+  expect_message(fit <- suppressWarnings(fit_uni(formula.dyad = y ~ log(z + 10), data.dyad = negative)),
+                 "1 of 380 dyads were left out of the model: .* or a term of formula.dyad that cannot be computed")
+  expect_identical(nrow(fit$dyadic.data), 379L)
   expect_error(fit_uni(data.dyad = transform(d$dyad, y = NA_real_)), "No dyad in data.dyad is free of missing values")
 })
 
@@ -99,6 +104,11 @@ test_that("a dyadic predictor without variation is reported before estimation", 
                  "Indicator of missing values without variation: z_missing.*not an estimate. Remove those dyads")
   listwise <- fit_uni(list(missing = "listwise deletion"), data.dyad = unobserved)
   expect_named(listwise$DyadCoef, "z")
+  ## A categorical predictor with a single value has no design matrix: an error in any case
+  expect_error(fit_uni(formula.dyad = y ~ z + kind, data.dyad = transform(d$dyad, kind = "a")),
+               "Dyadic predictor without variation: kind. A predictor that takes a single value")
+  expect_error(fit_uni(formula.dyad = y ~ z + factor(kind), data.dyad = transform(d$dyad, kind = 1)),
+               "Dyadic predictor without variation: factor\\(kind\\)")
 })
 
 test_that("an undirected network that lists its dyads in both directions is reported", {
