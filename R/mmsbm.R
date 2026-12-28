@@ -30,6 +30,8 @@
 #' @param timeID Character string. Quoted name of the variable in both \code{data.dyad} and
 #'     \code{data.monad} indicating the time in which network (and correspding nodal atrributes)
 #'     were observed. The variable itself must be composed of integers. Cannot contain special charecter "`@`".
+#'     Time periods are taken in increasing order of this variable, whatever the order of the rows of the data (if it holds 
+#'     character strings, or is a factor that is not ordered, in the order in which its values first appear in \code{data.dyad}).
 #' @param data.dyad Data frame. Sociomatrix in ``long'' (i.e. dyadic) format. Must contain at
 #'    least three variables: the sender identifier (or identifier of the first node in an undirected networks dyad),
 #'    the receiver identifier (or identifier of the second node in an undirected network dyad), and the value
@@ -122,7 +124,7 @@
 #'                           A matrix without column names must have a column for every node and year in the model, in the order of the 
 #'                           mixed-memberships that are returned. Given per family (also accepted as \code{mm_init_t1} and \code{mm_init_t2}).}
 #'        \item{kappa_init_t}{Matrix, \code{n.hmmstates} by number of years. Optional initial values for variational 
-#'                       parameters for state probabilities. Columns must follow the order in which years first appear in \code{data.dyad}, 
+#'                       parameters for state probabilities. Columns must follow the order of the time periods (see \code{timeID}), 
 #'                       and sum to one.}
 #'        \item{b_init_t}{Matrix. Optional initial values for blockmodel, with groups of receivers along rows and groups of senders along 
 #'                        columns: the transpose of the \code{BlockModel} that is returned. \code{n.blocks} by \code{n.blocks}; in bipartite 
@@ -352,7 +354,13 @@ mmsbm <- function(formula.dyad,
     stop("timeID, senderID, and receiverID do not uniquely identify observations in data.dyad.")
   }
   
+  ## Time periods, in the order in which the Markov chain runs through them: increasing, unless
+  ## they are labels without an order of their own (character strings, factors that are not
+  ## ordered), which are taken in the order in which they first appear in the dyadic data
   ut <- unique(mfd[["(tid)"]])
+  if(!(is.character(ut) || (is.factor(ut) && !is.ordered(ut)))){
+    ut <- sort(ut)
+  }
   periods <- length(ut)
   if(periods > 1){
     ctrl$times <- periods
@@ -434,8 +442,7 @@ mmsbm <- function(formula.dyad,
   nt_id <- cbind(match(dntid[,1], ntid[[1]]) - 1, match(dntid[,2], ntid[[rf]]) - 1)
   t_id_d <- match(mfd[["(tid)"]], ut) - 1
   t_id_n <- lapply(mfm, function(x)match(x[["(tid)"]], ut) - 1)
-  ## Nodes and dyads per period, in the order of the period indices above (that in which
-  ## periods first appear in the dyadic data)
+  ## Nodes and dyads per period, in the order of the period indices above
   nodes_pp <- lapply(t_id_n, function(x)tabulate(x + 1, periods))
   dyads_pp <- tabulate(t_id_d + 1, periods)
   ## Nodes of each period, as zero-based positions: the batch sampler of stochastic VI
@@ -495,8 +502,9 @@ mmsbm <- function(formula.dyad,
   } 
   
   ##Sociomatrix of each period: nodes of sender family along rows, of receiver family along columns
-  dyads <- split.data.frame(dntid, mfd[, "(tid)"])
-  edges <- split(Y_prop, mfd[, "(tid)"])
+  by_period <- factor(mfd[, "(tid)"], levels = ut)
+  dyads <- split.data.frame(dntid, by_period)
+  edges <- split(Y_prop, by_period)
   soc_mats <- Map(function(dyad_mat, edge_vec){
     nodes <- lapply(fam_of_role, function(f)unique(c(dyad_mat[,roles[[f]]])))
     adj_mat <- matrix(NA,
@@ -525,13 +533,13 @@ mmsbm <- function(formula.dyad,
     return(adj_mat)
   }, dyads, edges)
   
-  ## Static model of the i-th period (in increasing order of time) from a given seed; initializes
+  ## Static model of the i-th period from a given seed; initializes
   ## bipartite models observed over several periods. Its predictors are the columns of the full
   ## model's design matrices that vary within the period, and its priors those that the full
   ## model has for them (in its first hidden Markov state). Anything that the full model accepts
   ## is thus accepted here, e.g. a factor without some of its levels in a period.
   fit_period <- function(i, seed){
-    period <- sort(ut)[i]
+    period <- ut[i]
     in_dyad <- mfd[["(tid)"]] == period
     des_dyad <- .periodDesign(Z[in_dyad,,drop = FALSE], "z")
     des_monad <- lapply(fams, function(f){
@@ -598,12 +606,11 @@ mmsbm <- function(formula.dyad,
   }, TRUE)
   init_info <- NULL
   if(!all(mm_given)){
-    ## Sociomatrices are in increasing order of time
     mm_init_t <- .initPi(soc_mats,
                          dyads,
                          edges,
-                         nodes_pp[[1]][order(ut)],
-                         dyads_pp[order(ut)],
+                         nodes_pp[[1]],
+                         dyads_pp,
                          K, periods, directed, ctrl,
                          bipartite, fit_period)
     init_info <- attr(mm_init_t, "init")
@@ -711,8 +718,7 @@ mmsbm <- function(formula.dyad,
     .transfBeta(fit[["MonadCoef"]][[f]], n.hmmstates, X_mean[[f]], X_sd[[f]], K[f], colnames(X[[f]]))
   })
   
-  ## Add other names. Columns of Kappa follow the order in which periods first appear in
-  ## the dyadic data
+  ## Add other names
   colnames(fit[["Kappa"]]) <- ut
   block_names <- lapply(fams, function(f)paste(if(bipartite) paste(f, "Group") else "Group", 1:K[f]))
   dimnames(fit[["BlockModel"]]) <- block_names[fam_of_role]
