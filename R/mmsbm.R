@@ -79,7 +79,8 @@
 #'        \item{vi_iter}{Number of maximum iterations in stochastic variational updates. Defaults to 5e2.}
 #'        \item{batch_size}{When \code{svi=TRUE}, proportion of nodes sampled in each local step: a single value greater than zero and at most one 
 #'                          (at least one node is sampled in every time period); set per family. 
-#'                          Defaults to 0.05 when \code{svi=TRUE}, and to 1.0 otherwise.}                                 
+#'                          Defaults to 0.05 when \code{svi=TRUE}, and to 1.0 otherwise: a value other than one given when \code{svi=FALSE} is 
+#'                          ignored, with a warning.}                                 
 #'        \item{forget_rate}{When \code{svi=TRUE}, value between (0.5,1], controlling speed of decay of weight of prior
 #'                            parameter values in global steps. Defaults to 0.75 when \code{svi=TRUE}, and to 0.0 otherwise.}
 #'        \item{delay}{When \code{svi=TRUE}, non-negative value controlling weight of past iterations in global steps. Defaults to 1.0 when \code{svi=TRUE},
@@ -973,6 +974,12 @@ mmsbm <- function(formula.dyad,
       stop("For stochastic VI, delay must be non-negative.")
     }
   } else {
+    ## Batches are for stochastic VI: a size given without it would be dropped silently
+    if(!is.null(mmsbm.control[["batch_size"]]) && !isTRUE(all(unlist(mmsbm.control[["batch_size"]]) == 1))){
+      warning("Ignoring batch_size, which is used by stochastic variational inference only: svi is FALSE",
+              if(is.null(mmsbm.control[["svi"]])) " (its default for bipartite networks)", 
+              ", so every iteration uses all nodes. Set svi = TRUE to estimate the model on batches of nodes.")
+    }
     ctrl$forget_rate <- 0.0
     ctrl$batch_size <- 1.0
   }
