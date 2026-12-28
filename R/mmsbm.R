@@ -74,7 +74,8 @@
 #'        \item{missing}{Means of handling missing data. One of "indicator method" (default) or "listwise deletion". Under the indicator method, 
 #'                       missing values of a predictor are set to zero (to a category of their own, \code{"0"}, if the predictor is not numeric), 
 #'                       and an indicator named after the predictor, with suffix \code{_missing}, is added to the model.}  
-#'        \item{svi}{Boolean; should stochastic variational inference be used? Defaults to \code{TRUE}.}     
+#'        \item{svi}{Boolean; should stochastic variational inference be used? Defaults to \code{FALSE} for bipartite networks, and to 
+#'                   \code{TRUE} otherwise.}     
 #'        \item{vi_iter}{Number of maximum iterations in stochastic variational updates. Defaults to 5e2.}
 #'        \item{batch_size}{When \code{svi=TRUE}, proportion of nodes sampled in each local step: a single value greater than zero and at most one 
 #'                          (at least one node is sampled in every time period); set per family. 
@@ -879,7 +880,7 @@ mmsbm <- function(formula.dyad,
 .mmsbmControl <- function(mmsbm.control, n.blocks, n.hmmstates, directed, bipartite){
   n_fam <- length(n.blocks)
   ctrl <- list(seed = sample(500, 1),
-               svi = TRUE,
+               svi = !bipartite,
                spectral = TRUE,
                init_gibbs = n.hmmstates > 1,
                threads = 1,
