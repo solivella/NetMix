@@ -4,23 +4,29 @@
 \alias{head.mmsbm}
 \title{Identify nodes with most frequent membership in latent groups}
 \usage{
-\method{head}{mmsbm}(x, n = 6, t = NULL, node = TRUE, t.correct = FALSE, ...)
+\method{head}{mmsbm}(x, n = 6, t = NULL, node = TRUE, t.correct = FALSE, family = 1, ...)
 }
 \arguments{
 \item{x}{An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.}
 
-\item{n}{Numeric or integer; specifies how many units will be identified for each group.}
+\item{n}{Numeric or integer; specifies how many units will be identified for each group. Defaults to 6. If the model has 
+fewer units, the remaining elements are \code{NA}.}
 
-\item{t}{Optional vector of time periods to be used for assessing latent group membership.}
+\item{t}{Optional vector of time periods to be used for assessing latent group membership. Defaults to all time periods.}
 
 \item{node}{Logical; indicates whether latent group memberships should be averaged at the node level.  If FALSE, the function returns the node-time period units with highest estimated membership in each latent group.}
 
-\item{t.correct}{Logical; indicates whether latent group memberships should be corrected for temporal trends.  If TRUE, the function returns the node-time period units with highest estimated membership in each latent group.}
+\item{t.correct}{Logical; indicates whether latent group memberships should be corrected for temporal trends.  If TRUE, the average membership 
+in each latent group in a time period is subtracted from the memberships of that time period before they are averaged at the node level. 
+Ignored if \code{node = FALSE}.}
 
-\item{...}{Currently ignored}
+\item{family}{Integer; for bipartite models, the family of nodes to be listed: 1 (the default) for senders, 2 for receivers.}
+
+\item{...}{Currently ignored, with a warning for named arguments.}
 }
 \value{
-List of length \code{n.blocks}.  Each entry contains a sorted vector of average latent membership probabilities of length \code{n}.
+List with one entry per latent group of the family of nodes.  Each entry contains a sorted vector of average latent membership probabilities of length \code{n}, 
+        named after the corresponding nodes (or node-time periods). For bipartite models, entries are named after the latent groups.
 }
 \description{
 The function lists the nodes (optionally, node-time periods) that most frequently instantiate membership in each latent group.
@@ -41,11 +47,28 @@ lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
                       data.monad = lazega_monadic,
                       n.blocks = 2,
                       mmsbm.control = list(seed = 123,
+                                           svi = FALSE,
                                            conv_tol = 1e-2,
                                            hessian = FALSE))
 
 ## Show top 6 lawyers in each estimated latent block
 head(lazega_mmsbm)
+
+## Bipartite network: donations from business elites (senders)
+## to presidential campaigns (receivers)
+data("elite_bipartite")
+elite_mmsbm <- mmsbm(Donated ~ 1,
+                     senderID = "Elite",
+                     receiverID = "Campaign",
+                     data.dyad = elite_bipartite,
+                     bipartite = TRUE,
+                     n.blocks = c(2, 2),
+                     mmsbm.control = list(seed = 123,
+                                          hessian = FALSE))
+
+## Top 3 elites (family 1) and campaigns (family 2) in each of their groups
+head(elite_mmsbm, n = 3)
+head(elite_mmsbm, n = 3, family = 2)
 
 }
 \author{

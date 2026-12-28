@@ -32,13 +32,22 @@
 #'
 #' @return List with named components:
 #'     \describe{
-#'       \item{bestk}{Row of \code{k} with the best combination of numbers of groups.}
+#'       \item{bestk}{Row of \code{k} with the best combination of numbers of groups: a data frame with one row and column 
+#'                    \code{k1} (and \code{k2}, for bipartite networks).}
 #'       \item{k}{Data frame of all the numbers of groups (or, for bipartite networks, combinations of \code{k1} and \code{k2}) searched.}
 #'       \item{train_models}{List of \code{mmsbm} objects, one per row of \code{k}.}
 #'       \item{pred_response}{List of vectors of predicted edge probabilities for the test dyads, one per row of \code{k}.}
 #'       \item{model_auc}{Vector of AUC values in the test set, one per row of \code{k}.}
 #'     }
 #'
+#' @details The AUC is the probability that a test dyad with an edge has a larger predicted probability than one 
+#'          without (ties counting one half); for binomial outcomes, successes and failures are compared in the same way. 
+#'          It is missing (\code{NA}) if the test dyads have only edges or only non-edges, or if no test dyad can be predicted. 
+#'          Each candidate model is estimated once, with the same \code{mmsbm.control} (and so from the same \code{seed}, 
+#'          if one is given); estimates, and with them the AUC, vary with the seed. 
+#'          The variational lower bound of the fitted models (\code{LowerBound}) is not used: it is not comparable across 
+#'          numbers of groups (see \code{\link{mmsbm}}).
+#'          
 #' @author Kosuke Imai (imai@@harvard.edu), Adeline Lo (aylo@@wisc.edu), Santiago Olivella (olivella@@unc.edu), Tyler Pratt (tyler.pratt@@yale.edu)
 #'
 #' @examples
@@ -51,10 +60,9 @@
 #' set.seed(123)
 #' test <- sample(nrow(lazega_dyadic), nrow(lazega_dyadic) %/% 5)
 #'
-#' \donttest{
 #' ## Compare models with 2 and 3 groups
 #' lazega_k <- chooseK(SocializeWith ~ Coworkers,
-#'                     ~  School + Practice + Status,
+#'                     ~  Age,
 #'                     k1 = c(2, 3),
 #'                     senderID = "Lawyer1",
 #'                     receiverID = "Lawyer2",
@@ -63,11 +71,30 @@
 #'                     test.data.dyad = lazega_dyadic[test, ],
 #'                     train.data.monad = lazega_monadic,
 #'                     mmsbm.control = list(seed = 123,
+#'                                          svi = FALSE,
 #'                                          conv_tol = 1e-2,
 #'                                          hessian = FALSE))
 #' lazega_k$bestk
 #' lazega_k$model_auc
-#' }
+#'
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers)
+#' data("elite_bipartite")
+#' set.seed(123)
+#' test <- sample(nrow(elite_bipartite), 30)
+#'
+#' ## Compare models with 1 and 2 groups of elites, and 2 groups of campaigns
+#' elite_k <- chooseK(Donated ~ 1,
+#'                    bipartite = TRUE,
+#'                    k1 = c(1, 2),
+#'                    k2 = 2,
+#'                    senderID = "Elite",
+#'                    receiverID = "Campaign",
+#'                    train.data.dyad = elite_bipartite[-test, ],
+#'                    test.data.dyad = elite_bipartite[test, ],
+#'                    mmsbm.control = list(seed = 123,
+#'                                         hessian = FALSE))
+#' cbind(elite_k$k, auc = elite_k$model_auc)
 #'
 
 chooseK <- function(formula.dyad,

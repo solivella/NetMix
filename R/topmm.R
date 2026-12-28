@@ -35,11 +35,29 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123,
+#'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2,
 #'                                            hessian = FALSE))
 #' 
 #' ## Top 3 lawyers in each estimated latent block
 #' topmm(lazega_mmsbm, n = 3)
+#' 
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers)
+#' data("elite_bipartite")
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      data.dyad = elite_bipartite,
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#' 
+#' ## Top 3 campaigns (family 2) in each group of campaigns
+#' topmm(elite_mmsbm, n = 3, family = 2)
+#' ## The same, from the matrix of mixed-memberships
+#' topmm(elite_mmsbm$MixedMembership2, n = 3)
 #' 
 
 topmm <- function(membership, n=6, names=NULL, family=1){

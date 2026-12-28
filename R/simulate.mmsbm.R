@@ -1,16 +1,18 @@
 #' Simulate a complete sociomatrix from an \code{mmsbm} object
 #'
-#' The function generates one sample network from the posterior predictive of the model represented by a fitted \code{mmsbm} object.
+#' The function generates sample networks from the posterior predictive of the model represented by a fitted \code{mmsbm} object.
 #'
 #' @param object An object of class \code{mmsbm}, a result of a call to \code{mmsbm}
-#' @param nsim Number of networks to simulate
-#' @param seed RNG seed.
+#' @param nsim Number of networks to simulate. Defaults to 1.
+#' @param seed RNG seed. Defaults to \code{NULL}: the current state of the RNG is used.
 #' @param new.data.dyad An optional \code{data.frame} object. If not \code{NULL}, use these 
 #'                      dyadic predictor values instead of those used to fit the original model. For models with 
 #'                      a binomial outcome, it must include the number of trials of every dyad (the variable given 
 #'                      as \code{trialsID} to \code{mmsbm}).
 #' @param new.data.monad An optional \code{data.frame} object. See \code{new.data.dyad}. For bipartite
 #'                       networks, a list with one \code{data.frame} (or \code{NULL}) per family of nodes, senders first. 
+#'                       Every node in the dyadic data must be in the monadic data (those used to estimate the model 
+#'                       or, for nodes with new monadic data, these). 
 #' @param ... Currently ignored
 #' 
 #' @details Each simulated network is obtained by sampling, in turn, a hidden Markov state for every time period,
@@ -53,11 +55,30 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123, 
+#'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2,
 #'                                            hessian = FALSE))
 #' 
 #' ## Simulate 5 new networks
 #' lazega_sim <- simulate(lazega_mmsbm, nsim = 5, seed = 123)
+#' 
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers)
+#' data("elite_bipartite")
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      data.dyad = elite_bipartite,
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#' 
+#' ## Simulate 5 networks of donations
+#' elite_sim <- simulate(elite_mmsbm, nsim = 5, seed = 123)
+#' ## Observed and simulated numbers of donations
+#' sum(elite_bipartite$Donated)
+#' sapply(elite_sim, sum)
 #' 
 
 simulate.mmsbm <- function(object, 

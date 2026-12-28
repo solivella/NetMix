@@ -1,4 +1,4 @@
-#' Dyadic predictors in the Lazega friendship network (Lazega 2001).
+#' Dyadic predictors in the Lazega friendship network (Lazega 2001)
 #'
 #' A dataset containing edges and dyad-level predictors in the network
 #' of friendships among lawyers in a New England law firm. More 
@@ -16,10 +16,10 @@
 #' @references Emmanuel Lazega, \emph{The Collegial Phenomenon: The Social Mechanisms of Cooperation Among Peers in a Corporate Law Partnership}, Oxford University Press (2001).
 "lazega_dyadic"
 
-#' Monadic predictors in the Lazega friendship network (Lazega 2001).
+#' Monadic predictors in the Lazega friendship network (Lazega 2001)
 #'
 #' A dataset containing vertex-level predictors in the network
-#' of sought-after advise among lawyers in a New England law firm. More 
+#' of sought-after advice among lawyers in a New England law firm. More 
 #' details are available in Lazega (2001).
 #'
 #' @format A data frame with 71 rows and 7 variables:
@@ -76,4 +76,8 @@
 #' 
 #' ## Membership of the campaigns in each group of campaigns, in decreasing order
 #' head(elite_mmsbm, family = 2)
+#' 
+#' ## Without predictors of their memberships, all elites get practically the
+#' ## same mixed-membership vector (see the Note in ?mmsbm)
+#' round(elite_mmsbm$MixedMembership1[, 1:4], 2)
 "elite_bipartite"

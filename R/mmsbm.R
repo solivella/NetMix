@@ -5,40 +5,51 @@
 #' of nodes that both send and receive ties) or bipartite (two-mode: a family of senders and a
 #' family of receivers), and can be observed once or over several time periods.
 #'
+#' Every node has a mixed-membership vector over the latent groups of its family, which depends on the node's
+#' monadic predictors (\code{formula.monad}). In every dyad, sender and receiver each instantiate one of their
+#' groups, and the probability of an edge depends on that pair of groups (the blockmodel) and on the dyadic 
+#' predictors (\code{formula.dyad}). When the network is observed over several time periods and 
+#' \code{n.hmmstates > 1}, the coefficients of the monadic predictors depend on the state of a hidden Markov 
+#' chain that runs over the periods. The model is estimated by collapsed variational inference, either on all nodes in 
+#' every iteration or on random batches of nodes (stochastic variational inference; see \code{svi} below).
+#'
 #' @param formula.dyad A \code{formula} object. The variable in \code{data.dyad} that contains 
 #'     binary edges should be used as a LHS, and any dyadic predictors 
 #'     can be included on the RHS (when no dyadic covariates are available, use \code{y ~ 1}).
 #'     Same syntax as a \code{glm} formula. When \code{trialsID} is given, the LHS is the (whole) number of 
 #'     successes out of the corresponding number of trials. 
 #' @param formula.monad An optional \code{formula} object. LHS is ignored. RHS contains 
-#'     names of nodal atrributes found in \code{data.monad}. When \code{bipartite=TRUE}, a list of
+#'     names of nodal attributes found in \code{data.monad}. When \code{bipartite=TRUE}, a list of
 #'     two such formulas (for senders and receivers, in that order); a single formula is used for both
 #'     families of nodes.  
 #' @param senderID Character string. Quoted name of the variable in \code{data.dyad} identifying 
 #'     the sender node. For undirected networks, the variable simply contains name of first node 
-#'     in dyad. Cannot contain special charecter "`@`". 
+#'     in dyad. Cannot contain special character "`@`". 
 #' @param receiverID Character string. Quoted name of the variable in \code{data.dyad} identifying 
 #'     the receiver node. For undirected networks, the variable simply contains name of second node 
-#'     in dyad. Cannot contain special charecter "`@`".
+#'     in dyad. Cannot contain special character "`@`".
 #' @param nodeID Character string. Quoted name of the variable in \code{data.monad} identifying 
 #'     a node in either \code{data.dyad[,senderID]} or \code{data.dyad[,receiverID]}. If not \code{NULL},
 #'     every node in \code{data.dyad[,senderID]} or \code{data.dyad[,receiverID]} must be present in 
-#'     \code{data.monad[,nodeID]}. Cannot contain special charecter "`@`". When \code{bipartite=TRUE},
+#'     \code{data.monad[,nodeID]}. Cannot contain special character "`@`". When \code{bipartite=TRUE},
 #'     a list or vector with two such names: that of the variable identifying senders in the first element of
 #'     \code{data.monad}, and that of the variable identifying receivers in the second one (a single name is
 #'     used for both).
 #' @param timeID Character string. Quoted name of the variable in both \code{data.dyad} and
-#'     \code{data.monad} indicating the time in which network (and correspding nodal atrributes)
-#'     were observed. The variable itself must be composed of integers. Cannot contain special charecter "`@`".
+#'     \code{data.monad} indicating the time in which network (and corresponding nodal attributes)
+#'     were observed: typically integers (such as years), although dates, character strings and factors are also accepted. 
+#'     Cannot contain special character "`@`".
 #'     Time periods are taken in increasing order of this variable, whatever the order of the rows of the data (if it holds 
-#'     character strings, or is a factor that is not ordered, in the order in which its values first appear in \code{data.dyad}).
+#'     character strings, or is a factor that is not ordered, in the order in which its values first appear in \code{data.dyad}). 
+#'     Consecutive periods are one step of the hidden Markov chain apart, whatever the gap between their values. 
+#'     Defaults to \code{NULL}: a single time period.
 #' @param data.dyad Data frame. Sociomatrix in ``long'' (i.e. dyadic) format. Must contain at
-#'    least three variables: the sender identifier (or identifier of the first node in an undirected networks dyad),
+#'    least three variables: the sender identifier (or identifier of the first node in an undirected network dyad),
 #'    the receiver identifier (or identifier of the second node in an undirected network dyad), and the value
 #'    of the edge between them. Edge values must lie between zero and one (inclusive), unless
 #'    the number of trials is given in \code{trialsID}; they are then whole numbers of successes, between zero
 #'    and the number of trials.
-#' @param data.monad Data frame. Nodal atributes. Must contain a node identifier matching the names of nodes
+#' @param data.monad Data frame. Nodal attributes. Must contain a node identifier matching the names of nodes
 #'    used in the \code{data.dyad} data frame. When \code{bipartite=TRUE}, a list of two data frames, with the
 #'    attributes of senders and of receivers (in that order); either can be \code{NULL} if the corresponding 
 #'    formula in \code{formula.monad} has no predictors.     
@@ -46,8 +57,8 @@
 #'    \code{bipartite=TRUE}, a vector with the number of groups of senders and of receivers (a single value
 #'    is used for both). A single group is allowed (in one or in both families of nodes): every node then belongs to it, 
 #'    and the monadic predictors of that family play no role.
-#' @param n.hmmstates Integer value. How many hidden Markov state should be used in the HMM? Defaults 
-#'    to 1 (i.e. no HMM).  
+#' @param n.hmmstates Integer value. How many hidden Markov states should be used in the HMM? Defaults 
+#'    to 1 (i.e. no HMM). More than one state is only of use for networks observed over several time periods.  
 #' @param directed Boolean. Is the network directed? Defaults to \code{TRUE}. Bipartite networks are always
 #'    treated as directed, from senders to receivers.
 #' @param bipartite Boolean. Is the network bipartite, so that senders and receivers are two different sets
@@ -74,9 +85,12 @@
 #'        \item{missing}{Means of handling missing data. One of "indicator method" (default) or "listwise deletion". Under the indicator method, 
 #'                       missing values of a predictor are set to zero (to a category of their own, \code{"0"}, if the predictor is not numeric), 
 #'                       and an indicator named after the predictor, with suffix \code{_missing}, is added to the model.}  
-#'        \item{svi}{Boolean; should stochastic variational inference be used? Defaults to \code{FALSE} for bipartite networks, and to 
-#'                   \code{TRUE} otherwise.}     
-#'        \item{vi_iter}{Number of maximum iterations in stochastic variational updates. Defaults to 5e2.}
+#'        \item{svi}{Boolean; should stochastic variational inference be used? If \code{TRUE}, the regression coefficients and the 
+#'                   blockmodel are updated, in every iteration, from a random batch of nodes (see \code{batch_size}) and the dyads they 
+#'                   take part in; if \code{FALSE}, from all nodes and dyads. Defaults to \code{FALSE} for bipartite networks, and to 
+#'                   \code{TRUE} otherwise. See the Note on small networks.}     
+#'        \item{vi_iter}{Maximum number of iterations of the variational algorithm, stochastic or not. Defaults to 5e2. A warning is 
+#'                       issued if the algorithm has not converged by then.}
 #'        \item{batch_size}{When \code{svi=TRUE}, proportion of nodes sampled in each local step: a single value greater than zero and at most one 
 #'                          (at least one node is sampled in every time period); set per family. 
 #'                          Defaults to 0.05 when \code{svi=TRUE}, and to 1.0 otherwise: a value other than one given when \code{svi=FALSE} is 
@@ -93,7 +107,9 @@
 #'                           order, estimates vary more from one \code{seed} to another, and the algorithm often fails to converge under the 
 #'                           default \code{conv_tol}, even with \code{svi=FALSE}.}
 #'        \item{threads}{Number of threads used in the estimation, if the package was compiled with OpenMP support. Defaults to 1.}
-#'        \item{hessian}{Boolean indicating whether the Hessian matrix of regression coefficients should be returned. Defaults to \code{TRUE}.}
+#'        \item{hessian}{Boolean indicating whether approximate variance-covariance matrices of the regression coefficients and of the 
+#'                       blockmodel should be computed and returned (see \code{vcov_monad}, \code{vcov_dyad} and \code{vcov_blockmodel} 
+#'                       under Value). Defaults to \code{TRUE}.}
 #'        \item{assortative}{Boolean indicating whether blockmodel should be assortative (i.e. stronger connections within groups) or disassortative
 #'                           (i.e. stronger connections between groups). Defaults to \code{TRUE}. In bipartite networks, where senders and receivers 
 #'                           have groups of their own, ``within groups'' refers to the pairs formed by the first group of senders and the first group of 
@@ -173,7 +189,9 @@
 #'        \item{init_conv_tol}{Convergence tolerance of each of those initial, period-specific fits. Defaults to 1e-3.}
 #'        \item{init_parallel}{Boolean. Should those initial, period-specific fits be run in parallel? Requires package \code{future.apply}, and uses 
 #'                             whatever \code{future::plan()} is in place. Results do not depend on this choice. Defaults to \code{FALSE}.}
-#'        \item{conv_tol}{Numeric value. Absolute tolerance for VI convergence. Defaults to 1e-3.}
+#'        \item{conv_tol}{Numeric value. Absolute tolerance for VI convergence: the algorithm stops when no regression coefficient or 
+#'                        element of the blockmodel (on the scale of the standardized predictors) changes by more than this between 
+#'                        iterations. Defaults to 1e-3.}
 #'        \item{verbose}{Boolean. Should extra information be printed as model iterates? Defaults to FALSE.}
 #'        }
 #'       
@@ -183,23 +201,31 @@
 #'       \item{MixedMembership*}{Matrix of variational posterior of mean of mixed-membership vectors. \code{n.blocks} by
 #'                              \code{nodes}, with a column for every node and time period it is observed in, named \code{nodeID@timeID}.}
 #'       \item{CountMatrix*}{Matrix, \code{nodes} by \code{n.blocks}, of the expected number of times each node instantiates each group.}
-#'       \item{TotNodes*}{Vector with the number of dyads each node takes part in.}
-#'       \item{SenderPhi, ReceiverPhi}{Matrices of variational parameters of the group indicators of senders and receivers; a column per dyad.}
+#'       \item{TotNodes*}{One-column matrix with the number of times each node (in each time period) takes part in a dyad, as sender or as receiver.}
+#'       \item{SenderPhi, ReceiverPhi}{Matrices of variational parameters of the group indicators of senders and receivers: the probabilities 
+#'                         with which the sender and the receiver of each dyad instantiate each of their groups. A row per group and a column 
+#'                         per dyad, in the order of \code{dyadic.data}.}
 #'       \item{BlockModel}{\code{n.blocks} by \code{n.blocks} matrix of estimated tie log-odds between members
-#'                         of corresponding latent groups. The blockmodel. For bipartite networks, groups of senders along rows and groups of 
-#'                         receivers along columns.}
-#'       \item{vcov_blockmodel}{If \code{hessian=TRUE}, variance-covariance matrix of parameters in blockmodel, ordered in column-major order.}
-#'       \item{MonadCoef*}{Array of estimated coefficient values for monadic covariates. Has \code{n.blocks} columns,
-#'                        and \code{n.hmmstates} slices.}
+#'                         of corresponding latent groups. The blockmodel. Groups of senders along rows (named \code{"Group 1"}, 
+#'                         \code{"Group 2"}, ...) and groups of receivers along columns. For bipartite networks, 
+#'                         \code{n.blocks[1]} by \code{n.blocks[2]}, with rows named \code{"1 Group 1"}, \code{"1 Group 2"}, ... 
+#'                         and columns named \code{"2 Group 1"}, \code{"2 Group 2"}, ...}
+#'       \item{vcov_blockmodel}{If \code{hessian=TRUE}, variance-covariance matrix of parameters in blockmodel, ordered in column-major order 
+#'                         (for undirected networks, of the elements on and below its main diagonal).}
+#'       \item{MonadCoef*}{Array of estimated coefficient values for monadic covariates. Has a row per predictor (the intercept first), 
+#'                        \code{n.blocks} columns, and \code{n.hmmstates} slices.}
 #'       \item{vcov_monad*}{If \code{hessian=TRUE}, variance-covariance matrix of monadic coefficients. It is the average, over \code{se_sim} draws 
 #'                         of the latent variables, of the inverse Hessian of the negative log posterior of the coefficients given each draw. An inverse 
 #'                         that is not positive definite is made so by adding a constant to all its variances, which inflates the standard errors; a warning 
-#'                         then says in how many draws this was needed.}                  
-#'       \item{DyadCoef}{Vector estimated coefficient values for dyadic covariates.}
-#'       \item{vcov_dyad}{If \code{hessian=TRUE}, variance-covariance matrix of dyadic coefficients.}
-#'       \item{TransitionKernel}{Matrix of estimated HMM transition probabilities.}
+#'                         then says in how many draws this was needed. Rows and columns are named \code{State:Group:predictor}, and follow the 
+#'                         order of the elements of \code{MonadCoef}.}                  
+#'       \item{DyadCoef}{Vector of estimated coefficient values for dyadic covariates (of length zero if the model has none).}
+#'       \item{vcov_dyad}{If \code{hessian=TRUE} and the model has dyadic covariates, variance-covariance matrix of dyadic coefficients.}
+#'       \item{TransitionKernel}{Matrix of estimated HMM transition probabilities, from the state in the row to the state in the column. 
+#'                               Models with a single state have no transitions: the matrix then holds a single zero.}
 #'       \item{Kappa}{Matrix of marginal probabilities of being in an HMM state at any given point in time. 
-#'                    \code{n.hmmstates} by years (or whatever time interval networks are observed at).}
+#'                    \code{n.hmmstates} by years (or whatever time interval networks are observed at), with columns named after 
+#'                    the time periods, in their order.}
 #'       \item{n_states, n_blocks*}{Number of hidden Markov states and of latent groups.}
 #'       \item{LowerBound}{Value, at the final estimates, of the variational lower bound of the log of the joint density of the data and the 
 #'                         coefficients (their priors, without the normalizing constants of the normal densities), with mixed memberships and 
@@ -213,10 +239,15 @@
 #'       \item{converged}{Convergence indicator; zero indicates failure to converge.}
 #'       \item{NodeIndex}{Matrix with a row per dyad and two columns: the (zero-based) positions of its sender and of its receiver among the columns of 
 #'                        \code{MixedMembership} (for bipartite networks, of \code{MixedMembership1} and \code{MixedMembership2}, respectively).}
-#'       \item{monadic.data, dyadic.data}{Model frames used during estimation (stripped of attributes). For bipartite networks, 
+#'       \item{monadic.data, dyadic.data}{Model frames used during estimation (stripped of attributes). Node, sender, receiver and time 
+#'                                        identifiers are in columns \code{(nid)}, \code{(sid)}, \code{(rid)} and \code{(tid)} (the 
+#'                                        latter equal to 1 when a single time period is observed). For bipartite networks, 
 #'                                        \code{monadic.data} is a list of two model frames.}
-#'       \item{Y}{Vector of edge values.}
-#'       \item{forms}{Values of selected formal arguments used by other methods. Formulas are stored as they were used in estimation: 
+#'       \item{Y}{Vector of edge values (numbers of successes, when \code{trialsID} is given).}
+#'       \item{forms}{Values of selected formal arguments used by other methods: \code{directed}, \code{senderID}, \code{receiverID}, 
+#'                    \code{timeID}, \code{nodeID}, \code{n.blocks}, \code{hessian}, \code{formula.dyad}, \code{formula.monad} and, 
+#'                    if given, \code{trialsID}; together with \code{t_id_d}, the (zero-based) index of the time period of each dyad. 
+#'                    Formulas are stored as they were used in estimation: 
 #'                    \code{formula} objects, with the indicators of missing values added by \code{missing = "indicator method"}. 
 #'                    Elements \code{predvars.dyad} and \code{predvars.monad} hold the predictors of each formula as they were evaluated 
 #'                    (the \code{"predvars"} attribute of the terms of a model frame), so that transformations that depend on the data, such as 
@@ -227,8 +258,71 @@
 #'       \item{call}{Original (unevaluated) function call.}
 #'       \item{bipartite}{Was a bipartite model estimated?}
 #'       \item{init}{For bipartite networks observed over several time periods (unless initial mixed-membership vectors were given for every node), a data 
-#'                   frame describing the period-specific fits used to initialize them (seed, lower bound, number of iterations and convergence).}
+#'                   frame describing the period-specific fits used to initialize them, with a row per time period (period, seed, lower bound, 
+#'                   number of iterations and convergence).}
 #'     }
+#'     
+#' @section Bipartite networks:
+#' With \code{bipartite = TRUE}, senders and receivers are two families of nodes: family 1 are the nodes identified by 
+#' \code{senderID}, and family 2 those identified by \code{receiverID}. Each family has its own latent groups, monadic predictors, 
+#' coefficients and mixed-memberships, and the two families can have different numbers of groups. An identifier found among both 
+#' senders and receivers refers to two different nodes. 
+#' 
+#' Arguments that describe nodes take one value per family, senders first:
+#' \itemize{
+#'   \item \code{formula.monad}: a list of two formulas. A single formula is used for both families.
+#'   \item \code{data.monad}: a list of two data frames. An element can be \code{NULL} if the formula of its family has no predictors, 
+#'         and the whole argument can be left as \code{NULL} if neither has. A single data frame is an error.
+#'   \item \code{nodeID}: a list or a character vector of two names. A single name is used for both families.
+#'   \item \code{n.blocks}: a vector of two numbers of groups. A single number is used for both families.
+#'   \item In \code{mmsbm.control}: \code{mu_beta}, \code{var_beta}, \code{batch_size} and \code{init_batch_size} take either a single 
+#'         value or a list of two; \code{mm_init_t}, \code{beta_init} and \code{fixed_mm} take a list of two.
+#' }
+#' The time variable \code{timeID} has the same name in the dyadic data and in both sets of monadic data, and \code{directed} is 
+#' ignored: edges go from senders to receivers.
+#' 
+#' In the fitted object, the components that describe nodes come once per family, under names that end in the number of the 
+#' family: \code{MixedMembership1} and \code{MixedMembership2}, \code{MonadCoef1} and \code{MonadCoef2}, and likewise for 
+#' \code{CountMatrix}, \code{TotNodes}, \code{n_blocks} and \code{vcov_monad}. There is no component named 
+#' \code{MixedMembership} or \code{MonadCoef}, so that, for instance, \code{fit$MixedMembership} is \code{NULL}. 
+#' \code{monadic.data} and the elements \code{formula.monad}, \code{predvars.monad} and \code{nodeID} of \code{forms} are 
+#' lists of two. The rows of \code{BlockModel} are the groups of senders and its columns the groups of receivers. 
+#' Methods that work on one family of nodes at a time, such as \code{\link{head.mmsbm}}, \code{\link{covFX}} or 
+#' \code{plot(type = "membership")}, take an argument \code{family}. 
+#' 
+#' Some defaults of \code{mmsbm.control} differ for bipartite networks: \code{svi} is \code{FALSE}, and \code{b_init_mm} and 
+#' \code{beta_init_ols} are \code{TRUE}. Initial mixed-memberships come from spectral co-clustering of the sociomatrix when a 
+#' single time period is observed. With several time periods they come from static models fitted to each period, from several 
+#' random starts (see \code{init_nstarts} and the other controls whose names start with \code{init_}); these fits usually 
+#' take most of the time that estimation of such a model needs. 
+#' 
+#' @note 
+#' \itemize{
+#'   \item \emph{Standard errors of monadic coefficients.} The matrices in \code{vcov_monad} average the inverse of a Hessian over draws 
+#'         of the latent variables. That inverse is often not positive definite, in which case it is made so in a way that inflates the 
+#'         standard errors by an amount that varies from draw to draw. A warning says in how many draws this happened; when it is issued, 
+#'         the standard errors of monadic coefficients (and what is computed from them, as in \code{\link{coef_delta}} or in 
+#'         \code{predict} with \code{samples > 1}) should be read with caution. The matrices of the blockmodel and of the 
+#'         dyadic coefficients are not affected: their Hessian is positive definite by construction.
+#'   \item \emph{Families of nodes without monadic predictors.} When the mixed-memberships of a family of nodes have no predictors 
+#'         (\code{formula.monad = ~ 1}), estimation can end with practically the same mixed-membership vector for every node of 
+#'         the family. The algorithm converges as usual in that case, so it has to be checked for in the estimated mixed-memberships 
+#'         (in the example below, all elites end with the same memberships). It is more frequent in bipartite networks, where nodes 
+#'         take part in fewer dyads, and when the group structure is weak; monadic predictors that are related to group membership 
+#'         make it rare.
+#'   \item \emph{Stochastic variational inference on small networks.} With \code{svi = TRUE}, the default for unipartite networks, 
+#'         every iteration updates the coefficients from a batch with \code{batch_size} (by default, five percent) of the nodes: 
+#'         two nodes in a network of 40, five in a network of 100. With so few nodes per batch the latent groups are recovered 
+#'         less well, estimates vary more with the \code{seed}, and the algorithm often stops at \code{vi_iter} without converging. 
+#'         For networks of this size \code{svi = FALSE} (or a larger \code{batch_size}) is preferable, and usually no slower. 
+#'         In the first example below, the default (\code{svi = TRUE}) gives every lawyer nearly the same mixed-membership vector.
+#'   \item \emph{Lower bound and number of groups.} \code{LowerBound} can be used to compare fits of the same model to the same data, 
+#'         such as fits from different seeds. It has not been validated as a criterion to choose the number of latent groups or 
+#'         of hidden Markov states. \code{\link{chooseK}} compares numbers of groups by their out-of-sample predictions instead.
+#'   \item \emph{Starting values.} The algorithm finds a local optimum that depends on its (partly random) starting values, 
+#'         and the latent groups are identified only up to their labels: fits from different seeds can differ, or number 
+#'         the same groups differently. Set \code{seed} for reproducible results, and consider comparing a few seeds.
+#' }
 #' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
 #' 
 #' @examples 
@@ -239,6 +333,8 @@
 #' ## Estimate model with 2 groups
 #' ## Setting to `hessian=TRUE` increases computation time
 #' ## but is needed if standard errors are to be computed. 
+#' ## The network is small (71 lawyers), so all nodes are used in every
+#' ## iteration (`svi=FALSE`) instead of batches of them (see Note).
 #' lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
 #'                       ~  School + Practice + Status,
 #'                       senderID = "Lawyer1",
@@ -248,8 +344,43 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123,
+#'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2,
 #'                                            hessian = FALSE))
+#' 
+#' ## Estimated blockmodel, as probabilities of a tie between groups
+#' round(plogis(lazega_mmsbm$BlockModel), 2)
+#' 
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers)
+#' data("elite_bipartite")
+#' ## Party of each campaign, as a predictor of its group memberships
+#' campaigns <- data.frame(Campaign = c("Clinton", "Dodd", "Giuliani",
+#'                                      "McCain", "Obama", "Romney"),
+#'                         Republican = c(0, 0, 1, 1, 0, 1))
+#' ## Estimate model with 2 groups of elites and 2 groups of campaigns;
+#' ## elites have no predictors, and need no monadic data
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      list(~ 1, ~ Republican),
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      nodeID = list(NULL, "Campaign"),
+#'                      data.dyad = elite_bipartite,
+#'                      data.monad = list(NULL, campaigns),
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#' 
+#' ## Components that describe nodes come once per family
+#' names(elite_mmsbm)
+#' ## Mixed-memberships of the campaigns (family 2)
+#' round(elite_mmsbm$MixedMembership2, 2)
+#' ## Without predictors, all elites (family 1) get the same memberships (see Note)
+#' round(elite_mmsbm$MixedMembership1[, 1:4], 2)
+#' ## Probabilities of a donation, by groups of elites (rows)
+#' ## and of campaigns (columns)
+#' round(plogis(elite_mmsbm$BlockModel), 2)
 #' 
 
 mmsbm <- function(formula.dyad,

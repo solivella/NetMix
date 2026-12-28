@@ -3,7 +3,7 @@
 \name{gof}
 \alias{gof}
 \alias{gof.mmsbm}
-\title{Posterior predictive checks using structural network charactericts}
+\title{Posterior predictive checks using structural network characteristics}
 \usage{
 gof(x, ...)
 
@@ -24,20 +24,33 @@ gof(x, ...)
 \item{...}{Currently ignored.}
 
 \item{gof_stat}{Character vector. Accepts any subset from "Geodesics","Degree", "Indegree", "Outdegree", "3-Motifs",
-"Dyad Shared Partners", "Edge Shared Partners", and "Incoming K-stars". See details.}
+"Dyad Shared Partners", "Edge Shared Partners", and "Incoming K-stars", or "all". Defaults to 
+\code{c("Geodesics", "Degree")}. For directed unipartite networks, "Degree" is reported as "Indegree" 
+and "Outdegree"; "Indegree", "Outdegree" and "3-Motifs" are not defined for undirected networks, and 
+requesting them is an error. "all" stands for all of these features in directed unipartite networks, and 
+for the four that are defined for them in bipartite networks ("Geodesics", "Degree", "Dyad Shared Partners" 
+and "Incoming K-stars", as described in the details); in undirected unipartite networks it 
+includes features that are not defined for them and is therefore an error: name the features instead. 
+See details.}
 
-\item{level}{Double. Level of credible interval for posterior predictive distribution around structural quantities of interest.}
+\item{level}{Double. Level of credible interval for posterior predictive distribution around structural quantities of interest. 
+Defaults to 0.95.}
 
-\item{samples}{Integer. Number of sampled networks from model's posterior predictive using \code{\link{simulate.mmsbm}}.}
+\item{samples}{Integer. Number of sampled networks from model's posterior predictive using \code{\link{simulate.mmsbm}}. 
+Defaults to 50.}
 
-\item{new.data.dyad}{See \code{\link{simulate.mmsbm}}. Enables out-of-sample checking.}
+\item{new.data.dyad}{See \code{\link{simulate.mmsbm}}. Enables out-of-sample checking. Must include the 
+observed edges, under the name of the response in the dyadic formula of the model.}
 
 \item{new.data.monad}{See \code{\link{simulate.mmsbm}}. Enables out-of-sample checking.}
 
 \item{seed}{See \code{\link{simulate.mmsbm}}.}
 }
 \value{
-A \code{ggplot} object.
+A \code{ggplot} object, with a panel per structural feature: the observed distribution (red line) over the 
+        intervals, of level \code{level}, of the distributions in the simulated networks (gray bars). In models of several 
+        time periods, each period is a network of its own, and the observed distribution is the median over periods. 
+        The plotted values are in its \code{data} element.
 }
 \description{
 The function generates a variety of plots that serve as posterior predictive checks on the goodness of fit of a fitted \code{mmsbm} object.
@@ -45,18 +58,31 @@ The function generates a variety of plots that serve as posterior predictive che
 \details{
 Goodness of fit of network models has typically been established by evaluating how the structural characteristics of predicted networks 
 compare to those of the observed network. When estimated in a Bayesian framework, this approach is equivalent to 
-conducting posterior preditive checks on these structural quantities of interest. When \code{new.data.dyad} and/or \code{new.data.monad} are
+conducting posterior predictive checks on these structural quantities of interest. When \code{new.data.dyad} and/or \code{new.data.monad} are
 passed that are different from those used in estimation, this is equivalent to conducting posterior predictive checks out-of-sample. 
 
 The set of structural features used to determine goodness of fit is somewhat arbitrary, and chosen mostly to incorporate various 
 first order, second order, and (to the extent possible) third-order characteristics of the network. "Geodesics" focuses on the distribution over 
 observed and predicted geodesic distances between nodes; "Indegree" and "Outdegree" focuses on the distribution over incoming and outgoing connections 
 per node; "3-motifs" focus on a distribution over possible connectivity patterns between triads (i.e. the triadic census); "Dyad Shared Partners" focuses on the distribution
-over the number of shared partners between any two dayds; "Edge Shared Partners" is similarly defined, but w.r.t. edges, rather than dyads; and finally
+over the number of shared partners between any two dyads; "Edge Shared Partners" is similarly defined, but w.r.t. edges, rather than dyads; and finally
 "Incoming K-stars" focuses on a frequency distribution over stars with k=1,... spokes. 
 
 Obtaining samples of the last three structural features can be very computationally expensive, and is discouraged on networks with more than 50
 nodes.
+
+Bipartite networks are treated as undirected networks between two families of nodes (senders, family 1, and receivers, family 2). 
+For them, "Degree" additionally reports the distribution of the number of connections of the nodes of each family; "Dyad Shared Partners" 
+is computed separately for pairs of nodes of each family; and "Incoming K-stars" is replaced by the distribution over stars centered on 
+nodes of each family. "Indegree", "Outdegree", "3-Motifs" and "Edge Shared Partners" are not defined for these networks. 
+
+Every distribution is reported over the values (degrees, distances, numbers of partners) found in the observed or in the simulated 
+networks, each at its own value along the horizontal axis (a degree of zero at zero); a value found only in the simulated networks 
+has an observed frequency of zero, and one found only in the observed network, a simulated frequency of zero.
+
+For bipartite networks, and for networks whose nodes are identified by character strings, structural features are computed on the nodes 
+that have at least one connection in the corresponding (observed or simulated) network. The function is only available for models of 
+binary edges.
 }
 \examples{
 library(NetMix)
@@ -73,6 +99,7 @@ lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
                       data.monad = lazega_monadic,
                       n.blocks = 2,
                       mmsbm.control = list(seed = 123,
+                                           svi = FALSE,
                                            conv_tol = 1e-2,
                                            hessian = FALSE))
 
@@ -81,8 +108,25 @@ lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
 ## (typically a larger number of samples would be taken) 
 ## (strictly requires ggplot2)
 
-\donttest{
-gof(lazega_mmsbm, gof_stat = "Indegree", samples = 2)
+if(requireNamespace("ggplot2", quietly = TRUE)){
+  gof(lazega_mmsbm, gof_stat = "Indegree", samples = 2)
+}
+
+## Bipartite network: donations from business elites (senders)
+## to presidential campaigns (receivers)
+data("elite_bipartite")
+elite_mmsbm <- mmsbm(Donated ~ 1,
+                     senderID = "Elite",
+                     receiverID = "Campaign",
+                     data.dyad = elite_bipartite,
+                     bipartite = TRUE,
+                     n.blocks = c(2, 2),
+                     mmsbm.control = list(seed = 123,
+                                          hessian = FALSE))
+
+## Degrees of all nodes, and of the nodes of each family
+if(requireNamespace("ggplot2", quietly = TRUE)){
+  gof(elite_mmsbm, gof_stat = "Degree", samples = 2)
 }
 
 }

@@ -4,29 +4,54 @@
 \alias{plot.mmsbm}
 \title{Various visualization tools for 'mmsbm' objects}
 \usage{
-\method{plot}{mmsbm}(x, type = "groups", FX = NULL, node = NULL, ...)
+\method{plot}{mmsbm}(
+  x,
+  type = "groups",
+  FX = NULL,
+  node = NULL,
+  family = 1,
+  nodelabel = NULL,
+  ...
+)
 }
 \arguments{
 \item{x}{An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.}
 
-\item{type}{character string denoting the type of plot. The default, "\code{groups}," plots the estimated matrix of 
-group by group edge formation probabilities as a network plot, with nodes representing groups (sized proportional to relative membership) 
-and edge colors encoding probability of between-group ties. "\code{blockmodel}" plots the same information,
-but using a tile plot instead of a network plot.  "\code{membership}" plots average membership in
-each latent group by time period. "\code{effect}" provides a series of plots showing the estimated effect 
-of a shfit in monadic covariate values.}
+\item{type}{character string denoting the type of plot. The default, "\code{groups}," plots the estimated matrix of
+group by group edge formation probabilities as a network plot, with nodes representing groups (sized proportional to relative membership)
+and edge colors encoding probability of between-group ties. For bipartite models, the groups of senders are drawn above those of receivers.
+"\code{blockmodel}" plots the same information, but using a tile plot instead of a network plot; it is preceded by a plot of the observed
+network, with nodes sorted by the group they are most likely to instantiate (senders along rows and receivers along columns for bipartite
+models).  "\code{membership}" plots average membership in each latent group by time period ("\code{membership_1}" and "\code{membership_2}" 
+are accepted as shorthand for the senders and the receivers of bipartite models). "\code{effect}" provides a series of plots
+showing the estimated effect of a shift in monadic covariate values. "\code{effectchange}" plots the average predicted probability of edge
+formation of each node before and after such a shift. "\code{hmm}" plots the estimated probability of each hidden Markov state by time period.}
 
-\item{FX}{with \code{type == "effect"}; a list resulting from a call to \code{covFX}.}
+\item{FX}{with \code{type == "effect"} or \code{type == "effectchange"}; a list resulting from a call to \code{covFX}.
+Type \code{"effectchange"} uses its elements \code{"Node New Avg Predicted"} and \code{"Node Orig Avg Predicted"}: the average predicted 
+probabilities of edge formation of each node after and before the shift.}
 
-\item{node}{with \code{type == "membership"}; a character string specifying the node for which group membership should be plotted.}
+\item{node}{with \code{type == "membership"}; identifier(s) of the node(s) for which group membership should be plotted. Defaults to all nodes.}
 
-\item{...}{Currently ignored}
+\item{family}{for bipartite models, with \code{type == "membership"}, \code{type == "effect"} or \code{type == "effectchange"}; integer indicating
+the family of nodes to be plotted: 1 (the default) for senders, 2 for receivers.}
+
+\item{nodelabel}{with \code{type == "effect"} or \code{type == "effectchange"}; optional vector of labels to be used in the node-level plot
+instead of the node identifiers. It must have one element per row of the monadic data (of family \code{family}) used to estimate the model, in the same order.}
+
+\item{...}{With \code{type == "groups"}, optional \code{vertex.label} and \code{vertex.color}: vectors of labels and colors for the
+groups (for bipartite models, those of senders followed by those of receivers). Ignored otherwise.}
 }
 \value{
-The requested plot object.
+For types \code{"membership"} and \code{"hmm"}, and for type \code{"groups"} of bipartite models, the requested plot as
+a \code{ggplot} object. Other types are drawn on the current graphics device, and return \code{NULL} invisibly.
 }
 \description{
 The function provides a variety of plotting options for a fitted \code{mmsbm} object.
+}
+\details{
+Types \code{"blockmodel"}, \code{"membership"} and \code{"hmm"} require package \code{ggplot2}; so does type \code{"groups"}
+for bipartite models, together with package \code{ggraph}.
 }
 \examples{
 library(NetMix)
@@ -43,11 +68,34 @@ lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
                       data.monad = lazega_monadic,
                       n.blocks = 2,
                       mmsbm.control = list(seed = 123,
+                                           svi = FALSE,
                                            conv_tol = 1e-2,
                                            hessian = FALSE))
 
 ## Plot blockmodel as network
 plot(lazega_mmsbm)
+
+## Bipartite network: donations from business elites (senders)
+## to presidential campaigns (receivers)
+data("elite_bipartite")
+elite_mmsbm <- mmsbm(Donated ~ 1,
+                     senderID = "Elite",
+                     receiverID = "Campaign",
+                     data.dyad = elite_bipartite,
+                     bipartite = TRUE,
+                     n.blocks = c(2, 2),
+                     mmsbm.control = list(seed = 123,
+                                          hessian = FALSE))
+
+## Groups of elites (above) and of campaigns (below), and average
+## membership of campaigns in each of their groups
+## (strictly require ggplot2 and ggraph)
+if(requireNamespace("ggplot2", quietly = TRUE)){
+  if(requireNamespace("ggraph", quietly = TRUE)){
+    plot(elite_mmsbm)
+  }
+  plot(elite_mmsbm, type = "membership", family = 2)
+}
 
 }
 \author{

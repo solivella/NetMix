@@ -48,11 +48,34 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123,
+#'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2,
 #'                                            hessian = FALSE))
 #'
 #' ## Plot blockmodel as network
 #' plot(lazega_mmsbm)
+#'
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers)
+#' data("elite_bipartite")
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      data.dyad = elite_bipartite,
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#'
+#' ## Groups of elites (above) and of campaigns (below), and average
+#' ## membership of campaigns in each of their groups
+#' ## (strictly require ggplot2 and ggraph)
+#' if(requireNamespace("ggplot2", quietly = TRUE)){
+#'   if(requireNamespace("ggraph", quietly = TRUE)){
+#'     plot(elite_mmsbm)
+#'   }
+#'   plot(elite_mmsbm, type = "membership", family = 2)
+#' }
 #'
 
 plot.mmsbm <- function(x, type="groups", FX=NULL, node=NULL, family=1, nodelabel=NULL, ...){

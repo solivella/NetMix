@@ -3,8 +3,9 @@
 #' The function lists the nodes (optionally, node-time periods) that most frequently instantiate membership in each latent group.
 #'
 #' @param x An object of class \code{mmsbm}, a result of a call to \code{mmsbm}. 
-#' @param n Numeric or integer; specifies how many units will be identified for each group.
-#' @param t Optional vector of time periods to be used for assessing latent group membership.
+#' @param n Numeric or integer; specifies how many units will be identified for each group. Defaults to 6. If the model has 
+#'          fewer units, the remaining elements are \code{NA}.
+#' @param t Optional vector of time periods to be used for assessing latent group membership. Defaults to all time periods.
 #' @param node Logical; indicates whether latent group memberships should be averaged at the node level.  If FALSE, the function returns the node-time period units with highest estimated membership in each latent group.
 #' @param t.correct Logical; indicates whether latent group memberships should be corrected for temporal trends.  If TRUE, the average membership 
 #'                  in each latent group in a time period is subtracted from the memberships of that time period before they are averaged at the node level. 
@@ -35,11 +36,28 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123,
+#'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2,
 #'                                            hessian = FALSE))
 #' 
 #' ## Show top 6 lawyers in each estimated latent block
 #' head(lazega_mmsbm)
+#' 
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers)
+#' data("elite_bipartite")
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      data.dyad = elite_bipartite,
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#' 
+#' ## Top 3 elites (family 1) and campaigns (family 2) in each of their groups
+#' head(elite_mmsbm, n = 3)
+#' head(elite_mmsbm, n = 3, family = 2)
 #' 
 
 head.mmsbm <- function(x,  n=6, t=NULL, node=TRUE, t.correct=FALSE, family=1, ...){

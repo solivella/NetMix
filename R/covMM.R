@@ -17,6 +17,10 @@
 #'     
 #' @return A \code{ggplot} object, with values of the covariate along the x-axis, and the average predicted 
 #'         mixed-membership in each latent group along the (stacked) y-axis. The plotted values are in its \code{data} element.
+#'         
+#' @details Mixed-memberships are predicted as \code{\link{predict.mmsbm}} does for new monadic data: from the monadic 
+#'          predictors alone. In models with several hidden Markov states, each node-period uses the estimated state probabilities 
+#'          of its time period. Requires package \code{ggplot2}.
 #'  
 #' @author Kosuke Imai (imai@@harvard.edu), Adeline Lo (aylo@@wisc.edu), Santiago Olivella (olivella@@unc.edu), Tyler Pratt (tyler.pratt@@yale.edu) 
 #' 
@@ -35,13 +39,38 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123, 
+#'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2, 
 #'                                            hessian = FALSE))
 #' 
 #' ## Average predicted memberships as lawyers age
 #' ## (strictly requires ggplot2)
-#' \donttest{
-#' covMM(lazega_mmsbm, cov = "Age")
+#' if(requireNamespace("ggplot2", quietly = TRUE)){
+#'   covMM(lazega_mmsbm, cov = "Age")
+#' }
+#' 
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers), with the party of each
+#' ## campaign as a predictor of its group memberships
+#' data("elite_bipartite")
+#' campaigns <- data.frame(Campaign = c("Clinton", "Dodd", "Giuliani",
+#'                                      "McCain", "Obama", "Romney"),
+#'                         Republican = c(0, 0, 1, 1, 0, 1))
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      list(~ 1, ~ Republican),
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      nodeID = list(NULL, "Campaign"),
+#'                      data.dyad = elite_bipartite,
+#'                      data.monad = list(NULL, campaigns),
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#' 
+#' ## Average predicted memberships of campaigns (family 2) of each party
+#' if(requireNamespace("ggplot2", quietly = TRUE)){
+#'   covMM(elite_mmsbm, cov = "Republican", family = 2, values = c(0, 1))
 #' }
 #' 
 

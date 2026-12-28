@@ -3,7 +3,7 @@
 \docType{data}
 \name{lazega_monadic}
 \alias{lazega_monadic}
-\title{Monadic predictors in the Lazega friendship network (Lazega 2001).}
+\title{Monadic predictors in the Lazega friendship network (Lazega 2001)}
 \format{
 A data frame with 71 rows and 7 variables:
 \describe{
@@ -27,7 +27,7 @@ data(lazega_monadic)
 }
 \description{
 A dataset containing vertex-level predictors in the network
-of sought-after advise among lawyers in a New England law firm. More 
+of sought-after advice among lawyers in a New England law firm. More 
 details are available in Lazega (2001).
 }
 \keyword{datasets}

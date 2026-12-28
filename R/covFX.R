@@ -7,19 +7,23 @@
 #'            monadic data stored in the fitted model.  
 #' @param shift Numeric value specifying the desired increase or decrease in the monadic covariate.  The monadic predictor will be shifted by this value for all nodes and time periods.
 #' @param max.val An optional numeric value specifying the maximum possible value for the monadic covariate: shifted values 
-#'                above it are set to it.
+#'                above it are set to it. Defaults to \code{FALSE}: no maximum.
 #' @param family Integer. For bipartite networks, family of nodes the covariate belongs to: \code{1} for senders (the default), 
 #'               \code{2} for receivers. 
 #'
 #'     
-#' @return List with named components:
+#' @return List with seven named components. The names of the first five include the name of the covariate, written 
+#'     \code{<cov>} here (e.g. \code{"Overall Avg. Effect of Age"}):
 #'     \describe{
-#'       \item{Overall Avg. Effect}{Overall average effect of the covariate shift on the predicted probability of edge formation.}
-#'       \item{Avg. Effect by Time}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each time period.}
-#'       \item{Avg. Effect by Node}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each node. 
-#'                                  For bipartite networks, nodes are those of the chosen family, and the name of the component ends in "(Family 1)" or "(Family 2)".}
-#'       \item{Avg. Effect by Dyad}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each node dyad.}
-#'       \item{Avg. Effect Dyad-Time}{Vector of estimated effects of the covariate shift on the predicted probability of edge formation for each node dyad-time unit.}
+#'       \item{Overall Avg. Effect of <cov>}{Overall average effect of the covariate shift on the predicted probability of edge formation.}
+#'       \item{Avg. Effect of <cov> by Time}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each time period.}
+#'       \item{Avg. Effect of <cov> by Node}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each node, over 
+#'                                  the dyads it takes part in. For bipartite networks, nodes are those of the chosen family, and the name of the 
+#'                                  component ends in \code{" (Family 1)"} or \code{" (Family 2)"}.}
+#'       \item{Avg. Effect of <cov> by Dyad}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each node dyad, 
+#'                                  named \code{sender_receiver}.}
+#'       \item{Effect of <cov> by Dyad-Time}{Vector of estimated effects of the covariate shift on the predicted probability of edge formation for each node dyad-time unit, 
+#'                                  in the order of the dyads used in estimation.}
 #'       \item{Node New Avg Predicted, Node Orig Avg Predicted}{Vectors of average predicted probabilities of edge formation 
 #'                                  for each node (of the chosen family, for bipartite networks), after and before the covariate shift, named after the nodes.}
 #'     }
@@ -51,12 +55,38 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123, 
+#'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2, 
 #'                                            hessian = FALSE))
 #' 
 #' ## Compute effect of decreasing every lawyers' age by 10 years
 #' fx_list <- covFX(lazega_mmsbm, cov = "Age", shift = -10)
 #' fx_list[["Overall Avg. Effect of Age"]]
+#' 
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers), with the party of each
+#' ## campaign as a predictor of its group memberships
+#' data("elite_bipartite")
+#' campaigns <- data.frame(Campaign = c("Clinton", "Dodd", "Giuliani",
+#'                                      "McCain", "Obama", "Romney"),
+#'                         Republican = c(0, 0, 1, 1, 0, 1))
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      list(~ 1, ~ Republican),
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      nodeID = list(NULL, "Campaign"),
+#'                      data.dyad = elite_bipartite,
+#'                      data.monad = list(NULL, campaigns),
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#' 
+#' ## Effect of every campaign (family 2) being a Republican one
+#' elite_fx <- covFX(elite_mmsbm, cov = "Republican", shift = 1,
+#'                   max.val = 1, family = 2)
+#' elite_fx[["Overall Avg. Effect of Republican"]]
+#' elite_fx[["Avg. Effect of Republican by Node (Family 2)"]]
 #' 
 
 

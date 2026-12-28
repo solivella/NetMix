@@ -1,10 +1,12 @@
 #' Summarize 'mmsbm' object
 #'
-#' The function summarizes the output of a dynMMSBM model object
+#' The function summarizes the output of a dynMMSBM model object: its size, the estimated blockmodel and 
+#' regression coefficients (with standard errors, if available), and the average memberships in latent groups 
+#' and hidden Markov states.
 #'
 #' @param object An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.
 #' @param ... Currently ignored
-#' @return List with named components, which is also printed:
+#' @return List with named components, which is printed and returned invisibly:
 #'     \describe{
 #'       \item{Number of Dyads}{Total number of dyad-time period observations.}
 #'       \item{Number of Blocks}{Number of latent groups included in the dynMMSBM model.}
@@ -13,7 +15,8 @@
 #'                        of senders along rows and those of receivers along columns.}
 #'       \item{Monadic Coefficients}{Array of estimated coefficient values for monadic covariates. Has \code{n.blocks} columns,
 #'                        and \code{n.hmmstates} slices. If the model was estimated with \code{hessian = TRUE}, a matrix 
-#'                        of coefficients and their standard errors instead.}
+#'                        of coefficients and their standard errors instead, with a row per coefficient named 
+#'                        \code{State:Group:predictor}.}
 #'       \item{Dyadic Coefficients}{Vector of estimated coefficient values for dyadic covariates, if any. If the model was 
 #'                        estimated with \code{hessian = TRUE}, a matrix of coefficients and their standard errors instead.}
 #'       \item{Markov State Probabilities}{Average HMM state probabilities across all time periods, for models with more 
@@ -43,11 +46,30 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123,
+#'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2,
 #'                                            hessian = TRUE))
 #' 
 #' ## Summarize estimated model
+#' ## (estimation may warn about the standard errors of the monadic
+#' ## coefficients: see the Note in ?mmsbm)
 #' summary(lazega_mmsbm)
+#' 
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers)
+#' data("elite_bipartite")
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      data.dyad = elite_bipartite,
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#' 
+#' ## Results on nodes are reported for each family
+#' elite_summary <- summary(elite_mmsbm)
+#' names(elite_summary)
 #' 
 
 summary.mmsbm <- function(object, ...){

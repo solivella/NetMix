@@ -16,25 +16,48 @@
 \arguments{
 \item{object}{An object of class \code{mmsbm}, a result of a call to \code{mmsbm}}
 
-\item{nsim}{Number of networks to simulate}
+\item{nsim}{Number of networks to simulate. Defaults to 1.}
 
-\item{seed}{RNG seed.}
+\item{seed}{RNG seed. Defaults to \code{NULL}: the current state of the RNG is used.}
 
 \item{new.data.dyad}{An optional \code{data.frame} object. If not \code{NULL}, use these 
-dyadic predictor values instead of those used to fit the original model.}
+dyadic predictor values instead of those used to fit the original model. For models with 
+a binomial outcome, it must include the number of trials of every dyad (the variable given 
+as \code{trialsID} to \code{mmsbm}).}
 
-\item{new.data.monad}{An optional \code{data.frame} object. See \code{new.data.dyad}.}
+\item{new.data.monad}{An optional \code{data.frame} object. See \code{new.data.dyad}. For bipartite
+networks, a list with one \code{data.frame} (or \code{NULL}) per family of nodes, senders first. 
+Every node in the dyadic data must be in the monadic data (those used to estimate the model 
+or, for nodes with new monadic data, these).}
 
 \item{...}{Currently ignored}
 }
 \value{
 List of length \code{nsim} of simulated networks. 
         If \code{new.data.dyad = NULL}, each element is a vector of length \code{nrow(object$dyadic.data)}. 
-        Else, vector of length \code{nrow(new.data.dyad)}. If \code{seed} is not NULL, return object
-        includes its value as attribute "seed".
+        Else, vector of length \code{nrow(new.data.dyad)}. Elements are zero or one or, for models with a 
+        binomial outcome (\code{trialsID}), a number of successes out of the trials of each dyad. 
+        If \code{seed} is not NULL, return object includes its value as attribute "seed".
 }
 \description{
-The function generates one sample network from the posterior predictive of the model represented by a fitted \code{mmsbm} object.
+The function generates sample networks from the posterior predictive of the model represented by a fitted \code{mmsbm} object.
+}
+\details{
+Each simulated network is obtained by sampling, in turn, a hidden Markov state for every time period,
+         a mixed-membership vector for every node (from its posterior distribution given the sampled state or, for 
+         nodes in \code{new.data.monad}, from the distribution implied by their monadic predictors), the 
+         groups that the sender and the receiver of every dyad instantiate, and the edges themselves. This holds for
+         nodes of both families in bipartite networks. 
+         
+         Time periods in the data that are not among those used to estimate the model are taken to come after the last of them, 
+         and their hidden Markov states are drawn by running the chain forward: the first such period is one step of the 
+         chain after the last period of the model, the second two steps after it, and so on. They are taken in increasing order (in the 
+         order in which they appear if they are character strings or factors that are not ordered), over the data of both 
+         families of nodes in bipartite networks; as in estimation, gaps between the labels of periods are ignored. 
+         This is the rule \code{\link{predict.mmsbm}} follows with \code{forecast = TRUE}, which treats every period in its 
+         new data as coming after the model's last one. Numeric periods or dates that are not in the model and precede its last 
+         period are an error. Periods labelled by character strings or factors cannot be checked in this way: every label 
+         that is not in the model is taken as a later period, and a message lists the periods so treated.
 }
 \examples{
 library(NetMix)
@@ -51,11 +74,30 @@ lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
                       data.monad = lazega_monadic,
                       n.blocks = 2,
                       mmsbm.control = list(seed = 123, 
+                                           svi = FALSE,
                                            conv_tol = 1e-2,
                                            hessian = FALSE))
 
 ## Simulate 5 new networks
 lazega_sim <- simulate(lazega_mmsbm, nsim = 5, seed = 123)
+
+## Bipartite network: donations from business elites (senders)
+## to presidential campaigns (receivers)
+data("elite_bipartite")
+elite_mmsbm <- mmsbm(Donated ~ 1,
+                     senderID = "Elite",
+                     receiverID = "Campaign",
+                     data.dyad = elite_bipartite,
+                     bipartite = TRUE,
+                     n.blocks = c(2, 2),
+                     mmsbm.control = list(seed = 123,
+                                          hessian = FALSE))
+
+## Simulate 5 networks of donations
+elite_sim <- simulate(elite_mmsbm, nsim = 5, seed = 123)
+## Observed and simulated numbers of donations
+sum(elite_bipartite$Donated)
+sapply(elite_sim, sum)
 
 }
 \author{

@@ -14,11 +14,14 @@
 #' @param hmm.state For dynamic models: integer value indicating the HMM state
 #'                  used for selecting the coefficient matrix. Defaults to \code{1}.
 #'
-#' @return Matrix with one row per pair of groups, and columns for the difference between
-#'         the coefficients of the predictor in the two groups, its standard error, the
+#' @return Matrix with one row per pair of groups (of the chosen family of nodes, for bipartite networks), and columns 
+#'         for the difference between the coefficients of the predictor in the two groups, its standard error, the
 #'         corresponding z statistic, and its two-sided p-value.
 #'
-#' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
+#' @note Standard errors are computed from the variance-covariance matrix of the monadic coefficients, and share its 
+#'       limitations: see the Note in \code{\link{mmsbm}}.
+#'       
+#' @author Santiago Olivella, Adeline Lo, Tyler Pratt, Kosuke Imai
 #'
 #' @examples
 #' library(NetMix)
@@ -35,11 +38,34 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123,
+#'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2,
 #'                                            se_sim = 2)) # Usually requires more samples.
 #'
 #' ## Is the coefficient of age the same in both groups?
 #' coef_delta(lazega_mmsbm, "Age")
+#'
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers), with the party of each
+#' ## campaign as a predictor of its group memberships
+#' data("elite_bipartite")
+#' campaigns <- data.frame(Campaign = c("Clinton", "Dodd", "Giuliani",
+#'                                      "McCain", "Obama", "Romney"),
+#'                         Republican = c(0, 0, 1, 1, 0, 1))
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      list(~ 1, ~ Republican),
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      nodeID = list(NULL, "Campaign"),
+#'                      data.dyad = elite_bipartite,
+#'                      data.monad = list(NULL, campaigns),
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           se_sim = 2))
+#'
+#' ## Coefficient of party in the two groups of campaigns (family 2)
+#' coef_delta(elite_mmsbm, "Republican", family = 2)
 #'
 
 coef_delta <- function(model, .var, family = 1, hmm.state = 1){

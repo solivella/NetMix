@@ -8,6 +8,7 @@ mmsbm_fit(
   z_t,
   x_t,
   y,
+  trials,
   time_id_dyad,
   time_id_node,
   nodes_per_period,
@@ -22,58 +23,67 @@ mmsbm_fit(
   pi_init,
   kappa_init_t,
   b_init_t,
-  beta_init_r,
-  gamma_init_r,
+  beta_init,
+  gamma_init,
   control
 )
 }
 \arguments{
 \item{z_t}{Numeric matrix; transpose of dyadic design matrix.}
 
-\item{x_t}{Numeric matrix; transpose of monadic design matrix.}
+\item{x_t}{List of numeric matrices, one per node family; transposes of the monadic design matrices.}
 
 \item{y}{Numeric vector; vector of edge values. Must have same number of elements as \code{ncol(z_t)}.}
 
+\item{trials}{Numeric vector; number of binomial trials of each dyad. All ones for binary edges.}
+
 \item{time_id_dyad}{Integer vector; zero-based time-period identifier for each dyad.}
 
-\item{time_id_node}{Integer vector; zero-based time-period identifier for each node.}
+\item{time_id_node}{List of integer vectors, one per node family; zero-based time-period identifier for each node.}
 
-\item{nodes_per_period}{Integer vector; total number of unique nodes observed in each time period.}
+\item{nodes_per_period}{List of integer vectors, one per node family; total number of unique nodes observed in each time period.}
 
-\item{node_id_dyad}{Integer matrix; zero-based sender and receiver identifier per dyad.}
+\item{node_id_dyad}{Integer matrix; zero-based sender and receiver identifier per dyad. The first column indexes
+nodes of the sender family, and the second column nodes of the receiver family.}
 
-\item{node_id_period}{List of integer vectors; identifiers of the nodes observed in each time period.}
+\item{node_id_period}{List, one element per node family; each element is a list of integer vectors with the
+zero-based identifiers of the nodes observed in each time period (every node of the period once; checked, 
+when there are several periods, before estimation starts).}
 
-\item{mu_b}{Numeric matrix; matrix of prior means for elements in blockmodel matrix.}
+\item{mu_b}{Numeric matrix; matrix of prior means for elements in blockmodel matrix. Receiver blocks along rows.}
 
-\item{var_b}{Numeric matrix; matrix of prior variances for elements in blockmodel matrix.}
+\item{var_b}{Numeric matrix; matrix of prior variances for elements in blockmodel matrix. Receiver blocks along rows.}
 
-\item{mu_beta}{Numeric array; prior means of monadic coefficients (predictors by blocks by HMM states).}
+\item{mu_beta}{List of numeric arrays, one per node family; prior means of monadic coefficients (predictors by blocks by HMM states).}
 
-\item{var_beta}{Numeric array; prior variances of monadic coefficients (predictors by blocks by HMM states).}
+\item{var_beta}{List of numeric arrays, one per node family; prior variances of monadic coefficients (predictors by blocks by HMM states).}
 
 \item{mu_gamma}{Numeric vector; prior means of dyadic coefficients.}
 
 \item{var_gamma}{Numeric vector; prior variances of dyadic coefficients.}
 
-\item{pi_init}{Numeric matrix; matrix of initial mixed-memberships. Nodes along columns.}
+\item{pi_init}{List of numeric matrices, one per node family; matrices of initial mixed-memberships. Nodes along columns.}
 
 \item{kappa_init_t}{Numeric matrix; matrix of initial marginal HMM state probabilities. Time-periods along columns.}
 
-\item{b_init_t}{Numeric matrix; square matrix of initial values of blockmodel.}
+\item{b_init_t}{Numeric matrix; initial values of blockmodel. Receiver blocks along rows.}
 
-\item{beta_init_r}{Numeric array; initial values of monadic coefficients (predictors by blocks by HMM states).}
+\item{beta_init}{List of numeric arrays, one per node family; initial values of monadic coefficients (predictors by blocks by HMM states).}
 
-\item{gamma_init_r}{Numeric vector; vector of initial values of dyadic coefficients.}
+\item{gamma_init}{Numeric vector; vector of initial values of dyadic coefficients.}
 
-\item{control}{List; see the \code{mmsbm.control} argument of \code{\link{mmsbm}}.}
+\item{control}{List; see the \code{mmsbm.control} argument of \code{\link{mmsbm}}. Elements \code{blocks},
+\code{batch_size} and \code{node_est} hold one value per node family.}
 }
 \value{
-Unclassed list with named components; see \code{Value} of \code{\link{mmsbm}}
+Unclassed list with named components; see \code{Value} of \code{\link{mmsbm}}. Node-level components
+        (\code{MixedMembership}, \code{CountMatrix}, \code{TotNodes}, \code{MonadCoef}) are lists with one element per node family.
 }
 \description{
 This is the interface to the C++ fitter for the dynamic mixed-membership
-stochastic blockmodel for network regression.
+stochastic blockmodel for network regression. Unipartite networks have a single family of nodes,
+which act both as senders and as receivers; bipartite networks have two (senders first, receivers second).
+Arguments described as "one per node family" are lists with one or two elements, accordingly.
 }
 \section{Warning}{
 

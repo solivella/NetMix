@@ -15,7 +15,9 @@
 #' @return A \code{ggplot} object. For numeric covariates, densities of the covariate in each latent group. Otherwise, 
 #'         bars with the proportion of the nodes in each level of the covariate that belong to each latent group. 
 #'         
-#' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
+#' @details Requires package \code{ggplot2}.
+#' 
+#' @author Santiago Olivella, Adeline Lo, Tyler Pratt, Kosuke Imai
 #' 
 #' @examples 
 #' library(NetMix)
@@ -32,13 +34,40 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123, 
+#'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2, 
 #'                                            hessian = FALSE))
 #' 
 #' ## Age of the lawyers in each group
 #' ## (strictly requires ggplot2)
-#' \donttest{
-#' covGroup(lazega_mmsbm, cov = "Age")
+#' if(requireNamespace("ggplot2", quietly = TRUE)){
+#'   covGroup(lazega_mmsbm, cov = "Age")
+#' }
+#' 
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers), with the party of each
+#' ## campaign as a predictor of its group memberships
+#' data("elite_bipartite")
+#' campaigns <- data.frame(Campaign = c("Clinton", "Dodd", "Giuliani",
+#'                                      "McCain", "Obama", "Romney"),
+#'                         Party = c("Democratic", "Democratic", "Republican",
+#'                                   "Republican", "Democratic", "Republican"))
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      list(~ 1, ~ Party),
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      nodeID = list(NULL, "Campaign"),
+#'                      data.dyad = elite_bipartite,
+#'                      data.monad = list(NULL, campaigns),
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#' 
+#' ## Composition, by group of campaigns, of the campaigns (family 2)
+#' ## of each party
+#' if(requireNamespace("ggplot2", quietly = TRUE)){
+#'   covGroup(elite_mmsbm, cov = "Party", family = 2)
 #' }
 #' 
 

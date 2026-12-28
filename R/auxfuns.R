@@ -4,37 +4,43 @@
 #' @description  These are various utilities and generic methods used by 
 #' the main package function. 
 #' 
-#' @details These functions are meant for internal use only.
+#' @details These functions are meant for internal use only. In all of them, a network has one family of nodes 
+#' (unipartite networks) or two (bipartite networks: senders, then receivers), and node-level arguments refer to 
+#' the nodes of one family.
 #' 
 #' @param mat Numeric matrix.
 #' @param X Numeric matrix; design matrix of monadic predictors.
 #' @param beta Numeric array; array of coefficients associated with monadic predictors. 
-#'             It of dimensions Nr. Predictors by Nr. of Blocks by Nr. of HMM states.
+#'             It is of dimensions Nr. Predictors by Nr. of Blocks by Nr. of HMM states.
 #' @param alpha_list List of mixed-membership parameter matrices. 
 #' @param kappa Numeric matrix; matrix of marginal HMM state probabilities, with a row per state and a column per node.
 #' @param C_mat Numeric matrix; matrix of posterior counts of block instantiations per node (zeros for nodes without them). 
 #' @param colPalette A function produced by \code{colorRamp}.
 #' @param range The range of values to label the legend.
 #' @param par Vector of parameter values.
-#' @param tot_nodes Integer vector; total number of nodes each node interacts with.
-#' @param c_t Integer matrix; samples from Poisson-Binomial counts of a node instantiating a group.
+#' @param tot_nodes Integer vector; number of times each node takes part in a dyad (as sender or as receiver).
+#' @param c_t Integer matrix; samples from Poisson-Binomial counts of a node instantiating a group (groups along rows, nodes along columns).
 #' @param x_t Numeric matrix; transposed monadic design matrices.
 #' @param s_mat Integer matrix; Samples of HMM states by time period. 
 #' @param t_id Integer vector; for each node, what time-period is it observed in? zero-indexed.
 #' @param mu_beta,var_beta Numeric arrays; prior mean and variances of monadic coefficients.
 #' @param orig Object to be transformed.
 #' @param default Numeric value. Default of the prior parameter to be transformed, given to the predictors that \code{orig} has no value for.
+#' @param default_missing Numeric value. Default of the prior parameter for the indicators of missing values (predictors whose names
+#'                        end in \code{_missing}) that \code{orig} does not name. Defaults to \code{default}.
 #' @param is_array Boolean. Is the object to be transformed an array?
 #' @param des.mat Numeric matrix. Design matrix corresponding to transformed object.
 #' @param nblock Number of groups in model, defaults to \code{NULL}.
 #' @param nstate Number of hidden Markov states in model, defaults to \code{NULL}.
 #' @param x,keep_const Internal arguments for matrix scaling.
-#' @param y,d_id,pi_mat,directed Internal arguments for blockmodel approximation.
+#' @param y,d_id,pi_mat,directed Internal arguments for blockmodel approximation: edge values, matrix with the (zero-based) positions 
+#'                               of the sender and the receiver of each dyad among the columns of \code{pi_mat}, matrix of mixed-memberships 
+#'                               (groups along rows, nodes along columns), and whether the network is directed.
 #' @param soc_mats,dyads,edges,nodes_pp,dyads_pp,n.blocks,periods,ctrl Internal arguments for MM computation.
 #' @param bipartite Boolean. Does the network have two families of nodes (senders and receivers)?
 #' @param fit_period Function of a period index (periods in increasing order of time) and a seed that fits a static model 
 #'                   to that period; used to initialize mixed-memberships of bipartite networks observed over several periods.
-#' @param all_phi,beta_coef,n.sim,n.blk,n.hmm,n.nodes,n.periods,mu.beta,var.beta,est_kappa,t_id_n, Additional internal arguments for covariance estimation.
+#' @param all_phi,beta_coef,n.sim,n.blk,n.hmm,n.nodes,n.periods,mu.beta,var.beta,est_kappa,t_id_n Additional internal arguments for covariance estimation.
 #' @param what Character string; how the parameters or the control at hand are called in messages.
 #' @param ... Numeric vectors; vectors of potentially different length to be cbind-ed.
 #' 
@@ -42,7 +48,20 @@
 #'
 #' @return See individual return section for each function:
 #' \describe{
+#'       \item{approxB}{Matrix of the proportion of ties between every pair of groups implied by the mixed-memberships in \code{pi_mat}, 
+#'                      with the groups of receivers along rows and those of senders along columns.}
+#'       \item{getZ}{Integer matrix with the dimensions of \code{pi_mat}: in every column, a one in the row of the group sampled 
+#'                   with the probabilities in that column of \code{pi_mat}, and zeros elsewhere.}
+#'       \item{alphaLBound}{Value of the negative of the part of the lower bound that depends on the monadic coefficients \code{par} 
+#'                          of one family of nodes, their prior included.}
+#'       \item{alphaGrad}{One-column matrix with the gradient of \code{alphaLBound} with respect to \code{par}.}
 #'       \item{.cbind.fill}{Matrix of \code{cbind}'ed elements in \code{...}, with missing values in each vector filled with \code{NA}.}
+#'       \item{.scaleVars}{Design matrix of the model frame \code{x}, with its predictors centered, and those with more than two 
+#'                         distinct values divided by twice their standard deviation (without the intercept if \code{keep_const = FALSE}); 
+#'                         centers and scales are returned as attributes.}
+#'       \item{.transf_muvar}{Vector (or array, if \code{is_array}) of prior means or variances, with an element for every 
+#'                            predictor in \code{des.mat} (and every group and hidden Markov state).}
+#'       \item{.bar.legend}{Called for its side effect: adds a color legend to the current plot.}
 #'       \item{.transf}{Matrix with transformed mixed-membership vectors along its rows, s.t. no element is equal to 0.0 or 1.0.}
 #'       \item{.compute.alpha}{List of predicted alpha matrices, one element per HMM state.}
 #'       \item{.e.pi}{Matrix of predicted mixed-membership vectors along its rows, with expectation computed over marginal 
@@ -52,6 +71,27 @@
 #'       \item{.vcovBeta}{Approximate variance-covariance matrix of the monadic coefficients of one family of nodes: those in \code{beta_coef},
 #'                        which must be the coefficients of the design matrix \code{X} that the priors refer to.}
 #'     }
+#' 
+#' @examples
+#' library(NetMix)
+#' ## Mixed-memberships of 5 nodes in 2 groups
+#' set.seed(123)
+#' pi_mat <- prop.table(matrix(runif(10), nrow = 2), 2)
+#' ## Sample the group that each node instantiates
+#' getZ(pi_mat)
+#' ## Proportion of ties between groups, given the edges of 4 dyads
+#' ## (nodes are identified by their zero-based position in pi_mat)
+#' d_id <- cbind(c(0, 1, 2, 3), c(1, 2, 3, 4))
+#' approxB(c(1, 0, 1, 1), d_id, pi_mat)
+#' ## Objective of the monadic coefficients, and its gradient, for a model
+#' ## with an intercept only, given the group counts of 3 nodes
+#' c_t <- matrix(c(3, 1, 2, 2, 0, 4), nrow = 2)
+#' alpha_args <- list(par = c(0, 0), tot_nodes = colSums(c_t), c_t = c_t,
+#'                    x_t = matrix(1, 1, 3), s_mat = matrix(1, 1, 1),
+#'                    t_id = rep(0, 3), var_beta = array(5, c(1, 2, 1)),
+#'                    mu_beta = array(0, c(1, 2, 1)))
+#' do.call(alphaLBound, alpha_args)
+#' do.call(alphaGrad, alpha_args)
 #' 
 #' @rdname auxfuns
 .cbind.fill<-function(...){
