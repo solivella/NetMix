@@ -86,13 +86,11 @@
 #'                     and ignored otherwise.}                    
 #'        \item{opt_iter}{Number of maximum iterations of BFGS in global step. Defaults to 10e3.}
 #'        \item{opt_restart}{Boolean. Should BFGS for the monadic and dyadic coefficients start, in every global step, from their initial values rather than 
-#'                           from their current values? Defaults to \code{TRUE} for bipartite networks, and to \code{FALSE} otherwise.}
+#'                           from their current values? Defaults to \code{FALSE}.}
 #'        \item{phi_shuffle}{Boolean. Should the order in which the sender and receiver group indicators of a dyad are updated be chosen at random
-#'                           (for each dyad and iteration), rather than updating the sender's first? Defaults to \code{TRUE} for bipartite networks, 
-#'                           and to \code{FALSE} otherwise. With a random order, estimates vary more from one \code{seed} to another, and the
-#'                           algorithm often fails to converge under the default \code{conv_tol}, even with \code{svi=FALSE}; neither setting 
-#'                           of this parameter and of \code{opt_restart} is best for every network, so compare a few seeds (and both settings) 
-#'                           when estimating bipartite models.}
+#'                           (for each dyad and iteration), rather than updating the sender's first? Defaults to \code{FALSE}. With a random 
+#'                           order, estimates vary more from one \code{seed} to another, and the algorithm often fails to converge under the 
+#'                           default \code{conv_tol}, even with \code{svi=FALSE}.}
 #'        \item{threads}{Number of threads used in the estimation, if the package was compiled with OpenMP support. Defaults to 1.}
 #'        \item{hessian}{Boolean indicating whether the Hessian matrix of regression coefficients should be returned. Defaults to \code{TRUE}.}
 #'        \item{assortative}{Boolean indicating whether blockmodel should be assortative (i.e. stronger connections within groups) or disassortative
@@ -905,8 +903,8 @@ mmsbm <- function(formula.dyad,
                permute = TRUE,
                conv_tol = 1e-3,
                verbose = FALSE,
-               opt_restart = bipartite,
-               phi_shuffle = bipartite,
+               opt_restart = FALSE,
+               phi_shuffle = FALSE,
                beta_init_ols = bipartite,
                b_init_mm = bipartite,
                init_nstarts = c(5, 5),
