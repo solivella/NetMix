@@ -63,6 +63,8 @@ struct Family
   node_in_batch,
   node_batch;
 
+  arma::vec batch_weight;      // N_TIME, weight of a period's batch nodes relative to N_NODE / N_NODE_BATCH
+
   std::vector<int> maskalpha;
 };
 
@@ -150,7 +152,10 @@ private:
 
   const arma::uvec time_id_dyad;
 
-  arma::uvec dyad_in_batch;
+  arma::uvec dyad_in_batch,
+  n_dyads_time;                // dyads per period
+
+  arma::vec dyad_weight;       // N_TIME, weight of a period's batch dyads relative to reweightFactor
 
   std::vector<int> masktheta;
 

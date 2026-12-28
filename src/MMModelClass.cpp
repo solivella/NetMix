@@ -47,8 +47,21 @@ Family::Family(const arma::mat& x_t,
   tot_nodes(N_NODE, arma::fill::zeros),
   node_in_batch(N_NODE, arma::fill::ones),
   node_batch(N_NODE_BATCH, arma::fill::zeros),
+  batch_weight(n_time, arma::fill::ones),
   maskalpha(N_PRED * N_BLK * n_state, 1)
 {
+  //Each period samples its own number of nodes, so the share of nodes
+  //sampled can differ by period: a batch node stands for n_t / b_t nodes
+  //of its period. Kept relative to the overall N_NODE / N_NODE_BATCH,
+  //so that it is exactly one when all periods are sampled at the same rate.
+  if((n_time > 1) && (n_nodes_time.n_elem >= n_time) && (n_nodes_batch.n_elem >= n_time)){
+    const double overall = (1. * N_NODE) / N_NODE_BATCH;
+    for(arma::uword t = 0; t < n_time; ++t){
+      if(n_nodes_batch[t] > 0){
+        batch_weight[t] = ((1. * n_nodes_time[t]) / n_nodes_batch[t]) / overall;
+      }
+    }
+  }
 }
 
 
@@ -167,6 +180,8 @@ MMModel::MMModel(const arma::mat& z_t,
   log_choose(logChoose(trials, y)),
   time_id_dyad(time_id_dyad),
   dyad_in_batch(N_DYAD, arma::fill::ones),
+  n_dyads_time(N_TIME, arma::fill::zeros),
+  dyad_weight(N_TIME, arma::fill::ones),
   masktheta(N_B_PAR + N_DYAD_PRED, 1),
   theta_par(N_B_PAR + N_DYAD_PRED, arma::fill::zeros),
   thetaold(N_B_PAR + N_DYAD_PRED, arma::fill::zeros),
@@ -196,6 +211,12 @@ MMModel::MMModel(const arma::mat& z_t,
   }
   if(time_id_dyad.n_elem < N_DYAD){
     Rcpp::stop("Fewer time identifiers than dyads.");
+  }
+  for(arma::uword d = 0; d < N_DYAD; ++d){
+    if(time_id_dyad[d] >= N_TIME){
+      Rcpp::stop("A dyad refers to a time period that is not in the model.");
+    }
+    n_dyads_time[time_id_dyad[d]]++;
   }
   if((gamma_init.n_elem < N_DYAD_PRED) || (mu_gamma.n_elem < N_DYAD_PRED)
        || (var_gamma.n_elem < N_DYAD_PRED)){
@@ -344,7 +365,10 @@ double MMModel::alphaLB(arma::uword f, bool all)
           res_int += lgammaDiff(alpha_val, fm.e_c_t(g, p));
         }
         res_int += -lgammaDiff(alpha_row, fm.tot_nodes[p]);
-        res += res_int * kappa_t(m, fm.time_id_node[p]);
+        //A batch node stands for the nodes of its period that were not sampled
+        const arma::uword t = fm.time_id_node[p];
+        const double kappa_w = all ? kappa_t(m, t) : kappa_t(m, t) * fm.batch_weight[t];
+        res += res_int * kappa_w;
       }
     }
     //Only the node sum of this state is scaled: neither those of the
@@ -384,13 +408,15 @@ void MMModel::alphaGr(arma::uword f, int N_PAR, double *gr)
             for(arma::uword h = 0; h < fm.N_BLK; ++h){
               alpha_row += fm.alpha(h, p, m);
             }
+            const arma::uword t = fm.time_id_node[p];
+            const double kappa_w = kappa_t(m, t) * fm.batch_weight[t];
             if(alpha_row < LARGE_ALPHA){
               res += (R::digamma(alpha_row) - R::digamma(alpha_row + fm.tot_nodes[p])
                         + R::digamma(fm.alpha(g, p, m) + fm.e_c_t(g, p)) - R::digamma(fm.alpha(g, p, m)))
-                * kappa_t(m, fm.time_id_node[p]) * fm.alpha(g, p, m) * fm.x_t(x, p);
+                * kappa_w * fm.alpha(g, p, m) * fm.x_t(x, p);
             } else {
               res += (digammaDiff(fm.alpha(g, p, m), fm.e_c_t(g, p)) - digammaDiff(alpha_row, fm.tot_nodes[p]))
-                * kappa_t(m, fm.time_id_node[p]) * fm.alpha(g, p, m) * fm.x_t(x, p);
+                * kappa_w * fm.alpha(g, p, m) * fm.x_t(x, p);
             }
           }
         }
@@ -418,7 +444,7 @@ void MMModel::computeAlpha(arma::uword f, bool all)
   for(arma::uword m = 0; m < N_STATE; ++m){
     for(arma::uword p = 0; p < fm.N_NODE; ++p){
       if((fm.node_in_batch[p] == 1) || all){
-        correct_fact = all ? 1.0 : (1. * fm.N_NODE) / fm.N_NODE_BATCH;
+        correct_fact = all ? 1.0 : ((1. * fm.N_NODE) / fm.N_NODE_BATCH) * fm.batch_weight[fm.time_id_node[p]];
         row_sum = 0.0;
         for(arma::uword g = 0; g < fm.N_BLK; ++g){
           linpred = 0.0;
@@ -449,6 +475,8 @@ double MMModel::thetaLB(bool entropy, bool all)
 #pragma omp parallel for reduction(+: res)
   for(arma::uword d = 0; d < N_DYAD; ++d){
     if((dyad_in_batch[d] == 1) || all){
+      //A batch dyad stands for the dyads of its period that were not sampled
+      const double w = all ? 1.0 : dyad_weight[time_id_dyad[d]];
       for(arma::uword g = 0; g < N_BLK_S; ++g){
         if(entropy){
           //x log(x) is zero at x = 0, its limit: hard block assignments
@@ -465,9 +493,9 @@ double MMModel::thetaLB(bool entropy, bool all)
         }
         for(arma::uword h = 0; h < N_BLK_R; ++h){
           res += send_phi(g, d) * rec_phi(h, d)
-            * (y[d] * log(theta(h, g, d))
-                 + (trials[d] - y[d]) * log(1.0 - theta(h, g, d))
-                 + log_choose[d]);
+            * (w * (y[d] * log(theta(h, g, d))
+                      + (trials[d] - y[d]) * log(1.0 - theta(h, g, d))
+                      + log_choose[d]));
         }
       }
       if(entropy){
@@ -517,9 +545,10 @@ void MMModel::thetaGr(int N_PAR, double *gr)
   for(arma::uword d = 0; d < N_DYAD; ++d){
     if(dyad_in_batch[d] == 1){
       res = 0.0;
+      const double w = dyad_weight[time_id_dyad[d]];
       for(arma::uword g = 0; g < N_BLK_S; ++g){
         for(arma::uword h = 0; h < N_BLK_R; ++h){
-          res_local = send_phi(g, d) * rec_phi(h, d) * (y[d] - trials[d] * theta(h, g, d));
+          res_local = send_phi(g, d) * rec_phi(h, d) * (w * (y[d] - trials[d] * theta(h, g, d)));
           res += res_local;
           //Both cells of a shared parameter add to its gradient
           npar = par_ind(h, g);
@@ -991,6 +1020,15 @@ void MMModel::sampleDyads(arma::uword iter)
   }
 
   reweightFactor = (1. * N_DYAD) / arma::sum(dyad_in_batch);
+  //Share of dyads in the batch, by period, relative to the overall share
+  //(exactly one when the shares are equal)
+  arma::uvec n_batch_time(N_TIME, arma::fill::zeros);
+  for(arma::uword d = 0; d < N_DYAD; ++d){
+    n_batch_time[time_id_dyad[d]] += dyad_in_batch[d];
+  }
+  for(arma::uword t = 0; t < N_TIME; ++t){
+    dyad_weight[t] = (n_batch_time[t] > 0) ? ((1. * n_dyads_time[t]) / n_batch_time[t]) / reweightFactor : 1.0;
+  }
   step_size = 1.0 / pow(delay + iter, forget_rate);
 }
 
