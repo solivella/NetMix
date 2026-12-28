@@ -8,7 +8,7 @@
 #' @param formula.dyad A \code{formula} object. The variable in \code{data.dyad} that contains 
 #'     binary edges should be used as a LHS, and any dyadic predictors 
 #'     can be included on the RHS (when no dyadic covariates are available, use \code{y ~ 1}).
-#'     Same syntax as a \code{glm} formula. When \code{trialsID} is given, the LHS is the number of 
+#'     Same syntax as a \code{glm} formula. When \code{trialsID} is given, the LHS is the (whole) number of 
 #'     successes out of the corresponding number of trials. 
 #' @param formula.monad An optional \code{formula} object. LHS is ignored. RHS contains 
 #'     names of nodal atrributes found in \code{data.monad}. When \code{bipartite=TRUE}, a list of
@@ -21,19 +21,21 @@
 #'     the receiver node. For undirected networks, the variable simply contains name of second node 
 #'     in dyad. Cannot contain special charecter "`@`".
 #' @param nodeID Character string. Quoted name of the variable in \code{data.monad} identifying 
-#'     a node in either \code{data.dyad[,senderID]} or \code{data.dyad[,senderID]}. If not \code{NULL},
-#'     every node \code{data.dyad[,senderID]} or \code{data.dyad[,senderID]} must be present in 
+#'     a node in either \code{data.dyad[,senderID]} or \code{data.dyad[,receiverID]}. If not \code{NULL},
+#'     every node in \code{data.dyad[,senderID]} or \code{data.dyad[,receiverID]} must be present in 
 #'     \code{data.monad[,nodeID]}. Cannot contain special charecter "`@`". When \code{bipartite=TRUE},
 #'     a list or vector with two such names: that of the variable identifying senders in the first element of
-#'     \code{data.monad}, and that of the variable identifying receivers in the second one.
+#'     \code{data.monad}, and that of the variable identifying receivers in the second one (a single name is
+#'     used for both).
 #' @param timeID Character string. Quoted name of the variable in both \code{data.dyad} and
 #'     \code{data.monad} indicating the time in which network (and correspding nodal atrributes)
 #'     were observed. The variable itself must be composed of integers. Cannot contain special charecter "`@`".
 #' @param data.dyad Data frame. Sociomatrix in ``long'' (i.e. dyadic) format. Must contain at
 #'    least three variables: the sender identifier (or identifier of the first node in an undirected networks dyad),
 #'    the receiver identifier (or identifier of the second node in an undirected network dyad), and the value
-#'    of the edge between them. Currently, only edges between zero and one (inclusive) are supported, unless
-#'    the number of trials is given in \code{trialsID}.
+#'    of the edge between them. Edge values must lie between zero and one (inclusive), unless
+#'    the number of trials is given in \code{trialsID}; they are then whole numbers of successes, between zero
+#'    and the number of trials.
 #' @param data.monad Data frame. Nodal atributes. Must contain a node identifier matching the names of nodes
 #'    used in the \code{data.dyad} data frame. When \code{bipartite=TRUE}, a list of two data frames, with the
 #'    attributes of senders and of receivers (in that order); either can be \code{NULL} if the corresponding 
@@ -48,15 +50,16 @@
 #' @param bipartite Boolean. Is the network bipartite, so that senders and receivers are two different sets
 #'    of nodes, each with its own latent groups, nodal attributes and coefficients? Defaults to \code{FALSE}.
 #' @param trialsID Optional character string. Quoted name of the variable in \code{data.dyad} with the number of
-#'    (binomial) trials of each dyad, in which case the LHS of \code{formula.dyad} is the number of successes.
-#'    Defaults to \code{NULL}, a single trial per dyad.
-#' @param mmsbm.control A named list of optional algorithm control parameters. In bipartite models, parameters 
-#'     described as set ``per family'' accept either a single value, used for senders and receivers alike, or a list of two values 
-#'     (senders first).
+#'    (binomial) trials of each dyad (whole numbers, at least one), in which case the LHS of \code{formula.dyad} is 
+#'    the number of successes. Defaults to \code{NULL}, a single trial per dyad.
+#' @param mmsbm.control A named list of optional algorithm control parameters; elements with any other name are ignored 
+#'     (with a warning, in bipartite models). In bipartite models, parameters described as set ``per family'' accept either a single 
+#'     value, used for senders and receivers alike, or a list of two values (senders first); those described as given ``per family'' 
+#'     hold values for specific nodes or predictors, and must be a list of two (senders first; \code{NULL} for a family without values).
 #'     \describe{
 #'        \item{seed}{Integer. Seed the RNG. By default, a random seed is generated and returned for reproducibility purposes.}
-#'        \item{spectral}{Boolean. Type of initialization algorithm for mixed-membership vectors in static, unipartite case. If \code{TRUE} (default),
-#'                    use spectral clustering with degree correction; otherwise, use kmeans algorithm.}
+#'        \item{spectral}{Boolean. Type of initialization algorithm for mixed-membership vectors of unipartite networks when \code{init_gibbs=FALSE}. 
+#'                    If \code{TRUE} (default), use spectral clustering with degree correction; otherwise, use kmeans algorithm.}
 #'        \item{init_gibbs}{Boolean. Should a collapsed Gibbs sampler of non-regression mmsbm be used to initialize
 #'                    mixed-membership vectors of unipartite networks, instead of a spectral or simple kmeans initialization?
 #'                    Setting to \code{TRUE} will result in slower initialization and faster model estimation. When \code{TRUE}, results are typically very sensitive to
@@ -66,7 +69,8 @@
 #'        \item{missing}{Means of handling missing data. One of "indicator method" (default) or "listwise deletion".}  
 #'        \item{svi}{Boolean; should stochastic variational inference be used? Defaults to \code{TRUE}.}     
 #'        \item{vi_iter}{Number of maximum iterations in stochastic variational updates. Defaults to 5e2.}
-#'        \item{batch_size}{When \code{svi=TRUE}, proportion of nodes sampled in each local step; set per family. Defaults to 0.05 when \code{svi=TRUE}, and to 1.0 otherwise.}                                 
+#'        \item{batch_size}{When \code{svi=TRUE}, proportion of nodes sampled in each local step (greater than zero, at most one); set per family. 
+#'                          Defaults to 0.05 when \code{svi=TRUE}, and to 1.0 otherwise.}                                 
 #'        \item{forget_rate}{When \code{svi=TRUE}, value between (0.5,1], controlling speed of decay of weight of prior
 #'                            parameter values in global steps. Defaults to 0.75 when \code{svi=TRUE}, and to 0.0 otherwise.}
 #'        \item{delay}{When \code{svi=TRUE}, non-negative value controlling weight of past iterations in global steps. Defaults to 1.0 when \code{svi=TRUE},
@@ -76,16 +80,23 @@
 #'                           from their current values? Defaults to \code{TRUE} for bipartite networks, and to \code{FALSE} otherwise.}
 #'        \item{phi_shuffle}{Boolean. Should the order in which the sender and receiver group indicators of a dyad are updated be chosen at random
 #'                           (for each dyad and iteration), rather than updating the sender's first? Defaults to \code{TRUE} for bipartite networks, 
-#'                           and to \code{FALSE} otherwise.}
+#'                           and to \code{FALSE} otherwise. With a random order, estimates vary more from one \code{seed} to another, and the
+#'                           algorithm often fails to converge under the default \code{conv_tol}, even with \code{svi=FALSE}; neither setting 
+#'                           of this parameter and of \code{opt_restart} is best for every network, so compare a few seeds (and both settings) 
+#'                           when estimating bipartite models.}
 #'        \item{threads}{Number of threads used in the estimation, if the package was compiled with OpenMP support. Defaults to 1.}
-#'        \item{hessian}{Boolean indicating whether the Hessian matrix of regression coefficients should e returned. Defaults to \code{TRUE}.}
+#'        \item{hessian}{Boolean indicating whether the Hessian matrix of regression coefficients should be returned. Defaults to \code{TRUE}.}
 #'        \item{assortative}{Boolean indicating whether blockmodel should be assortative (i.e. stronger connections within groups) or disassortative
-#'                           (i.e. stronger connections between groups). Defaults to \code{TRUE}.}
+#'                           (i.e. stronger connections between groups). Defaults to \code{TRUE}. In bipartite networks, where senders and receivers 
+#'                           have groups of their own, ``within groups'' refers to the pairs formed by the first group of senders and the first group of 
+#'                           receivers, the second group of each, and so on (see \code{mu_block}).}
 #'        \item{mu_block}{Numeric vector with two elements: prior mean of blockmodel's main diagonal elements, and
 #'                    and prior mean of blockmodel's offdiagonal elements. Defaults to \code{c(5.0, -5.0)} if \code{assortative=TRUE} (default)
-#'                    and to \code{c(-5.0, 5.0)} otherwise.}
+#'                    and to \code{c(-5.0, 5.0)} otherwise. In bipartite networks, the main diagonal pairs the g-th group of senders with the 
+#'                    g-th group of receivers; when the two families have different numbers of groups, the groups of the larger family
+#'                    that are left unpaired only have offdiagonal elements.}
 #'        \item{var_block}{Numeric vector with two positive elements: prior variance of blockmodel's main diagonal elements, and
-#'                    and prior variance of blockmodel's offdiagonal elements. Defaults to \code{c(5.0, 5.0)}.}
+#'                    and prior variance of blockmodel's offdiagonal elements (as defined in \code{mu_block}). Defaults to \code{c(5.0, 5.0)}.}
 #'        \item{mu_beta}{Either single numeric value, in which case the same prior mean is applied to all monadic coefficients, or
 #'                       an array that is \code{npredictors} by \code{n.blocks} by \code{n.hmmstates}, where \code{npredictors}
 #'                       is the number of monadic predictors for which a prior mean is being set (prior means need not be set for all)
@@ -104,27 +115,43 @@
 #'                              ten percent of the observed dyads are used if that is a larger number. Defaults to 100.}
 #'        \item{fixed_mm}{Optional character vector, with \code{"nodeID@timeID"} as elements, indicating which mixed-membership vectors
 #'                        should remain constant at their initial values throughout estimation. When only one year is observed, elements should be 
-#'                         \code{"nodeID@1"}. Typically used with \code{mm_init_t}. Set per family (also accepted as \code{fixed_mm1} and \code{fixed_mm2}).}                      
+#'                         \code{"nodeID@1"}. Typically used with \code{mm_init_t}. Given per family (also accepted as \code{fixed_mm1} and \code{fixed_mm2}).}                      
 #'        \item{mm_init_t}{Matrix, \code{n.blocks} by nodes across years. Optional initial values for mixed-membership vectors.
 #'                           Although initial values need not be provided for all nodes, column names must have a \code{nodeID@timeID} format to 
-#'                           avoid ambiguity. When only one year is observed, names should be \code{"nodeID@1"}. Set per family (also accepted as 
-#'                           \code{mm_init_t1} and \code{mm_init_t2}).}
+#'                           avoid ambiguity (columns with other names are ignored). When only one year is observed, names should be \code{"nodeID@1"}. 
+#'                           A matrix without column names must have a column for every node and year in the model, in the order of the 
+#'                           mixed-memberships that are returned. Given per family (also accepted as \code{mm_init_t1} and \code{mm_init_t2}). 
+#'                           In bipartite models columns are matched to nodes by name; in unipartite models, a matrix that covers every node is used 
+#'                           in the order it is given.}
 #'        \item{kappa_init_t}{Matrix, \code{n.hmmstates} by number of years. Optional initial values for variational 
-#'                       parameters for state probabilities. Columns must be named according to unique year values.}
-#'        \item{b_init_t}{Matrix, \code{n.blocks} by \code{n.blocks}. Optional initial values for blockmodel. In bipartite models, groups of receivers
-#'                        along rows and groups of senders along columns (also accepted as \code{block_init_t}).}
-#'        \item{beta_init}{Array, \code{predictors} by \code{n.blocks} by \code{n.hmmstates}. Optional initial values for monadic coefficients,
-#'                         on the scale of the standardized predictors. Set per family (also accepted as \code{beta1_init} and \code{beta2_init}).}
+#'                       parameters for state probabilities. Columns must follow the order in which years first appear in \code{data.dyad}, 
+#'                       and sum to one.}
+#'        \item{b_init_t}{Matrix. Optional initial values for blockmodel, with groups of receivers along rows and groups of senders along 
+#'                        columns: the transpose of the \code{BlockModel} that is returned. \code{n.blocks} by \code{n.blocks}; in bipartite 
+#'                        models, \code{n.blocks[2]} by \code{n.blocks[1]}. Also accepted as \code{block_init_t}.}
+#'        \item{beta_init}{Array, \code{predictors} (including the intercept) by \code{n.blocks} by \code{n.hmmstates}. Optional initial values 
+#'                         for monadic coefficients, on the scale of the standardized predictors. Given per family (also accepted as \code{beta1_init} 
+#'                         and \code{beta2_init}).}
 #'        \item{beta_init_ols}{Boolean. When \code{beta_init} is not given, should initial monadic coefficients be the least-squares coefficients of the 
 #'                             initial mixed-memberships on the (standardized) monadic predictors, rather than draws from their prior? Defaults to \code{TRUE} 
 #'                             for bipartite networks, and to \code{FALSE} otherwise.}
 #'        \item{gamma_init}{Vector. Optional initial values for dyadic coefficients.}
 #'        \item{permute}{Boolean. Should all permutations be tested to realign initial block models in dynamic, unipartite case? If \code{FALSE}, realignment is 
-#'                      done via faster graph matching algorithm, but may not be exact. Defaults to \code{TRUE}.}
+#'                      done via faster graph matching algorithm, but may not be exact. Defaults to \code{TRUE}. (Not used for dynamic, bipartite 
+#'                      networks; see \code{init_nstarts}.)}
 #'        \item{init_nstarts}{Vector of two integers. Bipartite networks observed over several time periods are initialized by fitting a static model to
 #'                            each period, from this many random starts in the first period and in each of the later periods, respectively. In the first period, 
 #'                            the start reaching the highest lower bound is kept; in later periods, that with a blockmodel closest to the first period's. 
-#'                            Defaults to \code{c(5, 5)}.}
+#'                            Groups are then given the same labels in all periods, by matching both the blockmodels of the periods and the 
+#'                            memberships of the nodes that they share. 
+#'                            Each of these fits uses the predictors that vary within its period, with the priors set for them (those of the first 
+#'                            hidden Markov state) and the values of \code{opt_iter}, \code{opt_restart}, \code{phi_shuffle}, \code{beta_init_ols} and 
+#'                            \code{threads}. Defaults to \code{c(5, 5)}.}
+#'        \item{init_svi}{Boolean. Should those initial, period-specific fits use stochastic variational inference, whether or not the model itself does? 
+#'                        If so, they use \code{init_batch_size}, and the values of \code{forget_rate} and \code{delay} if given and valid for
+#'                        \code{svi=TRUE} (the defaults for \code{svi=TRUE} otherwise). Defaults to \code{TRUE}.}
+#'        \item{init_batch_size}{When \code{init_svi=TRUE}, proportion of nodes sampled in each local step of those initial, period-specific fits; set 
+#'                               per family. Defaults to the value of \code{batch_size} used by the model (hence to 1.0 when \code{svi=FALSE}).}
 #'        \item{init_vi_iter}{Maximum number of iterations of each of those initial, period-specific fits. Defaults to 1e4.}
 #'        \item{init_conv_tol}{Convergence tolerance of each of those initial, period-specific fits. Defaults to 1e-3.}
 #'        \item{init_parallel}{Boolean. Should those initial, period-specific fits be run in parallel? Requires package \code{future.apply}, and uses 
@@ -155,20 +182,22 @@
 #'                    \code{n.hmmstates} by years (or whatever time interval networks are observed at).}
 #'       \item{n_states, n_blocks*}{Number of hidden Markov states and of latent groups.}
 #'       \item{LowerBound}{Final LB value}
-#'       \item{LowerBound_full}{Vector of all LB across iterations, useful to check early convergence issues.}              
-#'       \item{niter}{Final number of VI iterations.}
+#'       \item{LowerBound_full}{Vector of LB across iterations (from the second one on), useful to check early convergence issues.}              
+#'       \item{niter}{Number of VI iterations run, plus one.}
 #'       \item{converged}{Convergence indicator; zero indicates failure to converge.}
-#'       \item{NodeIndex}{Order in which nodes are stored in all return objects.}
+#'       \item{NodeIndex}{Matrix with a row per dyad and two columns: the (zero-based) positions of its sender and of its receiver among the columns of 
+#'                        \code{MixedMembership} (for bipartite networks, of \code{MixedMembership1} and \code{MixedMembership2}, respectively).}
 #'       \item{monadic.data, dyadic.data}{Model frames used during estimation (stripped of attributes). For bipartite networks, 
 #'                                        \code{monadic.data} is a list of two model frames.}
 #'       \item{Y}{Vector of edge values.}
 #'       \item{forms}{Values of selected formal arguments used by other methods. For bipartite networks, its elements \code{formula.monad} and
-#'                    \code{nodeID} are lists of two, and \code{n.blocks} has two elements.}
+#'                    \code{nodeID} are lists of two, \code{n.blocks} has two elements, and formulas are stored as they were used in estimation 
+#'                    (with the indicators of missing values added by \code{missing = "indicator method"}) rather than as they were written in the call.}
 #'       \item{seed}{The value of RNG seed used during estimation.}
 #'       \item{call}{Original (unevaluated) function call.}
 #'       \item{bipartite}{Was a bipartite model estimated?}
-#'       \item{init}{For bipartite networks observed over several time periods, a data frame describing the period-specific fits used to
-#'                   initialize the mixed-membership vectors (seed, lower bound, number of iterations and convergence).}
+#'       \item{init}{For bipartite networks observed over several time periods (unless initial mixed-membership vectors were given for every node), a data 
+#'                   frame describing the period-specific fits used to initialize them (seed, lower bound, number of iterations and convergence).}
 #'     }
 #' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
 #' 
@@ -214,7 +243,10 @@ mmsbm <- function(formula.dyad,
   ## Node families: a single one when every node can send and receive ties; senders (1)
   ## and receivers (2) in bipartite networks. Everything node-level is kept in lists
   ## with one element per family.
-  n_fam <- ifelse(bipartite, 2L, 1L)
+  if(!(isTRUE(bipartite) || isFALSE(bipartite))){
+    stop("bipartite must be TRUE or FALSE.")
+  }
+  n_fam <- if(bipartite) 2L else 1L
   fams <- seq_len(n_fam)
   rf <- n_fam                                             # family of receivers
   fam_of_role <- c(1L, rf)                                # family of a dyad's sender, receiver
@@ -229,7 +261,6 @@ mmsbm <- function(formula.dyad,
   }
   formula.monad <- .perFamily(formula.monad, n_fam, "formula.monad")
   data.monad <- .perFamily(data.monad, n_fam, "data.monad")
-  nodeID <- .perFamily(if(length(nodeID) > 1) as.list(nodeID) else nodeID, n_fam, "nodeID")
   K <- rep_len(n.blocks, n_fam)
   if(bipartite && !directed){
     message("Bipartite networks are modeled as directed (senders to receivers); ignoring directed = FALSE.")
@@ -246,13 +277,23 @@ mmsbm <- function(formula.dyad,
   
   stopifnot(identical(class(formula.dyad), "formula"),
             is.data.frame(data.dyad))
+  .checkVars(c(all.vars(formula.dyad[[length(formula.dyad)]]), senderID, receiverID, timeID, trialsID),
+             data.dyad, "data.dyad")
+  if(!all(vapply(data.monad, is.null, TRUE))){
+    stopifnot(!is.null(nodeID))
+  }
+  nodeID <- .perFamily(if(length(nodeID) > 1) as.list(nodeID) else nodeID, n_fam, "nodeID")
   for(f in fams){
     stopifnot(identical(class(formula.monad[[f]]), "formula"))
     if(!is.null(data.monad[[f]])){
-      stopifnot(is.data.frame(data.monad[[f]]),
-                !is.null(nodeID[[f]]))
+      if(!is.data.frame(data.monad[[f]])){
+        stop(.famLabel("data.monad", f, n_fam), " must be a data frame.")
+      }
+      if(is.null(nodeID[[f]])){
+        stop("nodeID does not name the node identifier in ", .famLabel("data.monad", f, n_fam), ".")
+      }
     }
-    if(((length(formula.monad[[f]])>2) || (formula.monad[[f]][2] != "1()")) & is.null(data.monad[[f]])){
+    if(((length(formula.monad[[f]])>2) || (formula.monad[[f]][2] != "1()")) && is.null(data.monad[[f]])){
       stop("Monadic dataset not defined.")
     }
   }
@@ -267,6 +308,13 @@ mmsbm <- function(formula.dyad,
       }
       return(d)
     })
+  }
+  
+  for(f in fams){
+    if(!is.null(data.monad[[f]])){
+      .checkVars(c(all.vars(formula.monad[[f]]), nodeID[[f]], timeID), data.monad[[f]],
+                 .famLabel("data.monad", f, n_fam))
+    }
   }
   
   ## Address missing data 
@@ -311,7 +359,7 @@ mmsbm <- function(formula.dyad,
   periods <- length(ut)
   if(periods > 1){
     ctrl$times <- periods
-    if((n.hmmstates > 1) & is.null(mmsbm.control[["eta"]])){
+    if((n.hmmstates > 1) && is.null(mmsbm.control[["eta"]])){
       ctrl$eta <- periods/n.hmmstates 
     }
   }
@@ -327,7 +375,8 @@ mmsbm <- function(formula.dyad,
     }
   }
   monad <- lapply(fams, function(f){
-    .monadData(formula.monad[[f]], data.monad[[f]], timeID, nodeID[[f]], dntid[,roles[[f]]], ctrl$verbose)
+    .monadData(formula.monad[[f]], data.monad[[f]], timeID, nodeID[[f]], dntid[,roles[[f]]], ctrl$verbose,
+               .famLabel("data.monad", f, n_fam))
   })
   mfm <- lapply(monad, function(x)x$mf)
   ntid <- lapply(monad, function(x)x$id)
@@ -340,13 +389,24 @@ mmsbm <- function(formula.dyad,
   })
   
   Y <- stats::model.response(mfd)
+  if(!(is.numeric(Y) || is.logical(Y))){
+    stop("The left-hand side of formula.dyad must be a numeric variable.")
+  }
   if(is.null(trialsID)){
+    if(any(Y < 0 | Y > 1)){
+      stop("Edge values (the left-hand side of formula.dyad) must lie between zero and one. ",
+           "To model numbers of successes, give the number of trials of every dyad in trialsID.")
+    }
     trials <- rep(1, nrow(mfd))
     Y_prop <- Y
   } else {
     trials <- mfd[["(trialid)"]]
-    if(any(trials < 1) || any(Y < 0) || any(Y > trials)){
-      stop("Edge values must lie between zero and the number of trials in trialsID, which must be at least one.")
+    if(!is.numeric(trials) || any(trials != round(trials)) || any(trials < 1)){
+      stop("The numbers of trials in trialsID ('", trialsID, "') must be whole numbers, and at least one.")
+    }
+    if(any(Y != round(Y)) || any(Y < 0 | Y > trials)){
+      stop("When trialsID is given, edge values (the left-hand side of formula.dyad) are numbers of successes: ",
+           "they must be whole numbers between zero and the number of trials.")
     }
     Y_prop <- Y / trials
   }
@@ -360,10 +420,14 @@ mmsbm <- function(formula.dyad,
   Z_sd <- attr(Z, "scaled:scale")
   
   ## Modify prior means and variances to match transformed model matrix
-  ctrl$mu_gamma <- .transf_muvar(ctrl$mu_gamma, FALSE, FALSE, Z)
-  ctrl$var_gamma <- .transf_muvar(ctrl$var_gamma, TRUE, FALSE, Z)
-  ctrl$mu_beta <- lapply(fams, function(f).transf_muvar(ctrl$mu_beta[[f]], FALSE, TRUE, X[[f]], K[f], n.hmmstates))
-  ctrl$var_beta <- lapply(fams, function(f).transf_muvar(ctrl$var_beta[[f]], TRUE, TRUE, X[[f]], K[f], n.hmmstates))
+  ctrl$mu_gamma <- .transf_muvar(ctrl$mu_gamma, FALSE, FALSE, Z, what = "mu_gamma")
+  ctrl$var_gamma <- .transf_muvar(ctrl$var_gamma, TRUE, FALSE, Z, what = "var_gamma")
+  ctrl$mu_beta <- lapply(fams, function(f){
+    .transf_muvar(ctrl$mu_beta[[f]], FALSE, TRUE, X[[f]], K[f], n.hmmstates, .famLabel("mu_beta", f, n_fam))
+  })
+  ctrl$var_beta <- lapply(fams, function(f){
+    .transf_muvar(ctrl$var_beta[[f]], TRUE, TRUE, X[[f]], K[f], n.hmmstates, .famLabel("var_beta", f, n_fam))
+  })
   ## The blockmodel is handled with receiver blocks along rows, and transposed on return
   mu_block <- array(ctrl[["mu_block"]][2], c(K[rf], K[1]))
   diag(mu_block) <- ctrl[["mu_block"]][1]
@@ -393,8 +457,11 @@ mmsbm <- function(formula.dyad,
   
   ##Initial HMM states
   if(is.null(ctrl[["kappa_init_t"]])){
-    if((periods > 1) & (n.hmmstates > 1)){
-      td_id <- cbind(mfd[,"(tid)"],paste(mfd[,"(sid)"],mfd[,"(rid)"], sep = "->"))
+    if((periods > 1) && (n.hmmstates > 1)){
+      ## cbind() would keep the codes of a factor, not its levels
+      tid <- mfd[,"(tid)"]
+      td_id <- cbind(if(is.factor(tid)) as.character(tid) else tid,
+                     paste(mfd[,"(sid)"],mfd[,"(rid)"], sep = "->"))
       dyad_time <- matrix(NA, periods, length(unique(td_id[,2])),
                           dimnames = list(ut,
                                           unique(td_id[,2])))
@@ -416,6 +483,10 @@ mmsbm <- function(formula.dyad,
       ctrl$kappa_init_t <- t(matrix(1, nrow = periods))
     }
   } else {
+    if(!is.matrix(ctrl$kappa_init_t) || any(dim(ctrl$kappa_init_t) != c(n.hmmstates, periods))){
+      stop("kappa_init_t must be a matrix with a row per hidden Markov state (", n.hmmstates, 
+           ") and a column per time period (", periods, ").")
+    }
     if(isFALSE(all.equal(colSums(ctrl$kappa_init_t), rep(1.0, ncol(ctrl$kappa_init_t)), check.names = FALSE)) || any(ctrl$kappa_init_t < 0.0)){
       stop("Elements in kappa_init_t must be positive, and its columns must sum to one.")
     }
@@ -453,22 +524,55 @@ mmsbm <- function(formula.dyad,
     return(adj_mat)
   }, dyads, edges)
   
-  ## Static model for the i-th period (in increasing order of time) from a given seed, with
-  ## the priors of the full model; initializes bipartite models observed over several periods
+  ## Static model of the i-th period (in increasing order of time) from a given seed; initializes
+  ## bipartite models observed over several periods. Its predictors are the columns of the full
+  ## model's design matrices that vary within the period, and its priors those that the full
+  ## model has for them (in its first hidden Markov state). Anything that the full model accepts
+  ## is thus accepted here, e.g. a factor without some of its levels in a period.
   fit_period <- function(i, seed){
     period <- sort(ut)[i]
-    period_ctrl <- mmsbm.control[names(mmsbm.control) %in% c("mu_block", "var_block", "assortative",
-                                                             "mu_beta", "var_beta", "mu_gamma", "var_gamma",
-                                                             "missing", "opt_iter", "opt_restart", "phi_shuffle",
-                                                             "beta_init_ols", "threads",
-                                                             if(ctrl$svi) c("batch_size", "forget_rate", "delay"))]
-    period_ctrl[c("seed", "svi", "vi_iter", "conv_tol", "hessian", "verbose")] <- 
-      list(seed, TRUE, ctrl$init_vi_iter, ctrl$init_conv_tol, FALSE, FALSE)
-    period_fit <- suppressWarnings(mmsbm(formula.dyad, formula.monad, senderID, receiverID, nodeID, timeID,
-                                         data.dyad[data.dyad[[timeID]] %in% period,,drop = FALSE],
-                                         lapply(data.monad, function(d)d[d[[timeID]] %in% period,,drop = FALSE]),
+    in_dyad <- mfd[["(tid)"]] == period
+    des_dyad <- .periodDesign(Z[in_dyad,,drop = FALSE], "z")
+    des_monad <- lapply(fams, function(f){
+      in_monad <- mfm[[f]][["(tid)"]] == period
+      des <- .periodDesign(X[[f]][in_monad,,drop = FALSE], "x")
+      des$data <- cbind(data.frame(nid = mfm[[f]][["(nid)"]][in_monad]), des$data)
+      return(des)
+    })
+    period_ctrl <- c(ctrl[c("mu_block", "var_block", "assortative", "opt_iter", "opt_restart",
+                            "phi_shuffle", "beta_init_ols", "threads")],
+                     .sviStep(mmsbm.control),
+                     list(seed = seed,
+                          svi = ctrl$init_svi,
+                          batch_size = ctrl$init_batch_size,
+                          vi_iter = ctrl$init_vi_iter,
+                          conv_tol = ctrl$init_conv_tol,
+                          hessian = FALSE,
+                          verbose = FALSE))
+    for(nm in c("mu_beta", "var_beta")){
+      period_ctrl[[nm]] <- lapply(fams, function(f){
+        prior <- ctrl[[nm]][[f]][c("(Intercept)", des_monad[[f]]$cols),,1,drop = FALSE]
+        rownames(prior) <- c("(Intercept)", names(des_monad[[f]]$data)[-1])
+        return(prior)
+      })
+    }
+    if(length(des_dyad$cols) > 0){
+      for(nm in c("mu_gamma", "var_gamma")){
+        period_ctrl[[nm]] <- as.vector(ctrl[[nm]][des_dyad$cols])
+        names(period_ctrl[[nm]]) <- names(des_dyad$data)
+      }
+    }
+    period_fit <- suppressWarnings(mmsbm(as.formula(paste("y ~", des_dyad$rhs)),
+                                         lapply(des_monad, function(x)as.formula(paste("~", x$rhs))),
+                                         senderID = "sid", receiverID = "rid", nodeID = rep(list("nid"), n_fam),
+                                         data.dyad = cbind(data.frame(y = Y[in_dyad],
+                                                                      sid = mfd[["(sid)"]][in_dyad],
+                                                                      rid = mfd[["(rid)"]][in_dyad],
+                                                                      trials = trials[in_dyad]),
+                                                           des_dyad$data),
+                                         data.monad = lapply(des_monad, function(x)x$data),
                                          n.blocks = K, n.hmmstates = 1, directed = directed,
-                                         bipartite = bipartite, trialsID = trialsID,
+                                         bipartite = bipartite, trialsID = if(!is.null(trialsID)) "trials",
                                          mmsbm.control = period_ctrl))
     ## Single-period fits label nodes as "node@1"
     mm <- lapply(fams, function(f){
@@ -485,9 +589,11 @@ mmsbm <- function(formula.dyad,
   }
   
   ## Initialize mm: user-supplied values are used for the nodes they cover
-  mm_user <- ctrl$mm_init_t
+  mm_user <- lapply(fams, function(f){
+    .userMM(ctrl$mm_init_t[[f]], K[f], ntid[[f]], .famLabel("mm_init_t", f, n_fam))
+  })
   mm_given <- vapply(fams, function(f){
-    !is.null(mm_user[[f]]) && all(dntid[,roles[[f]]] %in% colnames(mm_user[[f]]))
+    !is.null(mm_user[[f]]) && all(ntid[[f]] %in% colnames(mm_user[[f]]))
   }, TRUE)
   init_info <- NULL
   if(!all(mm_given)){
@@ -504,15 +610,21 @@ mmsbm <- function(formula.dyad,
         mm_init_t[[f]] <- mm_user[[f]]
       } else if(!is.null(mm_user[[f]])) {
         ## Relabel blocks to agree with the supplied vectors before plugging them in
-        sum_mm <- mm_init_t[[f]][,colnames(mm_user[[f]])]
-        loss.mat <- sum_mm %*% t(mm_user[[f]])
+        known <- intersect(colnames(mm_user[[f]]), ntid[[f]])
+        sum_mm <- mm_init_t[[f]][,known,drop = FALSE]
+        loss.mat <- sum_mm %*% t(mm_user[[f]][,known,drop = FALSE])
         right.perm <- clue::solve_LSAP(t(loss.mat), TRUE)
-        mm_init_t[[f]] <- mm_init_t[[f]][right.perm,]
-        mm_init_t[[f]][,colnames(mm_user[[f]])] <- mm_user[[f]]
+        mm_init_t[[f]] <- mm_init_t[[f]][right.perm,,drop = FALSE]
+        mm_init_t[[f]][,known] <- mm_user[[f]][,known]
       }
     }
   } else {
     mm_init_t <- mm_user
+  }
+  ## Initial values are matched to nodes by name. Those of one-mode networks are still
+  ## taken in the order they come in, as earlier versions of the package did
+  if(bipartite){
+    mm_init_t <- lapply(fams, function(f)mm_init_t[[f]][,ntid[[f]],drop = FALSE])
   }
   
   if(is.null(ctrl[["gamma_init"]])){
@@ -527,12 +639,19 @@ mmsbm <- function(formula.dyad,
     Z <- matrix(0, nrow = nrow(Z), ncol = 1)
   
   if(is.null(ctrl[["b_init_t"]])){
-    ctrl$b_init_t <- array(rnorm(mu_block, mu_block, sqrt(var_block)), dim(mu_block))
+    ctrl$b_init_t <- array(rnorm(length(mu_block), mu_block, sqrt(var_block)), dim(mu_block))
+  } else if(!is.matrix(ctrl$b_init_t) || any(dim(ctrl$b_init_t) != dim(mu_block))){
+    stop("b_init_t must be a matrix with a row per group of receivers (", K[rf], ") and a column per group of senders (",
+         K[1], "): the transpose of the blockmodel that is returned.")
   }
   beta_init <- lapply(fams, function(f){
     if(is.null(ctrl$beta_init[[f]])){
       .initBeta(X[[f]], mm_init_t[[f]], ctrl$mu_beta[[f]], ctrl$var_beta[[f]], ctrl$beta_init_ols)
     } else {
+      if(!identical(dim(ctrl$beta_init[[f]]), dim(ctrl$mu_beta[[f]]))){
+        stop(.famLabel("beta_init", f, n_fam), " must be an array with a row per monadic predictor, intercept included (",
+             ncol(X[[f]]), "), a column per group (", K[f], ") and a slice per hidden Markov state (", n.hmmstates, ").")
+      }
       ctrl$beta_init[[f]]
     }
   })
@@ -591,8 +710,10 @@ mmsbm <- function(formula.dyad,
     .transfBeta(fit[["MonadCoef"]][[f]], n.hmmstates, X_mean[[f]], X_sd[[f]], K[f], colnames(X[[f]]))
   })
   
-  ## Add other names
-  colnames(fit[["Kappa"]]) <- unique(mfm[[1]][,"(tid)"])
+  ## Add other names. Columns of Kappa follow the order in which periods first appear in
+  ## the dyadic data. Those of one-mode models are still named after the order of periods
+  ## in the monadic data, as earlier versions of the package did
+  colnames(fit[["Kappa"]]) <- if(bipartite) ut else unique(mfm[[1]][,"(tid)"])
   block_names <- lapply(fams, function(f)paste(if(bipartite) paste(f, "Group") else "Group", 1:K[f]))
   dimnames(fit[["BlockModel"]]) <- block_names[fam_of_role]
   dimnames(fit[["TransitionKernel"]]) <- replicate(2,paste("State",1:n.hmmstates), simplify = FALSE)
@@ -651,7 +772,10 @@ mmsbm <- function(formula.dyad,
   ## Include node id's
   fit$NodeIndex <- nt_id
   
-  ## Include a few formals needed by other methods
+  ## Include a few formals needed by other methods. Formulas of two-mode models are stored
+  ## as they were used: formula objects, with the indicators of missing values added to
+  ## them. Those of one-mode models are still stored as they were written in the call, as
+  ## earlier versions of the package did
   fit$forms <- list(directed = directed,
                     senderID = senderID,
                     receiverID = receiverID,
@@ -660,7 +784,7 @@ mmsbm <- function(formula.dyad,
                     t_id_d = t_id_d,
                     n.blocks = one_or_all(K),
                     hessian = ctrl$hessian,
-                    formula.dyad = formulas[[1]],
+                    formula.dyad = if(bipartite) formula.dyad else formulas[[1]],
                     formula.monad = if(bipartite) formula.monad else formulas[[2]])
   fit$forms$trialsID <- trialsID
   
@@ -682,14 +806,14 @@ mmsbm <- function(formula.dyad,
 
 
 ## Control list of mmsbm(): defaults, user values, and checks. Controls that can differ
-## between families of nodes (`mu_beta`, `var_beta`, `batch_size`, `mm_init_t`, `beta_init`,
-## `fixed_mm`) are returned as lists with one element per family.
+## between families of nodes (`mu_beta`, `var_beta`, `batch_size`, `init_batch_size`,
+## `mm_init_t`, `beta_init`, `fixed_mm`) are returned as lists with one element per family.
 .mmsbmControl <- function(mmsbm.control, n.blocks, n.hmmstates, directed, bipartite){
   n_fam <- length(n.blocks)
   ctrl <- list(seed = sample(500, 1),
                svi = TRUE,
                spectral = TRUE,
-               init_gibbs = ifelse(n.hmmstates > 1, TRUE, FALSE),
+               init_gibbs = n.hmmstates > 1,
                threads = 1,
                alpha = 1.0,
                forget_rate = 0.75,
@@ -718,26 +842,43 @@ mmsbm <- function(formula.dyad,
                init_nstarts = c(5, 5),
                init_vi_iter = 1e4,
                init_conv_tol = 1e-3,
+               init_svi = TRUE,
                init_parallel = FALSE)
+  ## Controls without a default value
+  optional <- c("init_batch_size", "fixed_mm", "mm_init_t", "kappa_init_t", "b_init_t", "beta_init", "gamma_init")
   
-  ## Names used by earlier bipartite versions of the package
-  if("block_init_t" %in% names(mmsbm.control)){
-    mmsbm.control[["b_init_t"]] <- mmsbm.control[["block_init_t"]]
-    mmsbm.control[["block_init_t"]] <- NULL
-  }
-  fam_alias <- list(mm_init_t = c("mm_init_t1", "mm_init_t2"),
-                    beta_init = c("beta1_init", "beta2_init"),
-                    fixed_mm = c("fixed_mm1", "fixed_mm2"))
-  for(nm in names(fam_alias)){
-    alias <- fam_alias[[nm]]
-    if(any(alias %in% names(mmsbm.control))){
-      if((nm %in% names(mmsbm.control)) || (alias[2] %in% names(mmsbm.control) && (n_fam == 1))){
-        stop("Control '", nm, "' is given more than once, or for a family of nodes that the model does not have.")
+  ## Names used by earlier bipartite versions of the package: one for the blockmodel,
+  ## one per family of nodes for node-level controls
+  alias <- list(b_init_t = "block_init_t",
+                mm_init_t = c("mm_init_t1", "mm_init_t2"),
+                beta_init = c("beta1_init", "beta2_init"),
+                fixed_mm = c("fixed_mm1", "fixed_mm2"))
+  for(nm in names(alias)){
+    old <- alias[[nm]]
+    if(any(old %in% names(mmsbm.control))){
+      per_family <- length(old) > 1
+      if(nm %in% names(mmsbm.control)){
+        stop("Control '", nm, "' is given more than once: also as '", 
+             paste(intersect(old, names(mmsbm.control)), collapse = "', '"), "'.")
       }
-      mmsbm.control[[nm]] <- lapply(alias[seq_len(n_fam)], function(x)mmsbm.control[[x]])
-      mmsbm.control[alias] <- NULL
+      if(per_family && (n_fam == 1) && (old[2] %in% names(mmsbm.control))){
+        stop("Control '", old[2], "' is for the receivers of a bipartite network, a family of nodes that the model does not have.")
+      }
+      mmsbm.control[[nm]] <- if(per_family){
+        lapply(old[seq_len(n_fam)], function(x)mmsbm.control[[x]])
+      } else {
+        mmsbm.control[[old]]
+      }
+      mmsbm.control[old] <- NULL
     }
   }
+  ## Anything else is ignored. One-mode models still do so silently, as earlier versions
+  ## of the package did
+  unknown <- setdiff(names(mmsbm.control), c(names(ctrl), optional, ""))
+  if(bipartite && (length(unknown) > 0)){
+    warning("Ignoring elements of mmsbm.control that are not control parameters: ", paste(unknown, collapse = ", "), ".")
+  }
+  mmsbm.control[unknown] <- NULL
   ctrl[names(mmsbm.control)] <- mmsbm.control
   
   ## Model dimensions are not user controls
@@ -765,12 +906,61 @@ mmsbm <- function(formula.dyad,
     ctrl$forget_rate <- 0.0
     ctrl$batch_size <- 1.0
   }
-  
-  if(!is.list(ctrl$batch_size) && (length(ctrl$batch_size) == n_fam)){
-    ctrl$batch_size <- as.list(ctrl$batch_size)
+  if(is.null(ctrl$init_batch_size)){
+    ctrl$init_batch_size <- ctrl$batch_size
   }
-  for(nm in c("mu_beta", "var_beta", "batch_size", "mm_init_t", "beta_init", "fixed_mm")){
+  
+  ## Controls set per family: values that can be shared by all families, and
+  ## values that describe the nodes or the predictors of one of them
+  for(nm in c("batch_size", "init_batch_size")){
+    if(!is.list(ctrl[[nm]]) && (length(ctrl[[nm]]) == n_fam)){
+      ctrl[[nm]] <- as.list(ctrl[[nm]])
+    }
+  }
+  for(nm in c("mu_beta", "var_beta", "batch_size", "init_batch_size")){
     ctrl[nm] <- list(.perFamily(ctrl[[nm]], n_fam, nm))
   }
+  for(nm in c("mm_init_t", "beta_init", "fixed_mm")){
+    ctrl[nm] <- list(.perFamily(ctrl[[nm]], n_fam, nm, recycle = FALSE))
+  }
+  ## `init_batch_size` is checked by the initializer that uses it
+  .checkBatchSize(ctrl$batch_size, "batch_size")
   return(ctrl)
+}
+
+## Checks the proportions of nodes sampled in each local step of stochastic VI (list, one
+## element per family of nodes; `what` is how they are called in messages). One-mode models
+## still take what earlier versions of the package did: zero (a single node is then sampled),
+## and several values (the largest is then used).
+.checkBatchSize <- function(sizes, what){
+  n_fam <- length(sizes)
+  for(f in seq_len(n_fam)){
+    size <- sizes[[f]]
+    valid <- is.numeric(size) && (length(size) > 0L) && !anyNA(size) && all(size <= 1.0) &&
+      (if(n_fam == 1L) all(size >= 0.0) else (length(size) == 1L) && (size > 0.0))
+    if(!valid){
+      stop(.famLabel(what, f, n_fam), " must be a single proportion of nodes, greater than zero and at most one.")
+    }
+  }
+}
+
+## Step sizes of stochastic VI among the user's controls, if they are valid for it. The
+## period-specific fits that initialize dynamic bipartite models use them; these can be
+## stochastic when the model is not, in which case the user's values have not been checked.
+.sviStep <- function(mmsbm.control){
+  valid <- function(x, in_range){
+    is.numeric(x) && (length(x) == 1L) && isTRUE(in_range(x))
+  }
+  ok <- c(forget_rate = valid(mmsbm.control[["forget_rate"]], function(x)(x > 0.5) && (x <= 1.0)),
+          delay = valid(mmsbm.control[["delay"]], function(x)x >= 0.0))
+  mmsbm.control[names(ok)[ok]]
+}
+
+## Stops if any of the variables `vars` is not a column of the data frame `dat` (`what` is
+## how the data are called in the message)
+.checkVars <- function(vars, dat, what){
+  unknown <- setdiff(vars, names(dat))
+  if(length(unknown) > 0){
+    stop("Variable", if(length(unknown) > 1) "s", " not found in ", what, ": ", paste(unknown, collapse = ", "), ".")
+  }
 }

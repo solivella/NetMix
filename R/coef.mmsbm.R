@@ -3,11 +3,14 @@
 #' 
 #'
 #' @param object An object of class \code{mmsbm}, a result of a call to \code{mmsbm}
-#' @param param Character string, which set of parameters should the vcov be extracted for? One
-#'              of \code{"MonadCoef"}, \code{"DyadCoef"} or \code{"All"} (the default).  
+#' @param param Character string, which set of coefficients should be extracted? One
+#'              of \code{"MonadCoef"}, \code{"DyadCoef"} or \code{"All"} (the default). For bipartite models, 
+#'              the monadic coefficients of the two families of nodes are called \code{"MonadCoef1"} (senders)
+#'              and \code{"MonadCoef2"} (receivers) instead of \code{"MonadCoef"}.
 #' @param ... Currently ignored
-#' @return For \code{param="DyadCoef"}, a numeric vector. For \code{param="MonadCoef"}, an array
-#'         with HMM states along the third dimension. For \code{param="All"}, named list of individual return components.   
+#' @return For \code{param="DyadCoef"}, a numeric vector. For \code{param="MonadCoef"} (or \code{"MonadCoef1"}, 
+#'         \code{"MonadCoef2"}), an array with HMM states along the third dimension. For \code{param="All"}, 
+#'         named list of individual return components.   
 #'
 #' @method coef mmsbm
 #' 
@@ -39,9 +42,7 @@ coef.mmsbm <- function(object,
                        param = "All",
                        ...)
 {
-  switch(param,
-         MonadCoef = object$MonadCoef,
-         DyadCoef = object$DyadCoef,
-         All = list(MonadCoef = object$MonadCoef,
-                    DyadCoef = object$DyadCoef))
+  .pickParam(c(.famList(object, "MonadCoef"),
+               list(DyadCoef = object$DyadCoef)),
+             param)
 }

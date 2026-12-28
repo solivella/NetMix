@@ -18,8 +18,8 @@
 #' @param beta Numeric array; array of coefficients associated with monadic predictors. 
 #'             It of dimensions Nr. Predictors by Nr. of Blocks by Nr. of HMM states.
 #' @param alpha_list List of mixed-membership parameter matrices. 
-#' @param kappa Numeric matrix; matrix of marginal HMM state probabilities.
-#' @param C_mat Numeric matrix; matrix of posterior counts of block instantiations per node. 
+#' @param kappa Numeric matrix; matrix of marginal HMM state probabilities, with a row per state and a column per node.
+#' @param C_mat Numeric matrix; matrix of posterior counts of block instantiations per node (zeros for nodes without them). 
 #' @param colPalette A function produced by \code{colorRamp}.
 #' @param range The range of values to label the legend.
 #' @param par Vector of parameter values.
@@ -35,12 +35,13 @@
 #' @param des.mat Numeric matrix. Design matrix corresponding to transformed object.
 #' @param nblock Number of groups in model, defaults to \code{NULL}.
 #' @param nstate Number of hidden Markov states in model, defaults to \code{NULL}.
+#' @param what Character string; name of the control parameter that holds \code{orig}, used in messages.
 #' @param x,keep_const Internal arguments for matrix scaling.
 #' @param y,d_id,pi_mat,directed Internal arguments for blockmodel approximation.
 #' @param soc_mats,dyads,edges,nodes_pp,dyads_pp,n.blocks,periods,ctrl Internal arguments for MM computation.
 #' @param bipartite Boolean. Does the network have two families of nodes (senders and receivers)?
-#' @param fit_period Function of a period index and a seed that fits a static model to that period; used to 
-#'                   initialize mixed-memberships of bipartite networks observed over several periods.
+#' @param fit_period Function of a period index (periods in increasing order of time) and a seed that fits a static model 
+#'                   to that period; used to initialize mixed-memberships of bipartite networks observed over several periods.
 #' @param all_phi,beta_coef,n.sim,n.blk,n.hmm,n.nodes,n.periods,mu.beta,var.beta,est_kappa,t_id_n, Additional internal arguments for covariance estimation.
 #' @param ... Numeric vectors; vectors of potentially different length to be cbind-ed.
 #' 
@@ -50,12 +51,13 @@
 #' \describe{
 #'       \item{.cbind.fill}{Matrix of \code{cbind}'ed elements in \code{...}, with missing values in each vector filled with \code{NA}.}
 #'       \item{.mpower}{Matrix; the result of raising \code{mat} to the \code{p} power.}
-#'       \item{.findPerm}{List of permuted blockmodel matrices.}
+#'       \item{.findPerm}{List of permutation matrices, one per element of \code{block_list}, that align each blockmodel with the target.}
 #'       \item{.transf}{Matrix with transformed mixed-membership vectors along its rows, s.t. no element is equal to 0.0 or 1.0.}
 #'       \item{.compute.alpha}{List of predicted alpha matrices, one element per HMM state.}
 #'       \item{.e.pi}{Matrix of predicted mixed-membership vectors along its rows, with expectation computed over marginal 
 #'                     distribution over HMM states for each time period.}
-#'       \item{.initPi}{List of matrices of initial mixed-membership vectors (blocks along rows), one per family of nodes.}
+#'       \item{.initPi}{List of matrices of initial mixed-membership vectors (blocks along rows, a column named \code{node@time} per node 
+#'                      and time period), one per family of nodes.}
 #'       \item{.vcovBeta}{Approximate variance-covariance matrix of the monadic coefficients of one family of nodes.}
 #'     }
 #' 
@@ -95,7 +97,7 @@
 }
 
 #' @rdname auxfuns
-.transf_muvar <- function(orig, is_var, is_array, des.mat, nblock=NULL, nstate=NULL){
+.transf_muvar <- function(orig, is_var, is_array, des.mat, nblock=NULL, nstate=NULL, what="prior"){
   if(is_array){
     tmp <- array(ifelse(is_var, 1.0, 0.0), c(ncol(des.mat), nblock, nstate))
     rownames(tmp) <- colnames(des.mat)
@@ -104,6 +106,11 @@
     names(tmp) <- colnames(des.mat)
   }
   if(length(orig) > 1){
+    unknown <- setdiff(if(is_array) rownames(orig) else names(orig), colnames(des.mat))
+    if(length(unknown) > 0){
+      stop("'", what, "' is named after predictors that are not in the model: ", paste(unknown, collapse = ", "),
+           ". Predictors in the model: ", paste(colnames(des.mat), collapse = ", "), ".")
+    }
     if(is_array){
       tmp[rownames(orig),,] <- orig
     } else {
@@ -295,22 +302,13 @@
 
 
 #' @rdname auxfuns
-.e.pi <- function(alpha_list, kappa, C_mat = NULL){
-  if(is.null(C_mat)){
-    pi_l <- alpha_list
-  } else {
-    pi_l <- lapply(alpha_list, function(x) x + t(C_mat))
-  }
-  if(is.null(dim(kappa))){
-    return(proportions(pi_l[[1]], 2))
-  } else {
-    n_states <- nrow(kappa)
-    pi.states <- lapply(1:n_states,
-                        function(m){
-                          pi_l[[m]] * rep(kappa[m,], each=nrow(pi_l[[m]])) 
-                        })
-    return(proportions(Reduce("+", pi.states), 2))
-  }
+.e.pi <- function(alpha_list, kappa, C_mat){
+  pi.states <- lapply(seq_len(nrow(kappa)),
+                      function(m){
+                        pi_m <- alpha_list[[m]] + t(C_mat)
+                        pi_m * rep(kappa[m,], each=nrow(pi_m)) 
+                      })
+  return(proportions(Reduce("+", pi.states), 2))
 }
 
 
@@ -335,8 +333,8 @@
 
 .checkFam <- function(x, f){
   if(!(length(f) == 1L && f %in% seq_len(.nfam(x)))){
-    stop("Model has ", .nfam(x), " node famil", ifelse(.nfam(x) == 1L, "y", "ies"), 
-         "; 'f' must be a single value in 1:", .nfam(x), ".")
+    stop("Model has ", .nfam(x), " node famil", 
+         ifelse(.nfam(x) == 1L, "y; 'family' can only be 1.", "ies; 'family' must be 1 (senders) or 2 (receivers)."))
   }
 }
 
@@ -355,9 +353,23 @@
 ## Monadic formula of family `f`, as a formula object (NULL if the model has none)
 .famform <- function(x, f = 1){
   .checkFam(x, f)
-  form <- if(.nfam(x) == 1L) x$forms$formula.monad else x$forms$formula.monad[[f]]
-  if(!is.null(form) && !inherits(form, "formula")) form <- stats::as.formula(eval(form))
-  form
+  .storedFormula(if(.nfam(x) == 1L) x$forms$formula.monad else x$forms$formula.monad[[f]])
+}
+
+## Dyadic formula of the model, as a formula object
+.dyadform <- function(x){
+  .storedFormula(x$forms$formula.dyad)
+}
+
+## Formula kept in a fitted object, as a formula object. One-mode models keep their formulas
+## as they were written in the call to mmsbm(): one that was given through a variable is
+## looked up from the global environment, where no variable of the functions that need the
+## formula can mask it.
+.storedFormula <- function(form){
+  if(is.null(form) || inherits(form, "formula")){
+    return(form)
+  }
+  stats::as.formula(eval(form, globalenv()))
 }
 
 ## Name of the node identifier in the monadic data of family `f`
@@ -367,15 +379,26 @@
 }
 
 ## Value of a per-family argument or control as a list with one element per family: a list
-## is taken to hold one element per family, anything else is used for every family.
-.perFamily <- function(x, n_fam, what){
+## is taken to hold one element per family, anything else is used for every family. Values
+## that describe the nodes or the predictors of one family (`recycle = FALSE`) cannot be
+## shared, and must come as a list when there are several families.
+.perFamily <- function(x, n_fam, what, recycle = TRUE){
   if(is.list(x) && !is.data.frame(x)){
     if(length(x) != n_fam){
-      stop("'", what, "' must be a single value or a list with one element per family of nodes (", n_fam, ").")
+      stop("'", what, "' must be ", if(recycle) "a single value or ", "a list with one element per family of nodes (", n_fam, ").")
     }
     return(x)
   }
+  if(!recycle && !is.null(x) && (n_fam > 1L)){
+    stop("'", what, "' must be a list with one element per family of nodes (senders, then receivers; NULL for a family ",
+         "without values): its values are specific to a family.")
+  }
   rep(list(x), n_fam)
+}
+
+## Name, in messages, of the element of a per-family argument or control that belongs to family `f`
+.famLabel <- function(what, f, n_fam){
+  if(n_fam == 1L) what else paste0(what, "[[", f, "]]")
 }
 
 ## Per-family results under the names used in fitted objects: unsuffixed when there is
@@ -442,23 +465,23 @@
 }
 
 ## Model frame of the nodes of one family, restricted to the node-periods found in the dyadic
-## data (`dntid`), and its "node@time" identifiers.
-.monadData <- function(form, dat, timeID, nodeID, dntid, verbose){
+## data (`dntid`), and its "node@time" identifiers. `what` is how the data are called in messages.
+.monadData <- function(form, dat, timeID, nodeID, dntid, verbose, what = "data.monad"){
   mfm <- do.call(model.frame, list(formula = form,
                                    data = dat,
                                    drop.unused.levels = TRUE,
                                    tid = as.name(timeID),
                                    nid = as.name(nodeID)))
   if(anyDuplicated(mfm[,c("(tid)","(nid)")])){
-    stop("timeID and nodeID do not uniquely identify observations in data.monad.")
+    stop("timeID and nodeID do not uniquely identify observations in ", what, ".")
   }
   ntid <- do.call(paste, c(mfm[c("(nid)","(tid)")], sep="@"))
   if(!all(dntid %in% ntid))
-    stop("Nodes in data.dyad missing from data.monad. Are node and time identifiers identical in data.dyad and data.monad?")
+    stop("Nodes in data.dyad missing from ", what, ". Are node and time identifiers identical in data.dyad and ", what, "?")
   match_ids <- ntid %in% dntid
   if(any(!match_ids)){
     if(verbose){
-      cat("\tSome nodes in data.monad not present in data.dyad; dropping them.\n")
+      cat("\tSome nodes in ", what, " not present in data.dyad; dropping them.\n", sep = "")
     }
     mfm <- mfm[match_ids, ]
     ntid <- do.call(paste, c(mfm[c("(nid)","(tid)")], sep="@"))
@@ -486,6 +509,8 @@
                 coefs = coefs,
                 sd_vec = sd_vec,
                 mean_vec = mean_vec)
+  ## vapply() returns a plain vector for a single predictor and a single block
+  res <- array(res, c(length(pred_names), n.blk, n.hmm))
   rownames(res) <- pred_names
   colnames(res) <- paste("Group",1:n.blk)
   return(res)
@@ -510,6 +535,7 @@
     lambda_vec <- c(c(var_block[lower.tri(var_block, TRUE)]), var_gamma)
     mod_gamma <- c(c(block_model[lower.tri(block_model, TRUE)]), dyad_coef)
   } 
+  group_par <- unique(c(group_mat))
   Z_d <- t(Z)
   has_pred <- any(Z_d!=0)
   hessTheta_list <- mapply(
@@ -527,14 +553,16 @@
       if(tries >= 100){
         stop("Bad sample for dyadic vcov computation; too little variation in dyadic covariates.")
       }
-      group_vec <- model.matrix(~factor(diag(t(send_samp[, samp_ind]) %*% group_mat %*% rec_samp[,samp_ind]), levels = unique(c(group_mat)))-1)
-      mod_Z <- group_vec
+      ## Indicators of the blockmodel parameter behind each sampled dyad, from the blocks
+      ## its sender and its receiver were drawn in
+      blocks <- lapply(list(send_samp, rec_samp), function(x)c(seq_len(nrow(x)) %*% x[, samp_ind, drop = FALSE]))
+      mod_Z <- outer(group_mat[do.call(cbind, blocks)], group_par, "==") * 1
       if(has_pred){
         mod_Z <- cbind(mod_Z, t(Z_d[,samp_ind, drop=FALSE]))
       }
       s_eta <- plogis(mod_Z %*% mod_gamma)
       D_mat <- diag(c(trials[samp_ind]*s_eta*(1-s_eta)))
-      hess_tmp <- ((t(mod_Z) %*% D_mat %*% mod_Z) - diag(1/lambda_vec))*(ncol(Z_d)/n_samp)
+      hess_tmp <- ((t(mod_Z) %*% D_mat %*% mod_Z) - diag(1/lambda_vec, length(lambda_vec)))*(ncol(Z_d)/n_samp)
       vc_tmp <- Matrix::forceSymmetric(solve(hess_tmp)) 
       ev <- eigen(vc_tmp)$value
       if(any(ev<0)){
@@ -547,7 +575,7 @@
     SIMPLIFY = FALSE)
   vcovTheta <- Reduce("+", hessTheta_list)/n.sim
   
-  n_b_par <- length(unique(c(group_mat)))
+  n_b_par <- length(group_par)
   res <- list(blockmodel = vcovTheta[1:n_b_par, 1:n_b_par, drop = FALSE],
               dyad = NULL)
   bm_names <- outer(rownames(block_model), colnames(block_model), paste, sep=":")
@@ -559,4 +587,259 @@
     colnames(res$dyad) <- rownames(res$dyad) <- names(dyad_coef)
   }
   return(res)
+}
+
+## ---------------------------------------------------------------------------------------------
+## Data behind predictions and simulations (shared by predict(), simulate(), and gof())
+## ---------------------------------------------------------------------------------------------
+## Each of these takes either the data stored in the fitted object, or new data named as the
+## data given to mmsbm(). Monadic data are handled one family of nodes at a time.
+
+## New monadic data as a list with one element (possibly NULL) per family of nodes
+.newMonad <- function(object, new.data.monad){
+  n_fam <- .nfam(object)
+  if(is.null(new.data.monad)){
+    return(vector("list", n_fam))
+  }
+  if(is.data.frame(new.data.monad)){
+    if(n_fam > 1L){
+      stop("'new.data.monad' must be a list with one data frame (or NULL) per family of nodes.")
+    }
+    return(list(new.data.monad))
+  }
+  if(!(is.list(new.data.monad) && (length(new.data.monad) == n_fam))){
+    stop("'new.data.monad' must be a data frame or, for bipartite networks, a list with one data frame (or NULL) per family of nodes.")
+  }
+  new.data.monad
+}
+
+## Name of the column holding time periods in new data, added if need be: data for a model
+## of a single period need no time variable, and may be a copy of a stored model frame.
+.newTime <- function(object, dat){
+  static <- ncol(object$Kappa) == 1L
+  tid <- object$forms$timeID
+  if(!static && !is.null(tid) && (tid %in% colnames(dat))){
+    return(list(data = dat, tid = tid))
+  }
+  if(!("(tid)" %in% colnames(dat))){
+    if(!static){
+      stop("Dynamic model estimated, but no timeID provided in new data.")
+    }
+    dat[["(tid)"]] <- rep(colnames(object$Kappa), nrow(dat))
+  }
+  list(data = dat, tid = "(tid)")
+}
+
+## Name of an identifier in new data: the one used to estimate the model or, in data
+## laid out as a stored model frame, the name it has there
+.newID <- function(dat, id, mf_id){
+  if(!is.null(id) && (id %in% colnames(dat))) id else mf_id
+}
+
+## Formula with the indicators of missing values that the model estimated coefficients for
+.withMissing <- function(form, coef_names){
+  miss <- grep("missing", coef_names, value = TRUE)
+  if(length(miss) > 0){
+    form <- update(form, paste(c("~ .", miss), collapse = " + "))
+  }
+  form
+}
+
+## New data handled as the data used in estimation were by the "indicator method" for
+## missing values: for every indicator `<variable>_missing` that the model has a coefficient
+## for (`coef_names`) and the data lack, the indicator is added and the missing values of the
+## variable are set to zero.
+.missIndicators <- function(dat, coef_names){
+  for(ind in grep("_missing$", coef_names, value = TRUE)){
+    v <- sub("_missing$", "", ind)
+    if(!(ind %in% colnames(dat)) && (v %in% colnames(dat))){
+      miss <- is.na(dat[[v]])
+      dat[[ind]] <- as.numeric(miss)
+      if(!(is.numeric(dat[[v]]) || is.logical(dat[[v]]))){
+        dat[[v]] <- as.character(dat[[v]])
+      }
+      dat[[v]][miss] <- 0
+    }
+  }
+  dat
+}
+
+## Design matrix of the predictors in `form`, with the columns `coef_names`. `dat` holds
+## either the variables in the formula or, as the model frames stored in fitted objects do,
+## its evaluated terms (e.g. a column named "log(x)"). Categorical predictors are given the
+## levels they have in `stored`, the model frame used in estimation, so that `dat` need not
+## include all of them. Missing values are handled as they were in estimation if the model
+## has indicators for them; otherwise rows with missing values are kept, with missing
+## values: rows of the result match those of `dat`.
+.designMatrix <- function(form, dat, stored, coef_names, what){
+  dat <- .missIndicators(dat, coef_names)
+  tt <- stats::delete.response(terms(form))
+  term_vars <- vapply(as.list(attr(tt, "variables"))[-1L],
+                      function(x){
+                        paste(deparse(x, width.cutoff = 500L,
+                                      backtick = !is.symbol(x) && is.language(x)), collapse = " ")
+                      },
+                      "")
+  if(all(term_vars %in% colnames(dat))){
+    mf <- dat[,term_vars, drop = FALSE]
+  } else {
+    mf <- model.frame(tt, dat, na.action = stats::na.pass)
+  }
+  for(v in intersect(term_vars, colnames(stored))){
+    if(is.factor(stored[[v]]) || is.character(stored[[v]])){
+      lev <- levels(as.factor(stored[[v]]))
+      unknown <- setdiff(as.character(mf[[v]]), c(lev, NA))
+      if(length(unknown) > 0){
+        stop("Values of ", v, " in the ", what, " data that were not in the data used to estimate the model: ",
+             paste(unknown, collapse = ", "), ".")
+      }
+      mf[[v]] <- factor(mf[[v]], levels = lev)
+    }
+  }
+  attr(mf, "terms") <- tt
+  X <- model.matrix(tt, mf)
+  if(!setequal(colnames(X), coef_names)){
+    stop("Predictors in the ", what, " data do not match the estimated coefficients (",
+         paste(union(setdiff(colnames(X), coef_names), setdiff(coef_names, colnames(X))), collapse = ", "),
+         ").")
+  }
+  X[,coef_names, drop = FALSE]
+}
+
+## Dyads to predict: data, names of its identifiers, design matrix (intercept first), and
+## number of trials per dyad (NULL unless the model is binomial)
+.predDyad <- function(object, new.data.dyad = NULL){
+  if(is.null(new.data.dyad)){
+    res <- list(data = object$dyadic.data, tid = "(tid)", sid = "(sid)", rid = "(rid)")
+  } else {
+    res <- .newTime(object, as.data.frame(new.data.dyad))
+    res$sid <- .newID(res$data, object$forms$senderID, "(sid)")
+    res$rid <- .newID(res$data, object$forms$receiverID, "(rid)")
+  }
+  form <- .withMissing(.dyadform(object), names(object$DyadCoef))
+  res$X <- .designMatrix(form, res$data, object$dyadic.data, c("(Intercept)", names(object$DyadCoef)), "dyadic")
+  if(!is.null(object$forms$trialsID)){
+    res$trials <- res$data[[.newID(res$data, object$forms$trialsID, "(trialid)")]]
+  }
+  res
+}
+
+## Nodes of family `f` to predict memberships for: data, names of its identifiers, design
+## matrix, and counts of group instantiations (none for nodes with new data)
+.predMonad <- function(object, f, new.data.monad = NULL){
+  coefs <- .fam(object, "MonadCoef", f)
+  if(is.null(new.data.monad)){
+    res <- list(data = .famdata(object, f), tid = "(tid)", nid = "(nid)",
+                C_mat = .fam(object, "CountMatrix", f))
+  } else {
+    res <- .newTime(object, as.data.frame(new.data.monad))
+    res$nid <- .newID(res$data, .famnode(object, f), "(nid)")
+    res$C_mat <- matrix(0, ncol = .fam(object, "n_blocks", f), nrow = nrow(res$data))
+  }
+  form <- .famform(object, f)
+  form <- if(is.null(form)) ~ 1 else .withMissing(form, rownames(coefs))
+  res$X <- .designMatrix(form, res$data, .famdata(object, f), rownames(coefs), "monadic")
+  res
+}
+
+## Position, in the monadic data of the families of senders and of receivers, of the
+## nodes of every dyad
+.dyadNodes <- function(dyad, monad){
+  node_ind <- function(id, m){
+    match(paste(dyad$data[,id], dyad$data[,dyad$tid], sep = "@"),
+          paste(m$data[,m$nid], m$data[,m$tid], sep = "@"))
+  }
+  list(s = node_ind(dyad$sid, monad[[1]]),
+       r = node_ind(dyad$rid, monad[[2]]))
+}
+
+## Probabilities of the HMM states in each of the periods in `times` (a list of vectors),
+## along columns named after the periods. When forecasting, periods follow the last one in
+## the model, `forecast` steps of the Markov chain apart.
+.predKappa <- function(object, times, forecast){
+  periods <- unique(unlist(lapply(times, as.character)))
+  if(!forecast){
+    unknown <- setdiff(periods, colnames(object$Kappa))
+    if(length(unknown) > 0){
+      stop("Time periods not in the estimated model: ", paste(unknown, collapse = ", "),
+           ". Use 'forecast' to predict periods after the last one.")
+    }
+    return(object$Kappa[,periods, drop = FALSE])
+  }
+  kappa <- matrix(1, nrow(object$Kappa), length(periods), dimnames = list(NULL, periods))
+  if(nrow(kappa) == 1L){
+    ## A single state has probability one in every period (and no transition kernel)
+    return(kappa)
+  }
+  step <- .mpower(object$TransitionKernel, forecast)
+  last_kappa <- object$Kappa[,ncol(object$Kappa)]
+  for(t in seq_along(periods)){
+    last_kappa <- last_kappa %*% step
+    kappa[,t] <- last_kappa
+  }
+  kappa
+}
+
+## List of `samples` sets of coefficients shaped as `est`: the estimates themselves, or draws
+## from a normal distribution with covariance `vc` centered at them
+.coefDraws <- function(est, vc, samples){
+  if((samples == 1) || (length(est) == 0L)){
+    return(rep(list(est), samples))
+  }
+  if(is.null(vc)){
+    stop("Sampling regression coefficients requires a model estimated with hessian = TRUE.")
+  }
+  draws <- MASS::mvrnorm(samples, c(est), vc)
+  lapply(seq_len(samples), function(j){
+    est[] <- draws[j,]
+    est
+  })
+}
+
+## ---------------------------------------------------------------------------------------------
+## Helpers shared by other methods
+## ---------------------------------------------------------------------------------------------
+## Component `field` of every family of nodes, in a list named after `label`: as is when
+## the model has a single family, followed by the number of the family otherwise.
+.famList <- function(x, field, label = field){
+  fams <- seq_len(.nfam(x))
+  res <- lapply(fams, function(f).fam(x, field, f))
+  names(res) <- paste0(label, if(length(fams) > 1L) fams)
+  res
+}
+
+## Element `param` of the named list of parameter sets `sets`, or all of them
+.pickParam <- function(sets, param){
+  choices <- c(names(sets), "All")
+  if(!(is.character(param) && (length(param) == 1L) && (param %in% choices))){
+    stop("'param' must be one of ", paste0("\"", choices, "\"", collapse = ", "), ".")
+  }
+  if(param == "All") sets else sets[[param]]
+}
+
+## Averages, for every node of family `family`, of the values in `pred` (one per dyad of the
+## model) over the dyads that the node takes part in, in any of the roles that the family
+## plays. Named after the nodes.
+.nodeAvg <- function(fm, pred, family){
+  role_ids <- fm$dyadic.data[c("(sid)", "(rid)")[c(1L, .rfam(fm)) == family]]
+  nodes <- unique(.famdata(fm, family)[,"(nid)"])
+  res <- sapply(nodes, function(x){
+    mean(pred[Reduce("|", lapply(role_ids, function(id)id==x))])})
+  names(res) <- nodes
+  res
+}
+
+## Stops unless the packages that a plot needs are installed
+.needPackage <- function(pkgs){
+  for(pkg in pkgs){
+    if (!requireNamespace(pkg, quietly = TRUE)) {
+      stop("Package \"", pkg, "\" needed to produce requested plot. Please install it.",
+           call. = FALSE)
+    }
+  }
+}
+
+## Aesthetic mapping to the variables named in `...`
+.aesNames <- function(...){
+  do.call(ggplot2::aes, lapply(list(...), as.name))
 }

@@ -2,10 +2,12 @@
 ##
 ## .initPi() is the only entry point used by mmsbm(); it returns one matrix of initial
 ## memberships per node family (blocks along rows, node-periods along columns, columns
-## named "node@time"). The strategy depends on the model:
+## named "node@time"). Columns follow the sociomatrices, not the order nodes are stored in:
+## they are to be matched to nodes by name. The strategy depends on the model:
 ##   one-mode networks             -> .initPiUnipartite()  spectral / k-means / collapsed Gibbs
 ##   two-mode networks, one period -> .initPiCocluster()   binary co-clustering
-##   two-mode networks, T periods  -> .initPiRefit()       static fits per period, then alignment
+##   two-mode networks, T periods  -> .initPiRefit()       static fits per period, with block
+##                                                         labels matched over time
 
 #' @rdname auxfuns
 .initPi <- function(soc_mats,
@@ -23,6 +25,15 @@
   } else {
     .initPiRefit(periods, ctrl, fit_period)
   }
+}
+
+## Sociomatrix with binary ties, for the co-clustering initializer: other edge values
+## (e.g. the proportions of successes of binomial outcomes) are split at their mean.
+.binaryTies <- function(soc_mat){
+  if(any(soc_mat != 0 & soc_mat != 1)){
+    soc_mat <- (soc_mat > mean(soc_mat)) * 1
+  }
+  return(soc_mat)
 }
 
 ## One-mode networks: cluster the nodes of every period (spectral clustering with degree
@@ -80,13 +91,6 @@
       rownames(phi_internal) <- rownames(soc_mats[[i]])
       colnames(phi_internal) <- 1:n.blocks[1]
       MixedMembership <- t(phi_internal)
-      int_dyad_id <- apply(dyads[[i]][,c("(sid)","(rid)")],
-                           2,
-                           function(x)match(x, colnames(MixedMembership)) - 1)
-      BlockModel <- approxB(edges[[i]], int_dyad_id, MixedMembership)
-      temp_res[[i]] <- list(BlockModel = BlockModel,
-                            MixedMembership = MixedMembership)
-
     } else {
       n_prior <- (dyads_pp[i] - nodes_pp[i]) * .05
       a <- plogis(ctrl$mu_block) * n_prior
@@ -105,15 +109,16 @@
                                                beta.prior = lda_beta_prior)
       MixedMembership <- prop.table(ret$document_expects, 2)
       colnames(MixedMembership) <- colnames(soc_mats[[i]])
-      int_dyad_id <- apply(dyads[[i]][,c("(sid)","(rid)")], 2,
-                           function(x)match(x, colnames(MixedMembership)) - 1)
-      BlockModel <- approxB(edges[[i]], int_dyad_id, MixedMembership)
-      if(any(is.nan(BlockModel))){
-        BlockModel[is.nan(BlockModel)] <- 0.0
-      }
-      temp_res[[i]] <- list(BlockModel = BlockModel,
-                            MixedMembership = MixedMembership)
     }
+    int_dyad_id <- apply(dyads[[i]][,c("(sid)","(rid)")],
+                         2,
+                         function(x)match(x, colnames(MixedMembership)) - 1)
+    BlockModel <- approxB(edges[[i]], int_dyad_id, MixedMembership)
+    if(ctrl$init_gibbs && any(is.nan(BlockModel))){
+      BlockModel[is.nan(BlockModel)] <- 0.0
+    }
+    temp_res[[i]] <- list(BlockModel = BlockModel,
+                          MixedMembership = MixedMembership)
   }
   block_models <- lapply(temp_res, function(x)x$BlockModel)
   target_ind <- which.max(sapply(soc_mats, ncol))
@@ -127,30 +132,42 @@
 }
 
 ## Two-mode network observed once: hard block assignments of senders (rows) and receivers
-## (columns) from a binary latent block model.
+## (columns) from a binary latent block model. When the co-clustering fails, or leaves some of
+## the requested blocks of either family empty (it can report success with every node in one
+## class), nodes are assigned to blocks at random instead.
 .initPiCocluster <- function(soc_mat, n.blocks){
   if(!requireNamespace("blockcluster", quietly = TRUE)){
     stop("Package 'blockcluster' is needed to initialize the mixed-memberships of bipartite networks. ",
          "Install it, or supply initial values through 'mm_init_t'.")
   }
-  ## Co-clustering needs binary ties; other edge values (e.g. binomial proportions)
-  ## are split at their mean
-  if(any(soc_mat != 0 & soc_mat != 1)){
-    soc_mat <- (soc_mat > mean(soc_mat)) * 1
-  }
-  ## blockcluster reports its progress with cat()
-  utils::capture.output(clust <- blockcluster::coclusterBinary(soc_mat, nbcocluster = n.blocks[1:2]))
-  classes <- list(clust@rowclass, clust@colclass)
   n_nodes <- dim(soc_mat)
+  ## blockcluster reports its progress with cat()
+  utils::capture.output(clust <- tryCatch(blockcluster::coclusterBinary(.binaryTies(soc_mat), nbcocluster = n.blocks[1:2]),
+                                          error = function(e)NULL))
+  classes <- if(!is.null(clust) && clust@successful) list(clust@rowclass, clust@colclass) else list(NULL, NULL)
+  usable <- all(vapply(1:2, function(f){
+    (length(classes[[f]]) == n_nodes[f]) && (length(unique(classes[[f]])) == n.blocks[f])
+  }, TRUE))
   lapply(1:2, function(f){
-    block <- classes[[f]] + 1
-    if(!clust@successful || (length(block) != n_nodes[f])){
-      block <- sample(rep_len(seq_len(n.blocks[f]), n_nodes[f]))
-    }
+    block <- if(usable) classes[[f]] + 1 else sample(rep_len(seq_len(n.blocks[f]), n_nodes[f]))
     mm <- matrix(0, n.blocks[f], n_nodes[f], dimnames = list(NULL, dimnames(soc_mat)[[f]]))
     mm[cbind(block, seq_len(n_nodes[f]))] <- 1
     mm
   })
+}
+
+## Predictors of the static fit of one period, taken from a design matrix of the full model
+## (`des`, the rows of the period): its columns that vary within the period, since the others
+## cannot be told apart from the intercept there. Returns them as a data frame with syntactic
+## names (`prefix` and a number), the names they have in the full model (`cols`), and the
+## right-hand side of a formula that includes them all (`rhs`).
+.periodDesign <- function(des, prefix){
+  varies <- vapply(seq_len(ncol(des)), function(j)length(unique(des[,j])) > 1, TRUE)
+  dat <- as.data.frame(des[, varies, drop = FALSE])
+  names(dat) <- sprintf("%s%d", prefix, seq_along(dat))
+  list(data = dat,
+       cols = colnames(des)[varies],
+       rhs = if(length(dat) > 0) paste(names(dat), collapse = " + ") else "1")
 }
 
 ## Two-mode network observed over several periods: a static model is fitted to every period.
@@ -160,6 +177,7 @@
 ## blockmodel can be brought closest to the first period's. Block labels are then matched over
 ## time.
 .initPiRefit <- function(periods, ctrl, fit_period){
+  .checkBatchSize(ctrl$init_batch_size, "init_batch_size")
   n_starts <- rep_len(ctrl$init_nstarts, 2)
   jobs <- data.frame(period = rep(seq_len(periods), times = c(n_starts[1], rep(n_starts[2], periods - 1))))
   jobs$seed <- sample(100:9999, nrow(jobs))
@@ -199,17 +217,11 @@
     chosen[i] <- cand[which.min(dists)]
   }
 
-  ## Match block labels over time: each period to the average of the aligned blockmodels of
-  ## the periods before it, and then the first period to the average of all others
-  blocks <- blocks[chosen]
-  perms <- vector("list", periods)
-  aligned <- blocks[1]
-  for(i in seq_len(periods)[-1]){
-    perms[[i]] <- .alignBlocks(blocks[[i]], Reduce("+", aligned) / (i - 1))$perm
-    aligned[[i]] <- blocks[[i]][perms[[i]][[1]], perms[[i]][[2]], drop = FALSE]
-  }
-  perms[[1]] <- .alignBlocks(blocks[[1]], Reduce("+", aligned[-1]) / (periods - 1))$perm
-
+  ## Labels are arbitrary but for the prior of the blockmodel, which tells its main diagonal
+  ## from the rest
+  prior <- array(plogis(ctrl$mu_block[2]), dim(blocks[[1]]))
+  diag(prior) <- plogis(ctrl$mu_block[1])
+  perms <- .matchPeriods(lapply(fits[chosen], function(x)x$MixedMembership), blocks[chosen], prior)
   res <- lapply(1:2, function(f){
     do.call(cbind, lapply(seq_len(periods), function(i){
       fits[[chosen[i]]]$MixedMembership[[f]][perms[[i]][[f]], , drop = FALSE]
@@ -221,6 +233,74 @@
                                   niter = vapply(fits[chosen], function(x)x$niter, 0.0),
                                   converged = vapply(fits[chosen], function(x)as.logical(x$converged), TRUE))
   return(res)
+}
+
+## Block labels of period-specific fits, matched over time. `mms` holds, for every period, the
+## memberships of each node family (blocks along rows, columns named "node@time"); `blocks`,
+## the blockmodels, as tie probabilities (sender blocks along rows); `prior`, the prior mean of
+## the blockmodel on the same scale. Returns, for every period, the order in which the blocks of
+## each family are to be taken.
+## Every period is matched in turn to those before it: among all orders of its blocks, the one
+## under which its blockmodel and the memberships of its nodes that were observed before differ
+## least from those of earlier periods (their averages, once matched). Differences are measured
+## by the mean squared difference between blockmodels, plus that between memberships in each
+## family. Blockmodels alone would not do: swapping the labels of both families can leave a
+## blockmodel almost unchanged, while the nodes still tell the two labellings apart. The labels
+## common to all periods are then set to those that bring the average blockmodel closest to
+## its prior mean.
+.matchPeriods <- function(mms, blocks, prior){
+  periods <- length(mms)
+  by_node <- function(mm){
+    colnames(mm) <- sub("@[^@]*$", "", colnames(mm))
+    return(mm)
+  }
+  orders <- lapply(dim(prior), function(k)gtools::permutations(k, k))
+  perms <- vector("list", periods)
+  perms[[1]] <- lapply(dim(prior), seq_len)
+  aligned <- blocks[1]
+  ## Sum of the memberships of every node in the periods matched so far, and their number
+  seen <- lapply(mms[[1]], by_node)
+  times <- lapply(seen, function(mm){
+    n <- rep(1, ncol(mm))
+    names(n) <- colnames(mm)
+    return(n)
+  })
+  for(i in seq_len(periods)[-1]){
+    mm <- lapply(mms[[i]], by_node)
+    block_avg <- Reduce("+", aligned) / (i - 1)
+    node_dist <- lapply(1:2, function(f){
+      shared <- intersect(colnames(mm[[f]]), colnames(seen[[f]]))
+      if(length(shared) == 0){
+        return(rep(0, nrow(orders[[f]])))
+      }
+      mm_avg <- sweep(seen[[f]][, shared, drop = FALSE], 2, times[[f]][shared], "/")
+      apply(orders[[f]], 1, function(ord)mean((mm[[f]][ord, shared, drop = FALSE] - mm_avg)^2))
+    })
+    perms[[i]] <- perms[[1]]
+    best_dist <- Inf
+    for(r in seq_len(nrow(orders[[1]]))){
+      for(s in seq_len(nrow(orders[[2]]))){
+        dist <- mean((blocks[[i]][orders[[1]][r,], orders[[2]][s,], drop = FALSE] - block_avg)^2) +
+          node_dist[[1]][r] + node_dist[[2]][s]
+        if(isTRUE(dist < best_dist)){
+          perms[[i]] <- list(orders[[1]][r,], orders[[2]][s,])
+          best_dist <- dist
+        }
+      }
+    }
+    aligned[[i]] <- blocks[[i]][perms[[i]][[1]], perms[[i]][[2]], drop = FALSE]
+    for(f in 1:2){
+      mm_f <- mm[[f]][perms[[i]][[f]], , drop = FALSE]
+      old <- intersect(colnames(mm_f), colnames(seen[[f]]))
+      new <- setdiff(colnames(mm_f), old)
+      seen[[f]][, old] <- seen[[f]][, old] + mm_f[, old]
+      times[[f]][old] <- times[[f]][old] + 1
+      seen[[f]] <- cbind(seen[[f]], mm_f[, new, drop = FALSE])
+      times[[f]][new] <- 1
+    }
+  }
+  common <- .alignBlocks(Reduce("+", aligned) / periods, prior)$perm
+  lapply(perms, function(x)list(x[[1]][common[[1]]], x[[2]][common[[2]]]))
 }
 
 ## Row and column permutations of a (possibly rectangular) blockmodel that bring it closest,
@@ -240,6 +320,31 @@
   return(best)
 }
 
+## Initial memberships supplied by the user for one node family (`what` is how they are
+## called in messages), checked against the model: a row per block, and columns either named
+## after the node-periods they are for ("node@time"; names of other node-periods are ignored)
+## or, without names, one per node-period in the order nodes are stored in (`ntid`).
+.userMM <- function(mm, n.blocks, ntid, what){
+  if(is.null(mm)){
+    return(NULL)
+  }
+  if(!is.matrix(mm) || !is.numeric(mm) || (nrow(mm) != n.blocks)){
+    stop(what, " must be a numeric matrix with a row per group (", n.blocks, ") and a column per node and time period.")
+  }
+  if(is.null(colnames(mm))){
+    if(ncol(mm) != length(ntid)){
+      stop(what, " has no column names, so it must have a column for every node and time period in the model (",
+           length(ntid), "), in the order of the mixed-memberships that are returned. ",
+           "Name its columns \"nodeID@timeID\" to give initial values for some nodes only.")
+    }
+    colnames(mm) <- ntid
+  } else if(anyDuplicated(colnames(mm)) || !any(colnames(mm) %in% ntid)){
+    stop("Columns of ", what, " must have different names of the form \"nodeID@timeID\" (\"nodeID@1\" when a single ",
+         "time period is observed), identifying nodes in the model; e.g. \"", ntid[1], "\".")
+  }
+  return(mm)
+}
+
 ## Initial monadic coefficients of one node family (predictors by blocks by HMM states):
 ## either the least-squares fit of the initial memberships on the design matrix, used for
 ## every state, or a draw from the prior.
@@ -249,14 +354,16 @@
     ## Coefficients of columns without variation are not identified
     coefs <- lm.fit(X, t(mm_init))$coefficients
     coefs[is.na(coefs)] <- 0
-    vapply(seq.int(dim(mu_beta)[3]),
-           function(m){
-             array(coefs, dim(mu_beta)[-3])
-           }, prot)
+    beta_init <- vapply(seq.int(dim(mu_beta)[3]),
+                        function(m){
+                          array(coefs, dim(mu_beta)[-3])
+                        }, prot)
   } else {
-    vapply(seq.int(dim(mu_beta)[3]),
-           function(m){
-             array(rnorm(mu_beta[,,m], mu_beta[,,m], sqrt(var_beta[,,m])), dim(mu_beta)[-3])
-           }, prot)
+    beta_init <- vapply(seq.int(dim(mu_beta)[3]),
+                        function(m){
+                          array(rnorm(length(mu_beta[,,m]), mu_beta[,,m], sqrt(var_beta[,,m])), dim(mu_beta)[-3])
+                        }, prot)
   }
+  ## vapply() returns a plain vector for a single predictor and a single block
+  array(beta_init, dim(mu_beta), dimnames(mu_beta))
 }

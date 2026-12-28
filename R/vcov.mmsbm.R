@@ -4,10 +4,12 @@
 #'
 #' @param object An object of class \code{mmsbm}, a result of a call to \code{mmsbm}
 #' @param param Character string, which set of parameters should the vcov be extracted for? One
-#'              of \code{"MonadCoef"}, \code{"DyadCoef"}, \code{"BlockModel"} or \code{"All"} (the default).  
+#'              of \code{"MonadCoef"}, \code{"DyadCoef"}, \code{"BlockModel"} or \code{"All"} (the default).
+#'              For bipartite models, the monadic coefficients of the two families of nodes are called 
+#'              \code{"MonadCoef1"} (senders) and \code{"MonadCoef2"} (receivers) instead of \code{"MonadCoef"}.  
 #' @param ... Currently ignored
 #' @return For \code{param="All"}, named list of individual return components. For all other values of \code{param},
-#'         a numeric covariance matrix.  
+#'         a numeric covariance matrix. Components are \code{NULL} if the model was estimated with \code{hessian = FALSE}.  
 #'
 #' @method vcov mmsbm
 #' 
@@ -39,11 +41,8 @@ vcov.mmsbm <- function(object,
                        param = "All",
                        ...)
 {
-  switch(param,
-         MonadCoef = object$vcov_monad,
-         DyadCoef = object$vcov_dyad,
-         BlockModel = object$vcov_blockmodel,
-         All = list(MonadCoef = object$vcov_monad,
-                    DyadCoef = object$vcov_dyad,
-                    BlockModel = object$vcov_blockmodel))
+  .pickParam(c(.famList(object, "vcov_monad", "MonadCoef"),
+               list(DyadCoef = object$vcov_dyad,
+                    BlockModel = object$vcov_blockmodel)),
+             param)
 }

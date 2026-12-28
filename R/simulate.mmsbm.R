@@ -6,13 +6,25 @@
 #' @param nsim Number of networks to simulate
 #' @param seed RNG seed.
 #' @param new.data.dyad An optional \code{data.frame} object. If not \code{NULL}, use these 
-#'                      dyadic predictor values instead of those used to fit the original model.
-#' @param new.data.monad An optional \code{data.frame} object. See \code{new.data.dyad}. 
+#'                      dyadic predictor values instead of those used to fit the original model. For models with 
+#'                      a binomial outcome, it must include the number of trials of every dyad (the variable given 
+#'                      as \code{trialsID} to \code{mmsbm}).
+#' @param new.data.monad An optional \code{data.frame} object. See \code{new.data.dyad}. For bipartite
+#'                       networks, a list with one \code{data.frame} (or \code{NULL}) per family of nodes, senders first. 
 #' @param ... Currently ignored
+#' 
+#' @details Each simulated network is obtained by sampling, in turn, a hidden Markov state for every time period,
+#'          a mixed-membership vector for every node (from its posterior distribution given the sampled state or, for 
+#'          nodes in \code{new.data.monad}, from the distribution implied by their monadic predictors), the 
+#'          groups that the sender and the receiver of every dyad instantiate, and the edges themselves. This holds for
+#'          nodes of both families in bipartite networks. Time periods after the last one used to estimate the model 
+#'          can be simulated if time is numeric.
+#' 
 #' @return List of length \code{nsim} of simulated networks. 
 #'         If \code{new.data.dyad = NULL}, each element is a vector of length \code{nrow(object$dyadic.data)}. 
-#'         Else, vector of length \code{nrow(new.data.dyad)}. If \code{seed} is not NULL, return object
-#'         includes its value as attribute "seed".
+#'         Else, vector of length \code{nrow(new.data.dyad)}. Elements are zero or one or, for models with a 
+#'         binomial outcome (\code{trialsID}), a number of successes out of the trials of each dyad. 
+#'         If \code{seed} is not NULL, return object includes its value as attribute "seed".
 #' @method simulate mmsbm
 #'
 #' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
@@ -49,107 +61,82 @@ simulate.mmsbm <- function(object,
   if(!is.null(seed)){
     set.seed(seed)
   }
-  if(!is.null(new.data.dyad)){
-    sid <- object$forms$senderID
-    rid <- object$forms$receiverID
-    dyad <- new.data.dyad
-    if(is.null(object$forms$timeID)){
-      tid <- "(tid)"
-      dyad[,tid] <- 1
-    } else {
-      tid <- object$forms$timeID
-    }
-  } else {
-    sid <- "(sid)"
-    rid <- "(rid)"
-    tid <- "(tid)"
-    dyad <- object$dyadic.data
+  fams <- seq_len(.nfam(object))
+  rf <- .rfam(object)
+  new.data.monad <- .newMonad(object, new.data.monad)
+  dyad <- .predDyad(object, new.data.dyad)
+  monad <- lapply(fams, function(f).predMonad(object, f, new.data.monad[[f]]))
+  ind <- .dyadNodes(dyad, monad[c(1L, rf)])
+  if(anyNA(unlist(ind))){
+    stop("Some nodes in the dyadic data are not in the monadic data.")
   }
-  if(!is.null(new.data.monad)){
-    nid <- object$forms$nodeID
-    monad <- new.data.monad
-    if(is.null(object$forms$timeID)){
-      tid <- "(tid)"
-      monad[,tid] <- 1
-    } else {
-      tid <- object$forms$timeID
-    }
-    C_mat <- matrix(0, ncol = object$forms$n.blocks, nrow = nrow(monad))
-  } else {
-    nid <- "(nid)"
-    tid <- "(tid)"
-    monad <- object$monadic.data
-    C_mat <- object$CountMatrix
+  gamma <- c(0, object$DyadCoef)
+  if(!is.null(object$forms$trialsID) && is.null(dyad$trials)){
+    stop("The model has a binomial outcome: 'new.data.dyad' must include the number of trials of every dyad, in a variable named '",
+         object$forms$trialsID, "'.")
   }
-  if(! (tid %in% c(names(dyad), names(monad)))){
-    stop("Dynamic model estimated, but no timeID provided in new data.")
-  }
-  X_d <- model.matrix(eval(object$forms$formula.dyad), dyad)
-  if(is.null(object$forms$formula.monad)){
-    X_m <- model.matrix(~ 1, data = monad)
-  } else {
-    X_m <- model.matrix(eval(object$forms$formula.monad), monad)
-  }
-  if(length(object$DyadCoef)==0){
-    object$DyadCoef <- as.vector(0)
-  } else {
-    object$DyadCoef <- c(0, object$DyadCoef)
-  }
-  s_ind <- match(paste(dyad[,sid],dyad[,tid],sep="@"), 
-                 paste(monad[,nid],monad[,tid],sep="@"))
-  r_ind <- match(paste(dyad[,rid],dyad[,tid],sep="@"), 
-                 paste(monad[,nid],monad[,tid],sep="@"))
-  n_blk <- object$n_blocks
-  n_dyad <- nrow(X_d)
+  trials <- if(is.null(dyad$trials)) 1 else dyad$trials
+  n_dyad <- nrow(dyad$X)
+  n_states <- nrow(object$Kappa)
+  alpha_mats <- lapply(fams, function(f){
+    .compute.alpha(monad[[f]]$X, .fam(object, "MonadCoef", f))
+  })
   
-  unique_t <- unique(monad[,tid])
+  ## One hidden Markov chain for all families of nodes. Periods after the last one 
+  ## in the model are reached by running the chain forward.
+  times <- lapply(monad, function(m)m$data[,m$tid])
+  unique_t <- unique(do.call(c, times))
+  last_t <- colnames(object$Kappa)[ncol(object$Kappa)]
+  draw_state <- function(x){
+    if(as.character(x) %in% colnames(object$Kappa)){
+      return(rmultinom(1, 1, object$Kappa[,as.character(x)]))
+    }
+    if(n_states == 1L){
+      return(1)
+    }
+    steps <- suppressWarnings(as.numeric(as.character(x)) - as.numeric(last_t))
+    if(is.na(steps)){
+      stop("Time periods that are not in the estimated model can only be simulated if time is numeric.")
+    }
+    if(steps < 0){
+      stop("Backcasting not supported.")
+    }
+    new_kappa <- object$Kappa[,ncol(object$Kappa)] %*% .mpower(round(object$TransitionKernel, 10), steps)
+    return(rmultinom(1, 1, new_kappa))
+  }
+  
   res <- lapply(seq_len(nsim), function(n){
-    states <- as.matrix(sapply(unique_t,
-                               function(x){
-                                 if(x %in% colnames(object$Kappa)){
-                                   return(rmultinom(1, 1, object$Kappa[,as.character(x)]))
-                                 } else {
-                                   last_kappa <- object$Kappa[,ncol(object$Kappa)]
-                                   steps <- x - as.numeric(colnames(object$Kappa)[ncol(object$Kappa)])
-                                   if(steps < 0){
-                                     stop("Backcasting not supported.")
-                                   }
-                                   new_kappa <- last_kappa %*% .mpower(round(object$TransitionKernel, 10), steps)
-                                   return(rmultinom(1, 1, new_kappa))
-                                 }}))
-    colnames(states) <- unique_t
-    #states_ind <- matrix(states[,match(monad[,tid], colnames(object$Kappa))], nrow = nrow(object$Kappa))
-    states_ind <- matrix(states[,match(monad[,tid], unique_t)], nrow = nrow(object$Kappa))
+    states <- matrix(unlist(lapply(seq_along(unique_t), function(i)draw_state(unique_t[i]))),
+                     nrow = n_states)
+    p <- lapply(fams, function(f){
+      n_blk <- .fam(object, "n_blocks", f)
+      states_ind <- states[,match(times[[f]], unique_t), drop = FALSE]
+      ## apply() returns a plain vector for a family with a single block
+      pi_l <- lapply(alpha_mats[[f]],
+                     function(x){
+                       matrix(apply(x + t(monad[[f]]$C_mat), 2,
+                                    function(alpha){
+                                      res <- rgamma(n_blk, alpha, 1)
+                                      res/sum(res)}),
+                              nrow = n_blk)})
+      pi.states <- lapply(1:n_states,
+                          function(m){
+                            pi_l[[m]] * rep(states_ind[m,], each=nrow(pi_l[[m]])) 
+                          })
+      Reduce("+", pi.states)
+    })
     
-    alpha_mats <- .compute.alpha(X_m, object$MonadCoef)
-    
-    pi_l <- lapply(alpha_mats,
-                   function(x){
-                     apply(x + t(C_mat), 2,
-                           function(alpha){
-                             res <- rgamma(n_blk, alpha, 1)
-                             res/sum(res)}
-                           )})
-    n_states <- nrow(states_ind)
-    pi.states <- lapply(1:n_states,
-                        function(m){
-                          pi_l[[m]] * rep(states_ind[m,], each=nrow(pi_l[[m]])) 
-                        })
-    p <- Reduce("+", pi.states)
-    
-    z <- getZ(p[,s_ind])
-    w <- getZ(p[,r_ind])
+    z <- getZ(p[[1]][,ind$s, drop = FALSE])
+    w <- getZ(p[[rf]][,ind$r, drop = FALSE])
     
     eta_dyad <- array(0.0, n_dyad) 
-    for(i in 1:n_dyad){ 
+    for(i in seq_len(n_dyad)){ 
       eta_dyad[i] <- z[,i] %*% object$BlockModel %*% w[,i]
     }
-    
-    
-    eta_dyad <- eta_dyad + c(X_d %*% (object$DyadCoef))
+    eta_dyad <- eta_dyad + c(dyad$X %*% gamma)
     
     probs <- plogis(eta_dyad)
-    res_int  <- rbinom(length(probs), 1, probs)
+    res_int  <- rbinom(length(probs), trials, probs)
     return(res_int)
   })
   if(!is.null(seed)){

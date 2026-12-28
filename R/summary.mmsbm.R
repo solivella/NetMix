@@ -4,17 +4,25 @@
 #'
 #' @param object An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.
 #' @param ... Currently ignored
-#' @return List with named components:
+#' @return List with named components, which is also printed:
 #'     \describe{
-#'       \item{N}{Total number of dyad-time period observations.}
-#'       \item{Number of Clusters}{Number of latent groups included in the dynMMSBM model.}
-#'       \item{Percent of Observations in Each Cluster}{Average membership in each latent group, across all node-time periods.}
-#'       \item{Edge Formation Probabilities}{\code{n.groups} by \code{n.groups} matrix of estimated edge formation probabilities between latent groups.}
-#'       \item{Dyadic Coefficients}{Vector of estimated coefficient values for dyadic covariates.}
-#'       \item{Monadic Coefficients}{Array of estimated coefficient values for monadic covariates. Has \code{n.groups} columns,
-#'                        and \code{n.hmmstates} slices.}
-#'       \item{Markov State Probabilities}{Average HMM state probabilities across all time periods.}
+#'       \item{Number of Dyads}{Total number of dyad-time period observations.}
+#'       \item{Number of Blocks}{Number of latent groups included in the dynMMSBM model.}
+#'       \item{Percent of Observations in Each Block}{Average membership in each latent group, across all node-time periods.}
+#'       \item{Blockmodel Matrix}{Matrix of estimated edge formation probabilities between latent groups, with the groups
+#'                        of senders along rows and those of receivers along columns.}
+#'       \item{Monadic Coefficients}{Array of estimated coefficient values for monadic covariates. Has \code{n.blocks} columns,
+#'                        and \code{n.hmmstates} slices. If the model was estimated with \code{hessian = TRUE}, a matrix 
+#'                        of coefficients and their standard errors instead.}
+#'       \item{Dyadic Coefficients}{Vector of estimated coefficient values for dyadic covariates, if any. If the model was 
+#'                        estimated with \code{hessian = TRUE}, a matrix of coefficients and their standard errors instead.}
+#'       \item{Markov State Probabilities}{Average HMM state probabilities across all time periods, for models with more 
+#'                        than one HMM state.}
 #'     }
+#'     For bipartite models, the components that describe nodes are reported for each family of nodes (family 1 are
+#'     the senders, family 2 the receivers): \code{Number of Family 1 Blocks}, \code{Number of Family 2 Blocks},
+#'     \code{Percent of Observations in Each Family 1 Block}, \code{Percent of Observations in Each Family 2 Block}, 
+#'     \code{Monadic Coefficients 1} and \code{Monadic Coefficients 2}.
 #'     
 #' @method summary mmsbm
 #' 
@@ -43,11 +51,21 @@
 #' 
 
 summary.mmsbm <- function(object, ...){
-  summ <- list("Number of Dyads" = nrow(object$dyadic.data),
-               "Number of Blocks" = ncol(object$BlockModel), 
-               "Percent of Observations in Each Block" = rowMeans(object$MixedMembership),
-               "Blockmodel Matrix" = exp(object$BlockModel) / (1 + exp(object$BlockModel)),
-               "Monadic Coefficients" = object$MonadCoef)
+  fams <- seq_len(.nfam(object))
+  ## Results on nodes are labelled by family only if the model has several
+  several <- length(fams) > 1L
+  block_lab <- if(several) paste0("Family ", fams, " ") else ""
+  monad_lab <- paste0("Monadic Coefficients", if(several) paste0(" ", fams))
+  per_family <- function(fun, labels){
+    structure(lapply(fams, fun), names = labels)
+  }
+  summ <- c(list("Number of Dyads" = nrow(object$dyadic.data)),
+            per_family(function(f)nrow(.fam(object, "MixedMembership", f)),
+                       paste0("Number of ", block_lab, "Blocks")),
+            per_family(function(f)rowMeans(.fam(object, "MixedMembership", f)),
+                       paste0("Percent of Observations in Each ", block_lab, "Block")),
+            list("Blockmodel Matrix" = exp(object$BlockModel) / (1 + exp(object$BlockModel))),
+            per_family(function(f).fam(object, "MonadCoef", f), monad_lab))
   if(length(object$DyadCoef)){
     summ$`Dyadic Coefficients` <- object$DyadCoef
   }
@@ -62,11 +80,14 @@ summary.mmsbm <- function(object, ...){
       colnames(summ$`Dyadic Coefficients`) <- c("Coefficient", "Std. Error")
     }
     
-    mse <- sqrt(diag(object$vcov_monad))
-    summ$`Monadic Coefficients` <- cbind(c(summ$`Monadic Coefficients`),
-                                         mse)
-    colnames(summ$`Monadic Coefficients`) <- c("Coefficient", "Std. Error")
-    rownames(summ$`Monadic Coefficients`) <- rownames(object$vcov_monad)
+    for(f in fams){
+      vcov_monad <- .fam(object, "vcov_monad", f)
+      mse <- sqrt(diag(vcov_monad))
+      summ[[monad_lab[f]]] <- cbind(c(summ[[monad_lab[f]]]),
+                                    mse)
+      colnames(summ[[monad_lab[f]]]) <- c("Coefficient", "Std. Error")
+      rownames(summ[[monad_lab[f]]]) <- rownames(vcov_monad)
+    }
 
   }
   print(summ)

@@ -16,14 +16,25 @@
 #' 
 #' Obtaining samples of the last three structural features can be very computationally expensive, and is discouraged on networks with more than 50
 #' nodes.
+#' 
+#' Bipartite networks are treated as undirected networks between two families of nodes (senders, family 1, and receivers, family 2). 
+#' For them, "Degree" additionally reports the distribution of the number of connections of the nodes of each family; "Dyad Shared Partners" 
+#' is computed separately for pairs of nodes of each family; and "Incoming K-stars" is replaced by the distribution over stars centered on 
+#' nodes of each family. "Indegree", "Outdegree", "3-Motifs" and "Edge Shared Partners" are not defined for these networks. 
+#' 
+#' For bipartite networks, and for networks whose nodes are identified by character strings, structural features are computed on the nodes 
+#' that have at least one connection in the corresponding (observed or simulated) network. The function is only available for models of 
+#' binary edges.  
 #'  
 #'  
 #' @param x An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.
 #' @param gof_stat Character vector. Accepts any subset from "Geodesics","Degree", "Indegree", "Outdegree", "3-Motifs",
-#'                 "Dyad Shared Partners", "Edge Shared Partners", and "Incoming K-stars". See details.
+#'                 "Dyad Shared Partners", "Edge Shared Partners", and "Incoming K-stars", or "all" for every 
+#'                 feature that is defined for the network. See details.
 #' @param level Double. Level of credible interval for posterior predictive distribution around structural quantities of interest. 
 #' @param samples Integer. Number of sampled networks from model's posterior predictive using \code{\link{simulate.mmsbm}}.
-#' @param new.data.dyad See \code{\link{simulate.mmsbm}}. Enables out-of-sample checking.
+#' @param new.data.dyad See \code{\link{simulate.mmsbm}}. Enables out-of-sample checking. Must include the 
+#'                      observed edges, under the name of the response in the dyadic formula of the model.
 #' @param new.data.monad See \code{\link{simulate.mmsbm}}. Enables out-of-sample checking.
 #' @param seed See \code{\link{simulate.mmsbm}}.
 #' @param ... Currently ignored.
@@ -74,47 +85,95 @@ gof.mmsbm <- function(x,
                       seed = NULL,
                       ...
                       ){
-  if (!requireNamespace("ggplot2", quietly = TRUE)) {
-    stop("Package \"ggplot2\" needed to produce plot of GOF statistics. Please install it.",
-         call. = FALSE)
+  .needPackage("ggplot2")
+  if(!is.null(x$forms$trialsID)){
+    stop("Goodness of fit statistics are only available for models of binary edges.")
+  }
+  bipartite <- .nfam(x) > 1L
+  by_family <- function(stat){
+    paste(stat, "Family", 1:2)
   }
   
   if((length(gof_stat) == 1) && (gof_stat == "all")){
-    gof_stat <- c("Geodesics","3-Motifs", "Dyad Shared Partners", "Edge Shared Partners", "Indegree","Outdegree","Degree","Incoming K-stars")
+    gof_stat <- if(bipartite){
+      c("Geodesics", "Dyad Shared Partners", "Degree", "Incoming K-stars")
+    } else {
+      c("Geodesics","3-Motifs", "Dyad Shared Partners", "Edge Shared Partners", "Indegree","Outdegree","Degree","Incoming K-stars")
+    }
   }
-  if(x$forms$directed & ("Degree"%in%gof_stat)){
-    gof_stat <- c(gof_stat[-which(gof_stat=="Degree")],"Indegree","Outdegree")
-  }
-  if(any(c("Outdegree","Indegree","3-Motifs")%in%gof_stat) & !x$forms$directed){
-    stop("Requested statistic not meaningful for undirected networks.")
+  if(bipartite){
+    undefined <- intersect(gof_stat, c("Indegree", "Outdegree", "3-Motifs", "Edge Shared Partners"))
+    if(length(undefined) > 0){
+      stop("Requested statistic not meaningful for bipartite networks: ", paste(undefined, collapse = ", "), ".")
+    }
+    if("Degree"%in%gof_stat){
+      gof_stat <- c(gof_stat, by_family("Degree"))
+    }
+  } else {
+    if(x$forms$directed & ("Degree"%in%gof_stat)){
+      gof_stat <- c(gof_stat[-which(gof_stat=="Degree")],"Indegree","Outdegree")
+    }
+    if(any(c("Outdegree","Indegree","3-Motifs")%in%gof_stat) & !x$forms$directed){
+      stop("Requested statistic not meaningful for undirected networks.")
+    }
   }
   if(any(c("Dyad Shared Partners", "Edge Shared Partners","Incoming K-stars")%in%gof_stat)){
-    if (!(requireNamespace("ergm", quietly = TRUE) & requireNamespace("network", quietly = TRUE))) {
-      stop("Packages \"ergm\" and \"network\" needed to compute requested statistics. Please install them.",
-           call. = FALSE)
-    } else {
-      message("Resorting to third-party package \"ergm\"; expect substantial increase in computation time.\n")
+    .needPackage(c("ergm", "network"))
+    message("Resorting to third-party package \"ergm\"; expect substantial increase in computation time.\n")
+  }
+  if(bipartite){
+    if("Dyad Shared Partners"%in%gof_stat){
+      gof_stat <- c(gof_stat[-which(gof_stat=="Dyad Shared Partners")], by_family("Dyad Shared Partners"))
+    }
+    if("Incoming K-stars"%in%gof_stat){
+      message("Incoming K-stars are only defined for directed networks; computing k-stars by family of nodes instead.\n")
+      gof_stat <- c(gof_stat[-which(gof_stat=="Incoming K-stars")], by_family("K-stars"))
     }
   }
   
-  ## Define helper function
-  gof_getter <- function(gof, nets, fm){
+  ## Define helper functions
+  ## Nodes of a bipartite network that belong to family `f` (senders are stored first)
+  in_family <- function(y, f){
+    igraph::vertex_attr(y, "type") == (f == 2)
+  }
+  ## First `n_val` values of the degree distribution of (a subset of) the nodes; a network 
+  ## without ties has no nodes, and no distribution 
+  degree_dist <- function(y, n_val, ...){
+    if(igraph::gorder(y) == 0L){
+      return(rep(NA_real_, n_val))
+    }
+    igraph::degree_distribution(y, ...)[seq_len(n_val)]
+  }
+  ## Distribution of an ergm term evaluated at 0, ..., `max_val` (none for a network 
+  ## without ties). Bipartite networks are passed as matrices with senders along rows. 
+  ## ergm finds `net` in the environment of the formula.
+  ergm_dist <- function(y, term, max_val){
+    if(igraph::gorder(y) == 0L){
+      return(numeric(0))
+    }
+    if(bipartite){
+      net <- network::network(igraph::as_adjacency_matrix(y, sparse=FALSE)[in_family(y, 1), in_family(y, 2), drop = FALSE],
+                              directed=FALSE, bipartite=TRUE)
+    } else {
+      net <- network::network(igraph::as_adjacency_matrix(y, sparse=FALSE), directed=igraph::is_directed(y))
+    }
+    ergm_form <- eval(bquote(net ~ .(as.name(term))(0:.(max_val))))
+    prop.table(getS3method("summary", "formula", envir=asNamespace("ergm"))(ergm_form))
+  }
+  n_nodes <- vapply(seq_len(.nfam(x)), function(f)nrow(.famdata(x, f)), 0L)
+  gof_getter <- function(gof, nets){
     switch(gof,
-           "Indegree" = sapply(nets,
-                             function(y){
-                               igraph::degree_distribution(y,
-                                                           mode = "in")[1:(nrow(fm$monadic.data)-2)]
-                             }),
-           "Outdegree" = sapply(nets,
-                             function(y){
-                               igraph::degree_distribution(y,
-                                                           mode = "out")[1:(nrow(fm$monadic.data)-2)]
-                             }),
-           "Degree" = sapply(nets,
-                                function(y){
-                                  igraph::degree_distribution(y,
-                                                              mode = "all")[1:(nrow(fm$monadic.data)-2)]
-                                }),
+           "Indegree" = sapply(nets, degree_dist, n_val = n_nodes[1] - 2, mode = "in"),
+           "Outdegree" = sapply(nets, degree_dist, n_val = n_nodes[1] - 2, mode = "out"),
+           "Degree" = sapply(nets, degree_dist, n_val = max(n_nodes) - 2, mode = "all"),
+           "Degree Family 1" = sapply(nets,
+                                      function(y){
+                                        degree_dist(y, n_nodes[2] - 1, v = igraph::V(y)[in_family(y, 1)])
+                                      }),
+           "Degree Family 2" = sapply(nets,
+                                      function(y){
+                                        degree_dist(y, n_nodes[1] - 1, v = igraph::V(y)[in_family(y, 2)])
+                                      }),
            "Geodesics" = lapply(nets,
                                function(y){
                                  prop.table(table(igraph::distances(y)))
@@ -125,21 +184,55 @@ gof.mmsbm <- function(x,
                               res/sum(res, na.rm=TRUE)
                             }),
            "Dyad Shared Partners" = sapply(nets,
-                          function(y){
-                            prop.table(getS3method("summary", "formula", envir=asNamespace("ergm"))(network::network(igraph::as_adj(y, sparse=FALSE), directed=igraph::is_directed(y)) ~
-                                         dsp(0:(igraph::gorder(y) - 2))))
-                            }),
+                                           function(y){
+                                             ergm_dist(y, "dsp", igraph::gorder(y) - 2)
+                                           }),
+           "Dyad Shared Partners Family 1" = sapply(nets,
+                                                    function(y){
+                                                      ergm_dist(y, "b1dsp", sum(in_family(y, 2)) - 2)
+                                                    }),
+           "Dyad Shared Partners Family 2" = sapply(nets,
+                                                    function(y){
+                                                      ergm_dist(y, "b2dsp", sum(in_family(y, 1)) - 2)
+                                                    }),
            "Edge Shared Partners" = sapply(nets,
-                          function(y){
-                            prop.table(getS3method("summary", "formula", envir=asNamespace("ergm"))(network::network(igraph::as_adj(y, sparse=FALSE), directed=igraph::is_directed(y)) ~
-                                         esp(0:(igraph::gorder(y) - 2))))
-                          }),
+                                           function(y){
+                                             ergm_dist(y, "esp", igraph::gorder(y) - 2)
+                                           }),
            "Incoming K-stars" = sapply(nets,
-                            function(y){
-                              prop.table(getS3method("summary", "formula", envir=asNamespace("ergm"))(network::network(igraph::as_adj(y, sparse=FALSE), directed=igraph::is_directed(y)) ~
-                                           istar(0:(igraph::gorder(y) - 1))))
-                            })
+                                       function(y){
+                                         ergm_dist(y, "istar", igraph::gorder(y) - 1)
+                                       }),
+           "K-stars Family 1" = sapply(nets,
+                                       function(y){
+                                         ergm_dist(y, "b1star", sum(in_family(y, 2)) - 1)
+                                       }),
+           "K-stars Family 2" = sapply(nets,
+                                       function(y){
+                                         ergm_dist(y, "b2star", sum(in_family(y, 1)) - 1)
+                                       })
     )
+  }
+  ## Network with the given edges (senders in the first column, receivers in the second). 
+  ## Nodes of the two families of a bipartite network are told apart by a suffix, 
+  ## as they may share identifiers (no edges, no nodes). 
+  edge_net <- function(edges){
+    if(!bipartite){
+      return(igraph::graph_from_edgelist(as.matrix(edges), x$forms$directed))
+    }
+    ids <- list(paste0(edges[,1], "fam_1", recycle0 = TRUE), paste0(edges[,2], "fam_2", recycle0 = TRUE))
+    net <- igraph::make_empty_graph(directed = FALSE)
+    for(f in 1:2){
+      net <- igraph::add_vertices(net,
+                                  nv = length(unique(ids[[f]])),
+                                  attr = list(name = unique(ids[[f]]),
+                                              type = rep(f == 2, length(unique(ids[[f]])))))
+    }
+    igraph::add_edges(net, as.vector(rbind(ids[[1]], ids[[2]])))
+  }
+  ## Value at which a row of statistics is evaluated: the number its name ends in
+  stat_val <- function(stat_names){
+    as.numeric(sub("^.*?([0-9]+)$", "\\1", stat_names))
   }
 
 
@@ -149,16 +242,11 @@ gof.mmsbm <- function(x,
                  new.data.dyad,
                  new.data.monad)
   if(!is.null(new.data.dyad)){
-    if(is.null(x$forms$timeID)){
-      tid <- "(tid)"
-      new.data.dyad[,tid] <- 1
-    } else {
-      tid <- x$forms$t_id_d
-    }
-    var_names <- c(with(x$forms, c(senderID, receiverID)), tid)
-    new_y <- new.data.dyad[, all.vars(x$forms$formula.dyad)[1]]
-    obs_dyad <- new.data.dyad[, var_names]
-    el_obs <- new.data.dyad[new_y==1, var_names]
+    dyad <- .newTime(x, as.data.frame(new.data.dyad))
+    var_names <- c(.newID(dyad$data, x$forms$senderID, "(sid)"), .newID(dyad$data, x$forms$receiverID, "(rid)"), dyad$tid)
+    new_y <- dyad$data[, all.vars(.dyadform(x))[1]]
+    obs_dyad <- dyad$data[, var_names]
+    el_obs <- dyad$data[new_y==1, var_names]
   } else {
     obs_dyad <- x$dyadic.data[,c("(sid)","(rid)","(tid)")]
     el_obs <- x$dyadic.data[x$Y==1,c("(sid)","(rid)", "(tid)")]
@@ -170,43 +258,49 @@ gof.mmsbm <- function(x,
                  function(i){
                    x_full <- cbind(obs_dyad, i)
                    x_sub <- x_full[x_full[,4] == 1, c(1, 2, 3)]
-                   lapply(seq.int(length(unique(x_full[,3]))),
+                   lapply(sort(unique(x_full[,3])),
                           function(y){
-                            x_sub_y <- x_sub[x_sub[,3]==y, c(1,2)]
-                            igraph::graph_from_edgelist(as.matrix(x_sub_y), x$forms$directed)
+                            edge_net(x_sub[x_sub[,3]==y, c(1,2)])
                           })
                  })
   el_obs_list <- split.data.frame(el_obs, el_obs[,3])
   net_obs <- lapply(el_obs_list,
                     function(y){
-                      igraph::graph_from_edgelist(as.matrix(y[,c(1, 2)]), x$forms$directed)
+                      edge_net(y[,c(1, 2)])
                     })
   ## Compute for simulated nets
-  sim_stats_l <- lapply(gof_stat, gof_getter, nets = unlist(nets_sim, recursive = FALSE), fm = x)
+  sim_stats_l <- lapply(gof_stat, gof_getter, nets = unlist(nets_sim, recursive = FALSE))
   alpha <- (1 - level)/2
+  ## A statistic without values in any network (e.g. geodesics of networks without ties) is left out
   sim_stats <- mapply(function(z, y){
                        if(is.list(z)){
                          z <- do.call(.cbind.fill, z)
+                       }
+                       if(NROW(z) == 0L){
+                         return(NULL)
                        }
                        z[is.na(z)] <- 0
                        res <- as.data.frame(t(apply(z, 1, quantile, probs = c(alpha, 0.5, level + alpha), na.rm=TRUE)))
                        names(res) <- c("LB","Est","UB")
                        res$GOF <- y
-                       res$Val <- as.numeric(rownames(res))
+                       res$Val <- stat_val(rownames(res))
                        return(res)
                       },
                       sim_stats_l, gof_stat,
                       SIMPLIFY = FALSE)
   sim_stats_full <-  do.call("rbind",sim_stats)
-  Observed_l <- lapply(gof_stat, gof_getter, nets = net_obs, fm = x)
+  Observed_l <- lapply(gof_stat, gof_getter, nets = net_obs)
   obs_stats <- mapply(function(z, y){
                         if(is.list(z)){
                           z <- do.call(.cbind.fill, z)
                         }
+                      if(NROW(z) == 0L){
+                        return(NULL)
+                      }
                       z[is.na(z)] <- 0
                       res <- data.frame(Observed = apply(z, 1, median, na.rm=TRUE))
                       res$GOF <- y
-                      res$Val <- as.numeric(rownames(res))
+                      res$Val <- stat_val(rownames(res))
                       return(res)
                       },
                       Observed_l, gof_stat,
@@ -215,11 +309,11 @@ gof.mmsbm <- function(x,
   res_df <- merge(sim_stats_full, Observed)
 
   ## Plot results
-  return(ggplot2::ggplot(data=res_df, ggplot2::aes_string(x="Val", y="Observed")) +
+  return(ggplot2::ggplot(data=res_df, .aesNames(x="Val", y="Observed")) +
     ggplot2::facet_wrap(~GOF, scales="free") +
-    ggplot2::geom_linerange(ggplot2::aes_string(ymin="LB", ymax="UB"), col="gray60", lwd=2) +
-    ggplot2::geom_line(ggplot2::aes_string(y="Observed"), lwd=1.1, alpha=0.5, col="darkred") +
+    ggplot2::geom_linerange(.aesNames(ymin="LB", ymax="UB"), col="gray60", lwd=2) +
+    ggplot2::geom_line(.aesNames(y="Observed"), lwd=1.1, alpha=0.5, col="darkred") +
     ggplot2::theme_bw() +
     ggplot2::xlab("") +
     ggplot2::ylab("Density"))
-} 
+}
