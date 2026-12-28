@@ -203,18 +203,29 @@ gof.mmsbm <- function(x,
   ## Statistic `gof` of every network in `nets`: values named after what they are evaluated at 
   ## (a degree, a distance, a number of partners), one set per network 
   gof_getter <- function(gof, nets){
+    ## Statistics of the nodes of one family of a bipartite network ("<statistic> Family <f>");
+    ## shared partners and stars are counted among the nodes of the other family
+    by_fam <- regmatches(gof, regexec("^(.*) Family ([12])$", gof))[[1]]
+    if(length(by_fam) > 0){
+      f <- as.integer(by_fam[3])
+      return(switch(by_fam[2],
+                    "Degree" = lapply(nets,
+                                      function(y){
+                                        degree_dist(y, v = igraph::V(y)[in_family(y, f)])
+                                      }),
+                    "Dyad Shared Partners" = sapply(nets,
+                                                    function(y){
+                                                      ergm_dist(y, paste0("b", f, "dsp"), sum(in_family(y, 3L - f)) - 2)
+                                                    }),
+                    "K-stars" = sapply(nets,
+                                       function(y){
+                                         ergm_dist(y, paste0("b", f, "star"), sum(in_family(y, 3L - f)) - 1)
+                                       })))
+    }
     switch(gof,
            "Indegree" = lapply(nets, degree_dist, mode = "in"),
            "Outdegree" = lapply(nets, degree_dist, mode = "out"),
            "Degree" = lapply(nets, degree_dist, mode = "all"),
-           "Degree Family 1" = lapply(nets,
-                                      function(y){
-                                        degree_dist(y, v = igraph::V(y)[in_family(y, 1)])
-                                      }),
-           "Degree Family 2" = lapply(nets,
-                                      function(y){
-                                        degree_dist(y, v = igraph::V(y)[in_family(y, 2)])
-                                      }),
            "Geodesics" = lapply(nets,
                                function(y){
                                  prop.table(table(igraph::distances(y)))
@@ -228,14 +239,6 @@ gof.mmsbm <- function(x,
                                            function(y){
                                              ergm_dist(y, "dsp", igraph::gorder(y) - 2)
                                            }),
-           "Dyad Shared Partners Family 1" = sapply(nets,
-                                                    function(y){
-                                                      ergm_dist(y, "b1dsp", sum(in_family(y, 2)) - 2)
-                                                    }),
-           "Dyad Shared Partners Family 2" = sapply(nets,
-                                                    function(y){
-                                                      ergm_dist(y, "b2dsp", sum(in_family(y, 1)) - 2)
-                                                    }),
            "Edge Shared Partners" = sapply(nets,
                                            function(y){
                                              ergm_dist(y, "esp", igraph::gorder(y) - 2)
@@ -243,14 +246,6 @@ gof.mmsbm <- function(x,
            "Incoming K-stars" = sapply(nets,
                                        function(y){
                                          ergm_dist(y, "istar", igraph::gorder(y) - 1)
-                                       }),
-           "K-stars Family 1" = sapply(nets,
-                                       function(y){
-                                         ergm_dist(y, "b1star", sum(in_family(y, 2)) - 1)
-                                       }),
-           "K-stars Family 2" = sapply(nets,
-                                       function(y){
-                                         ergm_dist(y, "b2star", sum(in_family(y, 1)) - 1)
                                        })
     )
   }

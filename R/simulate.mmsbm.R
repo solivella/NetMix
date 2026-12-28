@@ -108,7 +108,6 @@ simulate.mmsbm <- function(object,
          object$forms$trialsID, "'.")
   }
   trials <- if(is.null(dyad$trials)) 1 else dyad$trials
-  n_dyad <- nrow(dyad$X)
   n_states <- nrow(object$Kappa)
   alpha_mats <- lapply(fams, function(f){
     .compute.alpha(monad[[f]]$X, .fam(object, "MonadCoef", f))
@@ -143,11 +142,7 @@ simulate.mmsbm <- function(object,
     z <- getZ(p[[1]][,ind$s, drop = FALSE])
     w <- getZ(p[[rf]][,ind$r, drop = FALSE])
     
-    eta_dyad <- array(0.0, n_dyad) 
-    for(i in seq_len(n_dyad)){ 
-      eta_dyad[i] <- z[,i] %*% object$BlockModel %*% w[,i]
-    }
-    eta_dyad <- eta_dyad + c(dyad$X %*% gamma)
+    eta_dyad <- .blockTerm(z, w, object$BlockModel) + c(dyad$X %*% gamma)
     ## A node whose mixed-membership is missing (missing predictor values in new monadic data
     ## of a model fitted by listwise deletion) instantiates no group: no edge is simulated
     no_group <- (colSums(z) == 0) | (colSums(w) == 0)

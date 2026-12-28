@@ -168,12 +168,9 @@ predict.mmsbm <- function(object,
   n_dyad <- nrow(dyad$X)
   eta_dyad <- vapply(seq_len(samples),
                      function(j){
-                       pi_s <- p[[1]][[j]][,ind$s, drop = FALSE]
-                       pi_r <- p[[rf]][[j]][,ind$r, drop = FALSE]
-                       eta <- array(0.0, n_dyad)
-                       for(i in seq_len(n_dyad)){
-                         eta[i] <- pi_s[,i] %*% object$BlockModel %*% pi_r[,i]
-                       }
+                       eta <- .blockTerm(p[[1]][[j]][,ind$s, drop = FALSE],
+                                         p[[rf]][[j]][,ind$r, drop = FALSE],
+                                         object$BlockModel)
                        c(eta + c(dyad$X %*% c(0, gamma[[j]])))
                      },
                      numeric(n_dyad))

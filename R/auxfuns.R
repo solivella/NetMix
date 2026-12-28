@@ -910,6 +910,17 @@
   kappa
 }
 
+## Blockmodel term of the linear predictor of every dyad: the log-odds of a tie between the
+## groups of its sender and of its receiver, averaged over the group memberships (or indicators)
+## in the matching columns of `send` and `rec`. `block` has the groups of senders along rows.
+.blockTerm <- function(send, rec, block){
+  eta <- array(0.0, ncol(send))
+  for(i in seq_along(eta)){
+    eta[i] <- send[,i] %*% block %*% rec[,i]
+  }
+  eta
+}
+
 ## List of `samples` sets of coefficients shaped as `est`: the estimates themselves, or draws
 ## from a normal distribution with covariance `vc` centered at them
 .coefDraws <- function(est, vc, samples){
