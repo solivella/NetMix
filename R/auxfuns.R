@@ -30,7 +30,7 @@
 #' @param t_id Integer vector; for each node, what time-period is it observed in? zero-indexed.
 #' @param mu_beta,var_beta Numeric arrays; prior mean and variances of monadic coefficients.
 #' @param orig Object to be transformed.
-#' @param is_var Boolean. Is the object to be transformed a variance term?
+#' @param default Numeric value. Default of the prior parameter to be transformed, given to the predictors that \code{orig} has no value for.
 #' @param is_array Boolean. Is the object to be transformed an array?
 #' @param des.mat Numeric matrix. Design matrix corresponding to transformed object.
 #' @param nblock Number of groups in model, defaults to \code{NULL}.
@@ -98,37 +98,35 @@
 }
 
 #' @rdname auxfuns
-.transf_muvar <- function(orig, is_var, is_array, des.mat, nblock=NULL, nstate=NULL, what="prior"){
+.transf_muvar <- function(orig, default, is_array, des.mat, nblock=NULL, nstate=NULL, what="prior"){
+  ## Every coefficient starts from the default
   if(is_array){
-    tmp <- array(ifelse(is_var, 1.0, 0.0), c(ncol(des.mat), nblock, nstate))
+    tmp <- array(default, c(ncol(des.mat), nblock, nstate))
     rownames(tmp) <- colnames(des.mat)
   } else {
-    tmp <- array(ifelse(is_var, 1.0, 0.0), ncol(des.mat))
+    tmp <- array(default, ncol(des.mat))
     names(tmp) <- colnames(des.mat)
   }
-  if(length(orig) > 1){
-    given <- if(is_array) rownames(orig) else names(orig)
-    if(is.null(given)){
+  given <- if(is_array && !is.null(dim(orig))) rownames(orig) else names(orig)
+  if(is.null(given)){
+    if(length(orig) > 1){
       stop("'", what, "' holds several values, so ", if(is_array) "its rows" else "they", " must be named after the predictors ",
            "that they are for. Predictors in the model: ", paste(colnames(des.mat), collapse = ", "), ".")
     }
-    unknown <- setdiff(given, colnames(des.mat))
-    if(length(unknown) > 0){
-      stop("'", what, "' is named after predictors that are not in the model: ", paste(unknown, collapse = ", "),
-           ". Predictors in the model: ", paste(colnames(des.mat), collapse = ", "), ".")
-    }
-    if(is_array){
-      tmp[rownames(orig),,] <- orig
-    } else {
-      tmp[names(orig)] <- orig
-    }
+    ## A single value without a name is for every predictor, but not for the indicators of
+    ## missing values, which are not predictors that the user specified
+    given <- grep("_missing$", colnames(des.mat), value = TRUE, invert = TRUE)
+  }
+  unknown <- setdiff(given, colnames(des.mat))
+  if(length(unknown) > 0){
+    stop("'", what, "' is named after predictors that are not in the model: ", paste(unknown, collapse = ", "),
+         ". Predictors in the model: ", paste(colnames(des.mat), collapse = ", "), ".")
+  }
+  ## Values named after predictors are for those predictors only
+  if(is_array){
+    tmp[given,,] <- orig
   } else {
-    non_miss <- !grepl("_missing", colnames(des.mat))
-    if(is_array){
-      tmp[non_miss,,] <- orig
-    } else {
-      tmp[non_miss] <- orig
-    }
+    tmp[given] <- orig
   }
   return(tmp)
 }

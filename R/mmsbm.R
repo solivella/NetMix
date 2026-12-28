@@ -103,13 +103,18 @@
 #'                    and prior variance of blockmodel's offdiagonal elements (as defined in \code{mu_block}). Defaults to \code{c(5.0, 5.0)}.}
 #'        \item{mu_beta}{Either single numeric value, in which case the same prior mean is applied to all monadic coefficients, or
 #'                       an array that is \code{npredictors} by \code{n.blocks} by \code{n.hmmstates}, where \code{npredictors}
-#'                       is the number of monadic predictors for which a prior mean is being set (prior means need not be set for all)
-#'                       predictors). The rows in the array should be named to identify which variables a prior mean is being set for.
-#'                       Defaults to a common prior mean of 0.0 for all monadic coefficients. Set per family.}            
+#'                       is the number of monadic predictors for which a prior mean is being set (prior means need not be set for all
+#'                       predictors). The rows in the array must be named to identify which variables a prior mean is being set for
+#'                       (as the rows of \code{MonadCoef} are named; \code{"(Intercept)"} for the intercept); a named vector sets the same 
+#'                       value in every group and hidden Markov state. Predictors that are not named get the default, also 
+#'                       when a single value is given with a name. The indicators of missing values added by \code{missing = "indicator method"} 
+#'                       get the default unless they are named. Defaults to a common prior mean of 0.0 for all monadic coefficients. Set per family.}            
 #'        \item{var_beta}{See \code{mu_beta}. Defaults to a single common prior variance of 5.0 for all (standardized) monadic coefficients. Set per family.}
 #'        \item{mu_gamma}{Either a single numeric value, in which case the same prior mean is applied to all dyadic coefficients, or
 #'                        a named vector of numeric values (with names corresponding to the name of the variable 
-#'                       for which a prior mean is being set). Defaults to a common prior mean of 0.0 for all dyadic coefficients.}
+#'                       for which a prior mean is being set). Predictors that are not named get the default, also when a single value 
+#'                       is given with a name, and so do indicators of missing values unless they are named.
+#'                       Defaults to a common prior mean of 0.0 for all dyadic coefficients.}
 #'        \item{var_gamma}{See \code{mu_gamma}. Defaults to a single common prior variance of 5.0 for all (standardized) dyadic coefficients.}
 #'        \item{eta}{Numeric positive value. Concentration hyper-parameter for HMM. Defaults to the number of time periods divided by
 #'                   \code{n.hmmstates} when the model has more than one hidden Markov state, and to 1.0 otherwise.}
@@ -437,14 +442,15 @@ mmsbm <- function(formula.dyad,
   Z_sd <- attr(Z, "scaled:scale")
   
   ## Modify prior means and variances to match transformed model matrix
-  ctrl$mu_gamma <- .transf_muvar(ctrl$mu_gamma, FALSE, FALSE, Z, what = "mu_gamma")
-  ctrl$var_gamma <- .transf_muvar(ctrl$var_gamma, TRUE, FALSE, Z, what = "var_gamma")
-  ctrl$mu_beta <- lapply(fams, function(f){
-    .transf_muvar(ctrl$mu_beta[[f]], FALSE, TRUE, X[[f]], K[f], n.hmmstates, .famLabel("mu_beta", f, n_fam))
-  })
-  ctrl$var_beta <- lapply(fams, function(f){
-    .transf_muvar(ctrl$var_beta[[f]], TRUE, TRUE, X[[f]], K[f], n.hmmstates, .famLabel("var_beta", f, n_fam))
-  })
+  ## (predictors without a value of their own get the default of the control)
+  for(nm in c("mu_gamma", "var_gamma")){
+    ctrl[[nm]] <- .transf_muvar(ctrl[[nm]], ctrl$prior_default[[nm]], FALSE, Z, what = nm)
+  }
+  for(nm in c("mu_beta", "var_beta")){
+    ctrl[[nm]] <- lapply(fams, function(f){
+      .transf_muvar(ctrl[[nm]][[f]], ctrl$prior_default[[nm]], TRUE, X[[f]], K[f], n.hmmstates, .famLabel(nm, f, n_fam))
+    })
+  }
   ## The blockmodel is handled with receiver blocks along rows, and transposed on return
   mu_block <- array(ctrl[["mu_block"]][2], c(K[rf], K[1]))
   diag(mu_block) <- ctrl[["mu_block"]][1]
@@ -878,6 +884,8 @@ mmsbm <- function(formula.dyad,
                init_conv_tol = 1e-3,
                init_svi = TRUE,
                init_parallel = FALSE)
+  ## Priors of regression coefficients can be set for some predictors only; the others get these
+  prior_default <- ctrl[c("mu_beta", "var_beta", "mu_gamma", "var_gamma")]
   ## Controls without a default value
   optional <- c("init_batch_size", "fixed_mm", "mm_init_t", "kappa_init_t", "b_init_t", "beta_init", "gamma_init")
   
@@ -920,6 +928,7 @@ mmsbm <- function(formula.dyad,
   ctrl$states <- n.hmmstates
   ctrl$times <- 1
   ctrl$directed <- directed
+  ctrl$prior_default <- prior_default
   
   if(((ctrl$assortative == FALSE) & (diff(ctrl$mu_block) < 0.0)) | ((ctrl$assortative == TRUE) & (diff(ctrl$mu_block) > 0.0))){
     if(!is.null(mmsbm.control[["mu_block"]])){
