@@ -386,8 +386,8 @@ Input checking
   data given without nodeID.
 
 - A timeID that holds date-times (class POSIXct) is refused for models
-  of several time periods: give the periods as dates (class Date),
-  numbers or character strings. This is a new restriction. 0.2.0.4
+  of several time periods: give the periods as dates (as.Date()) or as
+  numbers (as.numeric()). This is a new restriction. 0.2.0.4
   estimated such models, with the estimates of the same model with
   whole-number periods, named the periods by their number of seconds,
   and then failed in predict(). A timeID with a single period is not
@@ -403,7 +403,10 @@ Input checking
 
 - Dyads with missing values in the edge variable or in an identifier, or
   for which a term of formula.dyad cannot be computed, are left out of
-  the model, as before; a message now says how many.
+  the model, as before; a message now says how many. A term that is
+  not finite on a dyad that is kept (the logarithm of zero, for
+  example), or whose scale is too extreme for it to be standardized,
+  stops with an error that names it.
 
 - directed = FALSE with dyads listed in both directions, (i, j) and
   (j, i), gives a warning: every row is a dyad of its own, so such dyads
@@ -617,13 +620,13 @@ Known limitations
   minutes or more; set permute = FALSE.
 
 - chooseK() reports the candidate with the largest out-of-sample AUC,
-  however small its margin. With two groups planted in every family, it
-  chose two groups in 17 of 20 one-mode data sets, but in 5 of 20
-  bipartite ones, where a larger model won, mostly by small margins: in
-  the ten static bipartite data sets, by an AUC of 0.003 or less in five
-  of its six wins and by 0.020 in the other. Mean AUC was 0.722 against
-  0.721 for two groups there, and 0.729 against 0.724 in the ten dynamic
-  ones. Look at model_auc before taking bestk.
+  however small its margin. With two groups planted in every family,
+  it chose two groups in 17 of 20 one-mode data sets, but in 5 of 20
+  bipartite ones, where a larger model won, mostly by small margins:
+  in the ten static bipartite data sets, by an AUC of about 0.003 or
+  less in five of its six wins and by 0.020 in the other. Mean AUC was
+  0.722 against 0.721 for two groups there, and 0.729 against 0.724 in
+  the ten dynamic ones. Look at model_auc before taking bestk.
 
 - With an OpenMP build and more than one thread (control threads),
   identical calls need not give identical results: sums are accumulated
@@ -634,8 +637,10 @@ Known limitations
   to differ; with one thread results are reproduced exactly.
 
 - With the same seed and one thread, estimates can still differ between
-  machines. Initial memberships come from k-means, which numbers its
-  clusters in an order that can depend on rounding in the linear algebra
+  machines. Most initial values come from k-means (the memberships of
+  one-mode models with one hidden Markov state and of bipartite models,
+  and the initial states of any model), which numbers its clusters in
+  an order that can depend on rounding in the linear algebra
   library (BLAS) that R is linked to, and another numbering of the
   initial groups can lead to another local optimum. A static bipartite
   model of simulated data (14 by 10 nodes) converged to a lower bound of

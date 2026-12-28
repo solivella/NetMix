@@ -43,7 +43,9 @@ test_that("the sizes of the model must be whole numbers of at least one", {
     expect_identical(nearly$forms$n.blocks, 3)
     expect_identical(nearly$MixedMembership, three$MixedMembership)
   }
-  for(k in list(0, -1, 2.5, "2", NA, numeric(0))){
+  ## (and a whole number given as an integer is stored as it was given)
+  expect_identical(fit_uni(n.blocks = 3L)$forms$n.blocks, 3L)
+  for(k in list(0, -1, 2.5, "2", NA, Inf, numeric(0))){
     expect_error(fit_uni(n.blocks = k), "n.blocks must be a whole number of groups, at least one")
   }
   expect_error(fit_bip(n.blocks = c(2, 0)), "n.blocks must be a whole number of groups, at least one \\(a single number, or one per family")
@@ -104,6 +106,17 @@ test_that("a dyadic predictor without variation is reported before estimation", 
                  "Indicator of missing values without variation: z_missing.*not an estimate. Remove those dyads")
   listwise <- fit_uni(list(missing = "listwise deletion"), data.dyad = unobserved)
   expect_named(listwise$DyadCoef, "z")
+  ## A predictor without any value is itself without variation: its indicator, which marks
+  ## every dyad of the model, is not blamed on dyads that would have been left out
+  empty <- tryCatch(fit_uni(list(hessian = TRUE), data.dyad = transform(d$dyad, z = NA_real_)), error = conditionMessage)
+  expect_match(empty, "Dyadic predictor without variation: z\\.")
+  expect_false(grepl("Remove those dyads", empty))
+  ## (when it enters through a term with another variable, the term varies and the indicator
+  ## is what is reported)
+  expect_error(fit_uni(list(hessian = TRUE), formula.dyad = y ~ I(z + w), data.dyad = transform(d$dyad, w = rev(z), z = NA_real_)),
+               "Indicator of missing values without variation: z_missing. No dyad in the model has a value of z")
+  ## A term that is not finite on a dyad is named (it was reported as a predictor "NA")
+  expect_error(fit_uni(formula.dyad = y ~ log(z - min(z))), "with values that are not finite.*: log\\(z - min\\(z\\)\\)")
   ## A categorical predictor with a single value has no design matrix: an error in any case
   expect_error(fit_uni(formula.dyad = y ~ z + kind, data.dyad = transform(d$dyad, kind = "a")),
                "Dyadic predictor without variation: kind. A predictor that takes a single value")

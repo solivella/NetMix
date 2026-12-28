@@ -55,6 +55,7 @@ test_that("the period-specific fits that initialize dynamic bipartite models can
 })
 
 test_that("the controls of the initial fits of dynamic bipartite models are used", {
+  skip_on_cran()   # five fits of a dynamic bipartite model: about five seconds
   default <- test_fit("bi_dynamic")
   for(control in list(list(init_svi = FALSE), list(init_conv_tol = 0.1), list(init_batch_size = 0.5),
                       list(beta_init_ols = FALSE), list(b_init_mm = FALSE))){

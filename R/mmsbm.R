@@ -352,7 +352,8 @@
 #'   \item \emph{Starting values.} The algorithm finds a local optimum that depends on its (partly random) starting values, 
 #'         and the latent groups are identified only up to their labels: fits from different seeds can differ, or number 
 #'         the same groups differently. Set \code{seed} for reproducible results, and consider comparing a few seeds. 
-#'         With the same seed, results can still differ between machines: the initial groups come from k-means, which numbers 
+#'         With the same seed, results can still differ between machines: most initial values come from k-means (see 
+#'         \code{init_gibbs}), which numbers 
 #'         its clusters in an order that can depend on rounding in the linear algebra library (BLAS) that R is linked to, and 
 #'         another numbering can lead to another local optimum.
 #' }
@@ -449,7 +450,7 @@ mmsbm <- function(formula.dyad,
   }
   ## (a number computed in floating point, such as 0.1 * 3 * 10, can be a hair off a whole one)
   whole <- function(x){
-    is.numeric(x) && (length(x) > 0L) && !anyNA(x) && all(round(x) >= 1) && all(abs(x - round(x)) < 1e-8)
+    is.numeric(x) && (length(x) > 0L) && all(is.finite(x)) && all(round(x) >= 1) && all(abs(x - round(x)) < 1e-8)
   }
   if(!whole(n.blocks)){
     stop("n.blocks must be a whole number of groups, at least one", 
@@ -458,8 +459,8 @@ mmsbm <- function(formula.dyad,
   if(!(whole(n.hmmstates) && (length(n.hmmstates) == 1L))){
     stop("n.hmmstates must be a single whole number of hidden Markov states, at least one.")
   }
-  n.blocks <- round(n.blocks)
-  n.hmmstates <- round(n.hmmstates)
+  if(is.double(n.blocks)) n.blocks <- round(n.blocks)
+  if(is.double(n.hmmstates)) n.hmmstates <- round(n.hmmstates)
   n_fam <- if(bipartite) 2L else 1L
   fams <- seq_len(n_fam)
   rf <- n_fam                                             # family of receivers
@@ -499,7 +500,7 @@ mmsbm <- function(formula.dyad,
   ## (the values of a time variable that holds a single period are not used)
   if(!is.null(timeID) && inherits(data.dyad[[timeID]], "POSIXt") && (length(unique(data.dyad[[timeID]])) > 1)){
     stop("timeID ('", timeID, "') holds date-times (class ", class(data.dyad[[timeID]])[1], "), which are not supported: ",
-         "give the time periods as dates (as.Date()), numbers or character strings, in data.dyad and in data.monad.")
+         "give the time periods as dates (as.Date()) or as numbers (as.numeric()), in data.dyad and in data.monad.")
   }
   if(!all(vapply(data.monad, is.null, TRUE)) && is.null(nodeID)){
     stop("nodeID must name the node identifier in data.monad.")
@@ -700,14 +701,29 @@ mmsbm <- function(formula.dyad,
   Z <- .scaleVars(mfd, FALSE)
   Z_mean <- attr(Z, "scaled:center")
   Z_sd <- attr(Z, "scaled:scale")
+  ## A term such as the logarithm of zero is not finite, and model.frame() keeps its dyad
+  ## (the standardized values are examined: a scale beyond about 1e150 overflows in them)
+  not_finite <- colnames(Z)[apply(Z, 2, function(z)!all(is.finite(z)))]
+  if(length(not_finite) > 0){
+    stop("Dyadic predictor", if(length(not_finite) > 1) "s", " with values that are not finite, or that cannot be standardized: ", 
+         paste(not_finite, collapse = ", "), ". Check the terms of formula.dyad (the logarithm of zero, for example) and ",
+         "the scale of the predictor.")
+  }
   ## A dyadic predictor that takes a single value cannot be told from the blockmodel, which
   ## has an intercept for every pair of groups
   flat <- colnames(Z)[apply(Z, 2, function(z)all(z == z[1]))]
   if(length(flat) > 0){
-    ## An indicator of missing values is not a term that the user wrote. It takes a single
-    ## value when the dyads it marks are not in the model (model.frame() dropped them above)
-    flat_ind <- flat[gsub("`", "", flat, fixed = TRUE) %in% miss_ind]
-    flat <- setdiff(flat, flat_ind)
+    ## An indicator of missing values is not a term that the user wrote. It is zero on every
+    ## dyad when the dyads it marks are not in the model (model.frame() dropped them above),
+    ## and one on every dyad when the predictor has no value at all. Such a predictor is
+    ## itself without variation, and reported, unless it enters through a term with another
+    ## variable; then its indicator is.
+    plain <- gsub("`", "", flat, fixed = TRUE)
+    is_ind <- plain %in% miss_ind
+    is_zero <- is_ind & (Z_mean[flat] == 0)
+    flat_all <- flat[is_ind & !is_zero & !(sub("_missing$", "", plain) %in% plain[!is_ind])]
+    flat_ind <- flat[is_zero]
+    flat <- flat[!is_ind]
     flat_msg <- c(if(length(flat) > 0){
                     paste0("Dyadic predictor", if(length(flat) > 1) "s", " without variation: ", paste(flat, collapse = ", "), 
                            ". A predictor that takes a single value cannot be told from the blockmodel", 
@@ -717,16 +733,26 @@ mmsbm <- function(formula.dyad,
                   if(length(flat_ind) > 0){
                     paste0("Indicator", if(length(flat_ind) > 1) "s", " of missing values without variation: ", 
                            paste(flat_ind, collapse = ", "), ". The dyads with missing values of ", 
-                           paste(sub("_missing$", "", flat_ind), collapse = ", "), 
-                           " are not among those in the model, which leaves out dyads with missing values in the edge variable ",
-                           "or an identifier, so the indicator that missing = \"indicator method\" adds for them takes a single value", 
+                           paste(sub("_missing$", "", gsub("`", "", flat_ind, fixed = TRUE)), collapse = ", "), 
+                           " are not among those in the model, which leaves out the dyads it cannot use (those without a value ",
+                           "of the edge variable or of an identifier, for example), so the indicator that ", 
+                           "missing = \"indicator method\" adds for them takes a single value", 
                            if(ctrl$hessian) ", and standard errors cannot be computed" else ": its coefficient is not an estimate", 
                            ". Remove those dyads from data.dyad, or use missing = \"listwise deletion\".")
+                  },
+                  if(length(flat_all) > 0){
+                    paste0("Indicator", if(length(flat_all) > 1) "s", " of missing values without variation: ", 
+                           paste(flat_all, collapse = ", "), ". No dyad in the model has a value of ", 
+                           paste(sub("_missing$", "", gsub("`", "", flat_all, fixed = TRUE)), collapse = ", "), 
+                           if(ctrl$hessian) ", and standard errors cannot be computed" else ": the coefficient is not an estimate", 
+                           ". Remove ", if(length(flat_all) > 1) "them" else "it", " from formula.dyad.")
                   })
-    if(ctrl$hessian){
+    if(ctrl$hessian && (length(flat_msg) > 0)){
       stop(paste(flat_msg, collapse = " "))
     }
-    warning(paste(flat_msg, collapse = " "), call. = FALSE)
+    if(length(flat_msg) > 0){
+      warning(paste(flat_msg, collapse = " "), call. = FALSE)
+    }
   }
   
   ## Modify prior means and variances to match transformed model matrix

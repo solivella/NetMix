@@ -351,7 +351,8 @@ every iteration or on random batches of nodes (stochastic variational inference;
   \item \emph{Starting values.} The algorithm finds a local optimum that depends on its (partly random) starting values, 
         and the latent groups are identified only up to their labels: fits from different seeds can differ, or number 
         the same groups differently. Set \code{seed} for reproducible results, and consider comparing a few seeds. 
-        With the same seed, results can still differ between machines: the initial groups come from k-means, which numbers 
+        With the same seed, results can still differ between machines: most initial values come from k-means (see 
+        \code{init_gibbs}), which numbers 
         its clusters in an order that can depend on rounding in the linear algebra library (BLAS) that R is linked to, and 
         another numbering can lead to another local optimum.
 }
