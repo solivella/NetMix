@@ -28,11 +28,11 @@ with a warning for named ones.}
 \item{gof_stat}{Character vector. Accepts any subset from "Geodesics","Degree", "Indegree", "Outdegree", "3-Motifs",
 "Dyad Shared Partners", "Edge Shared Partners", and "Incoming K-stars", or "all". Defaults to 
 \code{c("Geodesics", "Degree")}. For directed unipartite networks, "Degree" is reported as "Indegree" 
-and "Outdegree"; "Indegree", "Outdegree" and "3-Motifs" are not defined for undirected networks, and 
-requesting them is an error. "all" stands for all of these features in directed unipartite networks, and 
-for the four that are defined for them in bipartite networks ("Geodesics", "Degree", "Dyad Shared Partners" 
-and "Incoming K-stars", as described in the details); in undirected unipartite networks it 
-includes features that are not defined for them and is therefore an error: name the features instead. 
+and "Outdegree"; "Indegree", "Outdegree", "3-Motifs" and "Incoming K-stars" are not defined for undirected 
+networks, and requesting them is an error. "all" stands for the features that are defined for the network: 
+all of them in directed unipartite networks; "Geodesics", "Degree", "Dyad Shared Partners" and 
+"Edge Shared Partners" in undirected unipartite networks; and "Geodesics", "Degree", "Dyad Shared Partners" 
+and "Incoming K-stars" in bipartite networks, as described in the details. 
 See details.}
 
 \item{level}{Double. Level of credible interval for posterior predictive distribution around structural quantities of interest. 

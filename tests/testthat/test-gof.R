@@ -122,7 +122,9 @@ test_that("gof() takes new data for out-of-sample checks", {
 
 test_that("gof() refuses statistics that are not defined for the network", {
   skip_if_not_installed("ggplot2")
-  expect_error(gof(test_fit("uni_undirected"), gof_stat = "Indegree"), "not meaningful for undirected networks")
+  expect_error(gof(test_fit("uni_undirected"), gof_stat = "Indegree"), "not meaningful for undirected networks: Indegree")
+  expect_error(gof(test_fit("uni_undirected"), gof_stat = c("Degree", "Incoming K-stars", "3-Motifs")),
+               "not meaningful for undirected networks: Incoming K-stars, 3-Motifs")
   expect_error(gof(test_fit("bi_static"), gof_stat = c("Geodesics", "Indegree", "3-Motifs")),
                "not meaningful for bipartite networks: Indegree, 3-Motifs")
   expect_error(gof(test_fit("bi_binomial")), "only available for models of binary edges")
@@ -152,8 +154,8 @@ test_that("gof(gof_stat = \"all\") covers the statistics defined for an undirect
   skip_if_not_installed("ggplot2")
   skip_if_not_installed("ergm")
   skip_if_not_installed("network")
-  skip("known defect: gof(gof_stat = \"all\") stops for undirected one-mode fits (\"Requested statistic not meaningful for undirected networks\")")
   p <- suppressMessages(gof(test_fit("uni_undirected"), gof_stat = "all", samples = 2, seed = 1))
   expect_s3_class(p, "ggplot")
-  expect_true(all(c("Geodesics", "Degree") %in% p$data$GOF))
+  expect_setequal(unique(p$data$GOF), c("Geodesics", "Degree", "Dyad Shared Partners", "Edge Shared Partners"))
+  expect_false(anyNA(p$data))
 })

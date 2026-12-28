@@ -37,11 +37,11 @@
 #' @param gof_stat Character vector. Accepts any subset from "Geodesics","Degree", "Indegree", "Outdegree", "3-Motifs",
 #'                 "Dyad Shared Partners", "Edge Shared Partners", and "Incoming K-stars", or "all". Defaults to 
 #'                 \code{c("Geodesics", "Degree")}. For directed unipartite networks, "Degree" is reported as "Indegree" 
-#'                 and "Outdegree"; "Indegree", "Outdegree" and "3-Motifs" are not defined for undirected networks, and 
-#'                 requesting them is an error. "all" stands for all of these features in directed unipartite networks, and 
-#'                 for the four that are defined for them in bipartite networks ("Geodesics", "Degree", "Dyad Shared Partners" 
-#'                 and "Incoming K-stars", as described in the details); in undirected unipartite networks it 
-#'                 includes features that are not defined for them and is therefore an error: name the features instead. 
+#'                 and "Outdegree"; "Indegree", "Outdegree", "3-Motifs" and "Incoming K-stars" are not defined for undirected 
+#'                 networks, and requesting them is an error. "all" stands for the features that are defined for the network: 
+#'                 all of them in directed unipartite networks; "Geodesics", "Degree", "Dyad Shared Partners" and 
+#'                 "Edge Shared Partners" in undirected unipartite networks; and "Geodesics", "Degree", "Dyad Shared Partners" 
+#'                 and "Incoming K-stars" in bipartite networks, as described in the details. 
 #'                 See details.
 #' @param level Double. Level of credible interval for posterior predictive distribution around structural quantities of interest. 
 #'              Defaults to 0.95.
@@ -135,8 +135,10 @@ gof.mmsbm <- function(x,
   if((length(gof_stat) == 1) && (gof_stat == "all")){
     gof_stat <- if(bipartite){
       c("Geodesics", "Dyad Shared Partners", "Degree", "Incoming K-stars")
-    } else {
+    } else if(x$forms$directed){
       c("Geodesics","3-Motifs", "Dyad Shared Partners", "Edge Shared Partners", "Indegree","Outdegree","Degree","Incoming K-stars")
+    } else {
+      c("Geodesics", "Dyad Shared Partners", "Edge Shared Partners", "Degree")
     }
   }
   if(bipartite){
@@ -151,8 +153,9 @@ gof.mmsbm <- function(x,
     if(x$forms$directed & ("Degree"%in%gof_stat)){
       gof_stat <- c(gof_stat[-which(gof_stat=="Degree")],"Indegree","Outdegree")
     }
-    if(any(c("Outdegree","Indegree","3-Motifs")%in%gof_stat) & !x$forms$directed){
-      stop("Requested statistic not meaningful for undirected networks.")
+    undefined <- intersect(gof_stat, c("Indegree", "Outdegree", "3-Motifs", "Incoming K-stars"))
+    if((length(undefined) > 0) && !x$forms$directed){
+      stop("Requested statistic not meaningful for undirected networks: ", paste(undefined, collapse = ", "), ".")
     }
   }
   if(any(c("Dyad Shared Partners", "Edge Shared Partners","Incoming K-stars")%in%gof_stat)){

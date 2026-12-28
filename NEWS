@@ -248,6 +248,13 @@ Methods and other functions
   as empty networks; plots of ergm statistics have their values on the x
   axis.
 
+- gof(gof_stat = "all") on an undirected one-mode fit computes the four
+  statistics defined for it (geodesics, degree, dyad and edge shared
+  partners); it stopped, because "all" included statistics of directed
+  networks. Asking an undirected fit for "Incoming K-stars" is an error
+  of gof() that names the statistic, as for "Indegree", "Outdegree" and
+  "3-Motifs"; it was an error of ergm.
+
 - gof() takes numeric node identifiers of one-mode networks as labels.
   They were taken as positions of nodes, so that identifiers other than
   1, 2, ... added a node without ties for every whole number up to the
