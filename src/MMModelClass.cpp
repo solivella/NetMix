@@ -435,9 +435,13 @@ double MMModel::thetaLB(bool entropy, bool all)
     res -= 0.5 * pow(gamma[z] - mu_gamma[z], 2.0) / var_gamma[z];
   }
 
-  //Prior for B
+  //Prior for B (one per parameter: a symmetric blockmodel
+  //holds each off-diagonal parameter in two cells)
   for(arma::uword g = 0; g < N_BLK_S; ++g){
     for(arma::uword h = 0; h < N_BLK_R; ++h){
+      if(symmetric && (h < g)){
+        continue;
+      }
       res -= 0.5 * (pow(b_t(h, g) - mu_b_t(h, g), 2.0) / var_b_t(h, g));
     }
   }
@@ -465,9 +469,7 @@ void MMModel::thetaGr(int N_PAR, double *gr)
         for(arma::uword h = 0; h < N_BLK_R; ++h){
           res_local = send_phi(g, d) * rec_phi(h, d) * (y[d] - trials[d] * theta(h, g, d));
           res += res_local;
-          if(symmetric && (h < g)){
-            continue;
-          }
+          //Both cells of a shared parameter add to its gradient
           npar = par_ind(h, g);
           gr[npar] -= res_local;
         }
