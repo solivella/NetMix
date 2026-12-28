@@ -22,6 +22,10 @@
 #' is computed separately for pairs of nodes of each family; and "Incoming K-stars" is replaced by the distribution over stars centered on 
 #' nodes of each family. "Indegree", "Outdegree", "3-Motifs" and "Edge Shared Partners" are not defined for these networks. 
 #' 
+#' Every distribution is reported over the values (degrees, distances, numbers of partners) found in the observed or in the simulated 
+#' networks, each at its own value along the horizontal axis (a degree of zero at zero); a value found only in the simulated networks 
+#' has an observed frequency of zero, and one found only in the observed network, a simulated frequency of zero.
+#' 
 #' For bipartite networks, and for networks whose nodes are identified by character strings, structural features are computed on the nodes 
 #' that have at least one connection in the corresponding (observed or simulated) network. The function is only available for models of 
 #' binary edges.  
@@ -136,13 +140,15 @@ gof.mmsbm <- function(x,
   in_family <- function(y, f){
     igraph::vertex_attr(y, "type") == (f == 2)
   }
-  ## First `n_val` values of the degree distribution of (a subset of) the nodes; a network 
-  ## without ties has no nodes, and no distribution 
-  degree_dist <- function(y, n_val, ...){
+  ## Degree distribution of (a subset of) the nodes, named after the degrees: zero to the 
+  ## largest one found. A network without ties has no nodes, and no distribution. 
+  degree_dist <- function(y, ...){
     if(igraph::gorder(y) == 0L){
-      return(rep(NA_real_, n_val))
+      return(numeric(0))
     }
-    igraph::degree_distribution(y, ...)[seq_len(n_val)]
+    res <- igraph::degree_distribution(y, ...)
+    names(res) <- seq_along(res) - 1L
+    res
   }
   ## Distribution of an ergm term evaluated at 0, ..., `max_val` (none for a network 
   ## without ties). Bipartite networks are passed as matrices with senders along rows. 
@@ -160,19 +166,20 @@ gof.mmsbm <- function(x,
     ergm_form <- eval(bquote(net ~ .(as.name(term))(0:.(max_val))))
     prop.table(getS3method("summary", "formula", envir=asNamespace("ergm"))(ergm_form))
   }
-  n_nodes <- vapply(seq_len(.nfam(x)), function(f)nrow(.famdata(x, f)), 0L)
+  ## Statistic `gof` of every network in `nets`: values named after what they are evaluated at 
+  ## (a degree, a distance, a number of partners), one set per network 
   gof_getter <- function(gof, nets){
     switch(gof,
-           "Indegree" = sapply(nets, degree_dist, n_val = n_nodes[1] - 2, mode = "in"),
-           "Outdegree" = sapply(nets, degree_dist, n_val = n_nodes[1] - 2, mode = "out"),
-           "Degree" = sapply(nets, degree_dist, n_val = max(n_nodes) - 2, mode = "all"),
-           "Degree Family 1" = sapply(nets,
+           "Indegree" = lapply(nets, degree_dist, mode = "in"),
+           "Outdegree" = lapply(nets, degree_dist, mode = "out"),
+           "Degree" = lapply(nets, degree_dist, mode = "all"),
+           "Degree Family 1" = lapply(nets,
                                       function(y){
-                                        degree_dist(y, n_nodes[2] - 1, v = igraph::V(y)[in_family(y, 1)])
+                                        degree_dist(y, v = igraph::V(y)[in_family(y, 1)])
                                       }),
-           "Degree Family 2" = sapply(nets,
+           "Degree Family 2" = lapply(nets,
                                       function(y){
-                                        degree_dist(y, n_nodes[1] - 1, v = igraph::V(y)[in_family(y, 2)])
+                                        degree_dist(y, v = igraph::V(y)[in_family(y, 2)])
                                       }),
            "Geodesics" = lapply(nets,
                                function(y){
@@ -306,7 +313,18 @@ gof.mmsbm <- function(x,
                       Observed_l, gof_stat,
                       SIMPLIFY = FALSE)
   Observed <- do.call("rbind", obs_stats)
-  res_df <- merge(sim_stats_full, Observed)
+  ## A value found only in the simulated networks, or only in the observed ones, has frequency 
+  ## zero in the others (which may have no values at all, e.g. if none of them has ties)
+  if(is.null(sim_stats_full)){
+    sim_stats_full <- data.frame(LB = numeric(0), Est = numeric(0), UB = numeric(0), GOF = character(0), Val = numeric(0))
+  }
+  if(is.null(Observed)){
+    Observed <- data.frame(Observed = numeric(0), GOF = character(0), Val = numeric(0))
+  }
+  res_df <- merge(sim_stats_full, Observed, by = c("GOF", "Val"), all = TRUE)
+  for(v in c("LB", "Est", "UB", "Observed")){
+    res_df[[v]][is.na(res_df[[v]])] <- 0
+  }
 
   ## Plot results
   return(ggplot2::ggplot(data=res_df, .aesNames(x="Val", y="Observed")) +
