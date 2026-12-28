@@ -17,14 +17,20 @@ Rcpp::NumericMatrix approxB(Rcpp::NumericVector y,
     r = d_id(d, 1);
     for(int g = 0; g < N_BLK; ++g){
       for(int h = 0; h < N_BLK; ++h){
-        if((g <= h) | directed){
-          prob_temp = pi_mat(g, s) * pi_mat(h, r);
-          num(h, g) += y[d] * prob_temp;
-          den(h, g) += prob_temp;
-        } else{
-          num(h, g) = num(g, h);
-          den(h, g) = den(g, h);
-        }
+        prob_temp = pi_mat(g, s) * pi_mat(h, r);
+        num(h, g) += y[d] * prob_temp;
+        den(h, g) += prob_temp;
+      }
+    }
+  }
+  if(!directed){
+    //A dyad counts for blocks g and h whichever of its two nodes is in g
+    for(int g = 0; g < N_BLK; ++g){
+      for(int h = g + 1; h < N_BLK; ++h){
+        num(h, g) += num(g, h);
+        num(g, h) = num(h, g);
+        den(h, g) += den(g, h);
+        den(g, h) = den(h, g);
       }
     }
   }
