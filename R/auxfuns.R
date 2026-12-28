@@ -185,7 +185,6 @@
   zlim <- c(0, 1)
   opar <- par(no.readonly = TRUE)
   on.exit(par(opar), add = TRUE)
-  stick <- TRUE
   nlevel <- length(col)
   midpoints <- seq(zlim[1], zlim[2], length.out=nlevel)
   delta <- (midpoints[2] - midpoints[1])/2
@@ -839,6 +838,11 @@
   } else {
     res <- .newTime(object, as.data.frame(new.data.monad))
     res$nid <- .newID(res$data, .famnode(object, f), "(nid)")
+    if(!(res$nid %in% colnames(res$data))){
+      node_var <- if(is.null(.famnode(object, f))) "(nid)" else .famnode(object, f)
+      stop("The new monadic data", if(.nfam(object) > 1L) paste(" of family", f), " must identify nodes in a column named '", 
+           node_var, "'", if(identical(node_var, "nid")) " (the name they have in a model estimated without monadic data)", ".")
+    }
     res$C_mat <- matrix(0, ncol = .fam(object, "n_blocks", f), nrow = nrow(res$data))
   }
   res$X <- .designMatrix(.famform(object, f), res$data, .famdata(object, f), rownames(coefs), "monadic",

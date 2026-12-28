@@ -291,6 +291,8 @@ plot.mmsbm <- function(x, type="groups", FX=NULL, node=NULL, family=1, nodelabel
 ## Effects of a shift in a monadic covariate, as computed by covFX(): their distribution
 ## over dyads, their average by time period, and their average by node
 .plotEffect <- function(x, FX, family, nodelabel){
+  ## Stops, before anything is drawn, if `FX` is not for the nodes of this family
+  nodes <- .nodeEffects(x, FX, family)
   cov <- strsplit(names(FX)[1], " ")[[1]][5]
   hist(FX[[5]], main=paste("Distribution of Marginal Effects:", cov),
        xlab=paste("Effect of", cov, "on Pr(Edge Formation)"))
@@ -304,7 +306,6 @@ plot.mmsbm <- function(x, type="groups", FX=NULL, node=NULL, family=1, nodelabel
     axis(1, at = time$at, labels = time$labels)
   }
 
-  nodes <- .nodeEffects(x, FX, family)
   nodes_labels <- .nodeLabels(x, names(nodes), family, nodelabel)
   plot(1, type="n", xlab="Node-Level Estimated Effect", ylab="",
        xlim=c(min(nodes), max(nodes) + 0.001),

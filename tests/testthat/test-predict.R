@@ -283,3 +283,28 @@ test_that("the argument names of the earlier bipartite methods are not dropped i
   expect_warning(predict(fit, new.data.mond = shifted, type = "mm"), "predict\\(\\) does not use.*new.data.mond")
   expect_warning(simulate(fit, seed = 4, parametric_mm = TRUE), "simulate\\(\\) does not use.*parametric_mm")
 })
+
+test_that("a model without monadic data takes new nodes under the identifier it stores", {
+  d <- test_data("uni_dynamic")
+  fit <- mmsbm(y ~ z, senderID = "sender", receiverID = "receiver", timeID = "time", data.dyad = d$dyad,
+               n.blocks = 2, mmsbm.control = list(seed = 123, svi = FALSE, hessian = FALSE))
+  later <- transform(d$dyad[d$dyad$time == 2004, ], time = 2005)
+  nodes <- unique(d$monad$node)
+  expect_error(predict(fit, new.data.dyad = later, new.data.monad = data.frame(node = nodes, time = 2005), forecast = TRUE),
+               "must identify nodes in a column named 'nid'")
+  pred <- predict(fit, new.data.dyad = later, new.data.monad = data.frame(nid = nodes, time = 2005), forecast = TRUE)
+  expect_length(pred, nrow(later))
+  expect_false(anyNA(pred))
+})
+
+test_that("plots of effects refuse a covFX() result of the other family before drawing", {
+  fit <- test_fit("bi_static")
+  fx <- covFX(fit, "x", 0.5, family = 2)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  page <- function()grDevices::recordPlot()
+  graphics::plot.new()
+  before <- page()
+  expect_error(plot(fit, type = "effect", FX = fx, family = 1), "use family = 2")
+  expect_identical(page(), before)
+})

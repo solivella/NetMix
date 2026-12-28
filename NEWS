@@ -281,6 +281,12 @@ Methods and other functions
   plot(type = "membership") with several nodes matched them by recycling.
   plot(type = "effectchange") needs a covFX() result of this version.
 
+- New monadic data that lack the node identifier stop with a message
+  that names the column needed ("nid" for a model estimated without
+  monadic data, as its help page now says); the error was "undefined
+  columns selected". plot(type = "effect") given the covFX() result of the
+  other family stops before drawing anything; it drew two plots first.
+
 - Calls that failed and now run: plot(type = "hmm"); head(t.correct =
   TRUE); blockmodel plots of static fits with numeric node identifiers;
   predict(), simulate() and gof() with new data on static fits; predict()
