@@ -823,6 +823,13 @@
       stop("Backcasting not supported: time periods that are not in the estimated model must follow its last one (", last, 
            "). Not in the model: ", paste(labels[ahead & before], collapse = ", "), ".")
     }
+    ## Other labels (character strings, factors) have no order that could be checked: any of
+    ## them that is not in the model, a misspelled one included, is taken as a later period. 
+    ## Say which ones are, where it matters (a single state has no chain to run forward).
+    if(any(ahead) && !(is.numeric(periods) || inherits(periods, "Date")) && (nrow(object$Kappa) > 1L)){
+      message("Time periods that are not in the estimated model are taken to follow its last one (", last, 
+              "), in this order: ", paste(labels[ahead], collapse = ", "), ".")
+    }
   }
   kappa <- matrix(1, nrow(object$Kappa), length(labels), dimnames = list(NULL, labels))
   kappa[,!ahead] <- object$Kappa[,labels[!ahead]]

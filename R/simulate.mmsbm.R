@@ -26,7 +26,8 @@
 #'          families of nodes in bipartite networks; as in estimation, gaps between the labels of periods are ignored. 
 #'          This is the rule \code{\link{predict.mmsbm}} follows with \code{forecast = TRUE}, which treats every period in its 
 #'          new data as coming after the model's last one. Numeric periods or dates that are not in the model and precede its last 
-#'          period are an error. 
+#'          period are an error. Periods labelled by character strings or factors cannot be checked in this way: every label 
+#'          that is not in the model is taken as a later period, and a message lists the periods so treated. 
 #' 
 #' @return List of length \code{nsim} of simulated networks. 
 #'         If \code{new.data.dyad = NULL}, each element is a vector of length \code{nrow(object$dyadic.data)}. 
