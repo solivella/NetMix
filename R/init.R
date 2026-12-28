@@ -42,6 +42,11 @@
 ## approximate each period's blockmodel and use it to give blocks the same labels in all periods.
 .initPiUnipartite <- function(soc_mats, dyads, edges, nodes_pp, dyads_pp,
                               n.blocks, periods, directed, ctrl){
+  if(n.blocks[1] == 1L){
+    ## Nothing to cluster: every node is in the only block
+    nodes <- unlist(lapply(soc_mats, colnames))
+    return(matrix(1, 1, length(nodes), dimnames = list(1, nodes)))
+  }
   temp_res <- vector("list", periods)
   for(i in 1:periods){
     if(!ctrl$init_gibbs) {

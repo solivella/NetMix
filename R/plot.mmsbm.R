@@ -97,7 +97,13 @@ plot.mmsbm <- function(x, type="groups", FX=NULL, node=NULL, family=1, nodelabel
     colRamp <- colorRamp(c("#DCDCDC","#808080","#000000"))
     g.mode <- ifelse(x$forms$directed, "directed", "undirected")
     block.G <- igraph::graph_from_adjacency_matrix(edge_prob, mode=g.mode, weighted=TRUE)
-    e.weight <- (1/diff(range(igraph::E(block.G)$weight))) * (igraph::E(block.G)$weight - max(igraph::E(block.G)$weight)) + 1
+    ## Edges are shaded by where their probability lies in the range of all of them (a single
+    ## group, or equal probabilities, have no range)
+    e.weight <- if(diff(range(igraph::E(block.G)$weight)) > 0){
+      (1/diff(range(igraph::E(block.G)$weight))) * (igraph::E(block.G)$weight - max(igraph::E(block.G)$weight)) + 1
+    } else {
+      rep(1, igraph::ecount(block.G))
+    }
     e.cols <- rgb(colRamp(e.weight), maxColorValue = 255)
     times.arg <- if(g.mode == "directed") {
       n_blocks
@@ -105,7 +111,7 @@ plot.mmsbm <- function(x, type="groups", FX=NULL, node=NULL, family=1, nodelabel
       rev(seq_len(n_blocks))
     }
     ## Loops point away from the center of the circle
-    loop.rads <- -(((seq_len(n_blocks) - 1) / (n_blocks - 1) * (2 * pi)) %% (2 * pi))
+    loop.rads <- -(((seq_len(n_blocks) - 1) / max(n_blocks - 1, 1) * (2 * pi)) %% (2 * pi))
     loop.rads <- rep(loop.rads, times = times.arg)
     igraph::plot.igraph(block.G, main = "",
                         edge.width=4, edge.color=e.cols,  edge.curved = x$forms$directed, edge.arrow.size = 0.65,

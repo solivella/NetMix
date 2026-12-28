@@ -44,7 +44,8 @@
 #'    formula in \code{formula.monad} has no predictors.     
 #' @param n.blocks Integer value. How many latent groups should be used to estimate the model? When
 #'    \code{bipartite=TRUE}, a vector with the number of groups of senders and of receivers (a single value
-#'    is used for both).
+#'    is used for both). A single group is allowed (in one or in both families of nodes): every node then belongs to it, 
+#'    and the monadic predictors of that family play no role.
 #' @param n.hmmstates Integer value. How many hidden Markov state should be used in the HMM? Defaults 
 #'    to 1 (i.e. no HMM).  
 #' @param directed Boolean. Is the network directed? Defaults to \code{TRUE}. Bipartite networks are always
