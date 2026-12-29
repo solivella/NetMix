@@ -274,7 +274,8 @@ Object of class \code{mmsbm}. List with named components (for bipartite networks
                         \code{n.blocks[1]} by \code{n.blocks[2]}, with rows named \code{"1 Group 1"}, \code{"1 Group 2"}, ... 
                         and columns named \code{"2 Group 1"}, \code{"2 Group 2"}, ...}
       \item{vcov_blockmodel}{If \code{hessian=TRUE}, variance-covariance matrix of parameters in blockmodel, ordered in column-major order 
-                        (for undirected networks, of the elements on and below its main diagonal).}
+                        (for undirected networks, of the elements on and below its main diagonal). \code{\link{bootBlockmodel}} 
+                        (experimental) computes a matrix of the same layout by parametric bootstrap.}
       \item{MonadCoef*}{Array of estimated coefficient values for monadic covariates. Has a row per predictor (the intercept first), 
                        \code{n.blocks} columns, and \code{n.hmmstates} slices.}
       \item{vcov_monad*}{If \code{hessian=TRUE}, variance-covariance matrix of monadic coefficients. It is the inverse of the Hessian, at 
@@ -313,6 +314,10 @@ Object of class \code{mmsbm}. List with named components (for bipartite networks
       \item{forms}{Values of selected formal arguments used by other methods: \code{directed}, \code{senderID}, \code{receiverID}, 
                    \code{timeID}, \code{nodeID}, \code{n.blocks}, \code{hessian}, \code{formula.dyad}, \code{formula.monad} and, 
                    if given, \code{trialsID}; together with \code{t_id_d}, the (zero-based) index of the time period of each dyad. 
+                   Element \code{mmsbm.control} holds the controls that the call set, with the seed that was used and the priors 
+                   of the coefficients as the model used them (one value per coefficient of the standardized predictors), and without 
+                   initial values and \code{fixed_mm}, which \code{start.values} names if the call set them: 
+                   \code{\link{bootBlockmodel}} estimates the model again with these controls. 
                    Formulas are stored as they were used in estimation: 
                    \code{formula} objects, with the indicators of missing values added by \code{missing = "indicator method"}. 
                    Elements \code{predvars.dyad} and \code{predvars.monad} hold the predictors of each formula as they were evaluated 
@@ -394,7 +399,10 @@ every iteration or on random batches of nodes (stochastic variational inference;
         (1.01). In default fits (\code{svi = TRUE}) of unipartite networks, most of which did not converge, it was 0.16 to 0.31 
         times for the blockmodel (see \code{\link{vcov.mmsbm}} for the designs). The estimates themselves are biased, toward 
         zero in some of the simulated designs and away from zero in others, so that intervals of plus or minus 1.96 standard errors 
-        covered the true blockmodel and dyadic coefficients much less often than 95 percent of the time.
+        covered the true blockmodel and dyadic coefficients much less often than 95 percent of the time. 
+        For the blockmodel, the experimental \code{\link{bootBlockmodel}} computes standard errors that include the uncertainty 
+        about the groups, by estimating the model again on networks simulated from it. They are not calibrated either: in 
+        simulations of nine designs they were 0.68 to 1.63 times the standard deviation of the estimates (see its help page).
   \item \emph{Families of nodes without monadic predictors.} When the mixed-memberships of a family of nodes have no predictors 
         (\code{formula.monad = ~ 1}), estimation can end with practically the same mixed-membership vector for every node of 
         the family. The algorithm converges as usual in that case, so it has to be checked for in the estimated mixed-memberships 
