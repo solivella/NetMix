@@ -21,7 +21,7 @@
     list(.initPiUnipartite(soc_mats, dyads, edges, nodes_pp, dyads_pp,
                            n.blocks, periods, directed, ctrl))
   } else if(periods == 1){
-    .initPiCocluster(soc_mats[[1]], n.blocks)
+    .initPiCocluster(soc_mats[[1]], n.blocks, ctrl$mu_block)
   } else {
     .initPiRefit(periods, ctrl, fit_period)
   }
@@ -167,7 +167,12 @@
 ## vectors only hold noise. Edge values other than zero and one (e.g. the proportions of
 ## successes of binomial outcomes) are used as they are. When this fails, or leaves some of the
 ## requested blocks of either family empty, nodes are assigned to blocks at random instead.
-.initPiCocluster <- function(soc_mat, n.blocks){
+## A partition says nothing about how its blocks are numbered, while the prior of the blockmodel
+## (`mu_block`: its mean on the main diagonal and elsewhere) tells the block pairs with the same
+## number from the others. The blocks of the two families are therefore numbered so that the
+## tie proportions between them are as close to the prior mean as an order of the blocks can
+## make them, as the blocks of period fits are (.matchPeriods()).
+.initPiCocluster <- function(soc_mat, n.blocks, mu_block = NULL){
   n_nodes <- dim(soc_mat)
   classes <- tryCatch({
     scale <- lapply(list(rowSums(soc_mat), colSums(soc_mat)), function(deg)sqrt(deg + mean(deg)))
@@ -181,6 +186,21 @@
   usable <- all(vapply(1:2, function(f){
     (length(classes[[f]]) == n_nodes[f]) && (length(unique(classes[[f]])) == n.blocks[f])
   }, TRUE))
+  ## (every order of the blocks is tried: with many blocks, they keep the order in which they
+  ## first appear among the nodes)
+  if(usable && !is.null(mu_block) && (prod(factorial(n.blocks[1:2])) <= 20000)){
+    ## Proportion of ties between every pair of blocks, receivers along rows as in the blockmodel
+    implied <- vapply(seq_len(n.blocks[1]), function(g){
+      vapply(seq_len(n.blocks[2]), function(h){
+        mean(soc_mat[classes[[1]] == g, classes[[2]] == h])
+      }, 0.0)
+    }, numeric(n.blocks[2]))
+    implied <- matrix(implied, n.blocks[2], n.blocks[1])
+    prior <- array(plogis(mu_block[2]), dim(implied))
+    diag(prior) <- plogis(mu_block[1])
+    perm <- .alignBlocks(implied, prior, canonical = TRUE)$perm
+    classes <- list(match(classes[[1]], perm[[2]]), match(classes[[2]], perm[[1]]))
+  }
   lapply(1:2, function(f){
     block <- if(usable) classes[[f]] else sample(rep_len(seq_len(n.blocks[f]), n_nodes[f]))
     mm <- matrix(0, n.blocks[f], n_nodes[f], dimnames = list(NULL, dimnames(soc_mat)[[f]]))
@@ -353,11 +373,15 @@
   }
   row_perms <- gtools::permutations(nrow(block), nrow(block))
   col_perms <- gtools::permutations(ncol(block), ncol(block))
-  best <- list(perm = list(row_perms[1,], col_perms[1,]), dist = Inf, first = -Inf)
+  best <- list(perm = list(row_perms[1,], col_perms[1,]), dist = Inf, first = -Inf, cand = NULL)
   ## Permutations at the same distance from the target differ in their computed distances by
   ## rounding error only, which depends on such things as the order of the rows of the data.
   ## Among them the first one tried is kept or, with `canonical`, the one whose larger
-  ## elements come first.
+  ## elements come first: the one with the largest weighted sum of its elements and, among
+  ## orders that tie in that sum as well (as happens with few nodes per block, whose tie
+  ## proportions are simple fractions), the one that is larger at the first element at which
+  ## they differ. Which order is tried first depends on how the blocks were numbered
+  ## beforehand, and with it on the order of the rows of the data.
   tol <- if(canonical) 1e-8 else 1e-10
   weight <- array(rev(seq_along(block)), dim(block))
   for(i in seq_len(nrow(row_perms))){
@@ -365,12 +389,24 @@
       cand <- block[row_perms[i,], col_perms[j,], drop = FALSE]
       dist <- base::norm(cand - target, type = "f")
       first <- if(canonical) sum(weight * cand) else 0.0
-      if(isTRUE(dist < best$dist - tol) || (canonical && isTRUE(abs(dist - best$dist) <= tol) && isTRUE(first > best$first))){
-        best <- list(perm = list(row_perms[i,], col_perms[j,]), dist = dist, first = first)
+      closer <- isTRUE(dist < best$dist - tol)
+      if(!closer && canonical && isTRUE(abs(dist - best$dist) <= tol)){
+        closer <- isTRUE(first > best$first + tol) ||
+          (isTRUE(abs(first - best$first) <= tol) && .largerFirst(cand, best$cand, tol))
+      }
+      if(closer){
+        best <- list(perm = list(row_perms[i,], col_perms[j,]), dist = dist, first = first, cand = cand)
       }
     }
   }
   return(best[c("perm", "dist")])
+}
+
+## Is the first element at which two matrices differ (by more than `tol`) larger in `a`?
+.largerFirst <- function(a, b, tol){
+  d <- as.vector(a - b)
+  d <- d[abs(d) > tol]
+  (length(d) > 0) && (d[1] > 0)
 }
 
 ## Initial memberships supplied by the user for one node family (`what` is how they are

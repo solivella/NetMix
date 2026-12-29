@@ -102,7 +102,10 @@ hold values for specific nodes or predictors, and must be a list of two (senders
    \item{spectral}{Boolean. Type of initialization algorithm for mixed-membership vectors of unipartite networks when \code{init_gibbs=FALSE}. 
                If \code{TRUE} (default), use spectral clustering with degree correction; otherwise, use kmeans algorithm. 
                (Bipartite networks observed in a single time period are initialized by spectral co-clustering: k-means on the leading 
-               singular vectors of the sociomatrix, scaled by the degrees of senders and receivers.)}
+               singular vectors of the sociomatrix, scaled by the degrees of senders and receivers. The groups found are numbered 
+               so that the proportions of ties between them are as close as possible to the prior mean of the blockmodel, 
+               \code{mu_block}, unless the two families have more than 20000 joint orders of their groups; when \code{mm_init_t} 
+               is given for one family only, the groups of the other are not renumbered to agree with it.)}
    \item{init_gibbs}{Boolean. Should a collapsed Gibbs sampler of non-regression mmsbm be used to initialize
                mixed-membership vectors of unipartite networks, instead of a spectral or simple kmeans initialization?
                Setting to \code{TRUE} will result in slower initialization and faster model estimation. When \code{TRUE}, results are typically very sensitive to

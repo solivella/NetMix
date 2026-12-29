@@ -221,6 +221,8 @@ Estimation: results that differ from 0.2.0.4
   initial values, and another local optimum, on another machine. Most
   fits change, by no more than they did with another seed. The clusters
   themselves can still depend on that rounding: see Known limitations.
+  (The groups of bipartite networks are then renumbered by the prior of
+  the blockmodel: see the section on the development branches.)
 
 - The Gibbs initializer (init_gibbs = TRUE, the default with several
   hidden Markov states) is given binary ties: edge values other than 0 and
@@ -492,11 +494,40 @@ For users of the development branches dynBipartite and complete
   FALSE by default. Periods are identified by their values of timeID,
   which need not be 1, 2, ...
 
+- The initial groups of a bipartite network observed in a single period
+  (and of every period, in the fits that initialize models of several)
+  are numbered so that the tie proportions between them are closest to
+  the prior mean of the blockmodel (mu_block), which expects more ties
+  between groups with the same number under the default. A partition
+  says nothing about the numbers of its groups, and half of the
+  numberings start the model in conflict with that prior: in 120
+  simulated networks with (2,2) groups, such a start ended with a lower
+  bound that was 11.7 lower on average and a larger error of the
+  blockmodel (0.038 against 0.033). In 360 further networks with two or
+  three groups per family, every fit now starts in agreement with the
+  prior (17% to 47% did), with a higher lower bound, a smaller error of
+  the blockmodel and memberships at least as close to the truth. The
+  fits that start this way overestimate the dyadic coefficient in small
+  networks with clear structure (by about 16% with 30 by 20 nodes, not
+  with 60 by 40), as they did before for the seeds that started so. The
+  numbering does not depend on the seed or on the order of the rows of
+  the data, so comparing seeds no longer tries other numberings (see the
+  Note on starting values in ?mmsbm): in 240 networks with three groups
+  in a family, the best of five seeds had a lower bound more than 1
+  higher before than now in 14 (all 14 with weak structure), and more
+  than 1 lower in 86. The fit itself can still depend on the order of
+  the rows. With more than 20000 joint orders of the groups (six and
+  five groups, seven and three, or eight and one, for instance) they
+  keep the order in which they first appear among the nodes. When
+  mm_init_t is given for one family only, the groups of the other are
+  not renumbered to agree with it.
+
 - Those period fits use the design and priors of the model and start from
   a prior draw of the blockmodel. Group labels are matched across periods
   on blockmodels and on the memberships of shared nodes, and a fixed rule
-  decides between equivalent labellings, so that the order of the rows
-  does not.
+  decides between equivalent labellings. The period fits themselves, and
+  with them the model and sometimes its labels, still depend on the
+  order of the rows of data.dyad within a period.
 
 - Other differences in results: LowerBound is the bound described above
   (the bipartite code left out the entropy of the group indicators);
