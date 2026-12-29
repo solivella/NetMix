@@ -395,6 +395,15 @@ Input checking
   with a warning that lists them; one-mode calls dropped them without
   notice. This includes nstarts, which had a default but was never used.
 
+- gamma_init must have one finite value per dyadic predictor, in the order
+  of DyadCoef. In a model with one dyadic predictor, values beyond it
+  were returned as extra elements of DyadCoef without a name (hessian =
+  FALSE) or stopped the fit with an error about names (hessian = TRUE);
+  with several predictors the call stopped with "non-conformable
+  arguments". Its names are not needed; values named after all the
+  predictors in another order are put in the order of the model (they
+  were taken in the order given).
+
 - Controls of an initializer that the model does not use are ignored with
   a warning that names them; they were ignored without notice. These are
   spectral, init_gibbs, alpha and permute in bipartite models, and

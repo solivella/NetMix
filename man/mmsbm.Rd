@@ -209,11 +209,12 @@ hold values for specific nodes or predictors, and must be a list of two (senders
    \item{beta_init_ols}{Boolean. When \code{beta_init} is not given, should initial monadic coefficients be the least-squares coefficients of the 
                         initial mixed-memberships on the (standardized) monadic predictors, rather than draws from their prior? Defaults to \code{TRUE} 
                         for bipartite networks, and to \code{FALSE} otherwise.}
-   \item{gamma_init}{Vector. Optional initial values for dyadic coefficients, on the scale of the standardized predictors, as 
+   \item{gamma_init}{Vector. Optional initial values for dyadic coefficients, one per dyadic predictor in the order of \code{DyadCoef}, on the scale of the standardized predictors, as 
                      \code{beta_init}: predictors are centered and, if they take more than two values, divided by twice their standard 
                      deviation. The \code{DyadCoef} that is returned are on the scale of the predictors as given, so the estimates of 
                      an earlier fit have to be multiplied by twice the standard deviation of their predictor (if it takes more than 
-                     two values) to be used here.}
+                     two values) to be used here. Names are not needed; values named after all the predictors (as \code{DyadCoef} names them) 
+                     in another order are put in the order of the model.}
    \item{permute}{Boolean. Should all permutations be tested to realign initial block models in dynamic, unipartite case? If \code{FALSE}, realignment is 
                  done via faster graph matching algorithm, but may not be exact. Defaults to \code{TRUE}. All \code{n.blocks!} orders of 
                  the groups are then tried in every time period but the one with most nodes, which takes minutes with ten groups and is not 

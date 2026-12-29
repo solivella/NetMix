@@ -187,11 +187,12 @@
 #'        \item{beta_init_ols}{Boolean. When \code{beta_init} is not given, should initial monadic coefficients be the least-squares coefficients of the 
 #'                             initial mixed-memberships on the (standardized) monadic predictors, rather than draws from their prior? Defaults to \code{TRUE} 
 #'                             for bipartite networks, and to \code{FALSE} otherwise.}
-#'        \item{gamma_init}{Vector. Optional initial values for dyadic coefficients, on the scale of the standardized predictors, as 
+#'        \item{gamma_init}{Vector. Optional initial values for dyadic coefficients, one per dyadic predictor in the order of \code{DyadCoef}, on the scale of the standardized predictors, as 
 #'                          \code{beta_init}: predictors are centered and, if they take more than two values, divided by twice their standard 
 #'                          deviation. The \code{DyadCoef} that is returned are on the scale of the predictors as given, so the estimates of 
 #'                          an earlier fit have to be multiplied by twice the standard deviation of their predictor (if it takes more than 
-#'                          two values) to be used here.}
+#'                          two values) to be used here. Names are not needed; values named after all the predictors (as \code{DyadCoef} names them) 
+#'                          in another order are put in the order of the model.}
 #'        \item{permute}{Boolean. Should all permutations be tested to realign initial block models in dynamic, unipartite case? If \code{FALSE}, realignment is 
 #'                      done via faster graph matching algorithm, but may not be exact. Defaults to \code{TRUE}. All \code{n.blocks!} orders of 
 #'                      the groups are then tried in every time period but the one with most nodes, which takes minutes with ten groups and is not 
@@ -854,6 +855,11 @@ mmsbm <- function(formula.dyad,
                     default_missing = indicator_default[[nm]])
     })
   }
+  ## Initial dyadic coefficients given by the user are checked here, before the initial
+  ## memberships are computed (which takes the fits of all periods in some models)
+  if(!is.null(ctrl[["gamma_init"]])){
+    ctrl$gamma_init <- .userGamma(ctrl$gamma_init, colnames(Z))
+  }
   ## The blockmodel is handled with receiver blocks along rows, and transposed on return
   mu_block <- array(ctrl[["mu_block"]][2], c(K[rf], K[1]))
   diag(mu_block) <- ctrl[["mu_block"]][1]
@@ -1423,6 +1429,38 @@ mmsbm <- function(formula.dyad,
   ok <- c(forget_rate = valid(mmsbm.control[["forget_rate"]], function(x)(x > 0.5) && (x <= 1.0)),
           delay = valid(mmsbm.control[["delay"]], function(x)x >= 0.0))
   mmsbm.control[names(ok)[ok]]
+}
+
+## Initial dyadic coefficients supplied by the user, checked against the dyadic predictors of
+## the model (`preds`, the columns of the design matrix): one finite value per predictor, taken
+## in their order. Values for predictors that are not in the model (an indicator of missing
+## values that the model does not have, say) would be returned as coefficients without a name.
+## Names are not needed. When they are exactly the predictors in another order, the values are
+## put in the order of the model; any other names are left alone, as before (a logical
+## predictor z is in the model as zTRUE, and a value named after z is still its value).
+## A model without dyadic predictors uses no such value: it takes none (the DyadCoef of an
+## earlier fit of it) or a single one.
+.userGamma <- function(gamma, preds){
+  n_pred <- length(preds)
+  right_length <- if(n_pred > 0L) length(gamma) == n_pred else length(gamma) <= 1L
+  if(!is.numeric(gamma) || !right_length){
+    unknown <- setdiff(names(gamma), c(preds, ""))
+    stop("gamma_init must be a numeric vector with one value per dyadic predictor (", n_pred,
+         ")", if(n_pred > 0L) paste0(", in the order of DyadCoef (", paste(preds, collapse = ", "), ")"),
+         "; it ", if(is.numeric(gamma)) paste("has", length(gamma)) else "is not numeric",
+         if(length(unknown) > 0L) paste0(", and is named after predictors that are not in the model: ", paste(unknown, collapse = ", ")),
+         ".")
+  }
+  if(n_pred == 0L){
+    return(0)
+  }
+  if(!all(is.finite(gamma))){
+    stop("gamma_init must not have missing or infinite values.")
+  }
+  if((n_pred > 1L) && !is.null(names(gamma)) && !anyDuplicated(names(gamma)) && setequal(names(gamma), preds)){
+    gamma <- gamma[preds]
+  }
+  gamma
 }
 
 ## Stops if any of the variables `vars` is not a column of the data frame `dat` (`what` is

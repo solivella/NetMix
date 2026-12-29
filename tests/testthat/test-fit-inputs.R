@@ -337,6 +337,35 @@ test_that("initial values of the blockmodel and of the coefficients must have th
   expect_error(fit_bip(list(b_init_t = matrix(0, 2, 3))), "a row per group of receivers \\(3\\) and a column per group of senders \\(2\\)")
   expect_error(fit_bip(list(b_init_t = matrix(0, 3, 2))), NA)
   expect_error(fit_uni(list(beta_init = array(0, c(1, 2, 1)))), "beta_init must be an array with a row per monadic predictor")
+  ## One initial value per dyadic predictor: more were returned as coefficients without a name
+  expect_error(fit_uni(list(gamma_init = c(0, 0))), "gamma_init must be a numeric vector with one value per dyadic predictor \\(1\\)")
+  expect_error(fit_uni(list(gamma_init = c(z = 0, z_missing = 0))), "it has 2, and is named after predictors that are not in the model: z_missing")
+  expect_named(fit_uni(list(gamma_init = c(z = 0.5)))$DyadCoef, "z")
+  expect_error(fit_uni(list(gamma_init = NA_real_)), "gamma_init must not have missing or infinite values")
+  expect_error(fit_uni(list(gamma_init = "0")), "gamma_init must be a numeric vector.*; it is not numeric")
+  ## A model without dyadic predictors can be started from its own (empty) coefficients
+  none <- fit_uni(formula.dyad = y ~ 1)
+  expect_length(none$DyadCoef, 0)
+  expect_identical(fit_uni(list(gamma_init = none$DyadCoef), formula.dyad = y ~ 1)$LowerBound, none$LowerBound)
+  expect_identical(fit_uni(list(gamma_init = 0.3), formula.dyad = y ~ 1)$LowerBound, none$LowerBound)
+  expect_error(fit_uni(list(gamma_init = c(0, 0)), formula.dyad = y ~ 1), "one value per dyadic predictor \\(0\\); it has 2")
+  ## Names are not needed: a value named after the variable of a term, not after the term, is still taken
+  expect_named(fit_uni(list(gamma_init = c(z = 0.5)), formula.dyad = y ~ I(z > 0))$DyadCoef, "I(z > 0)TRUE")
+  ## Values named after the predictors in another order go to the predictors they are named after
+  two <- transform(test_data("uni_static")$dyad, w = abs(z))
+  in_order <- fit_uni(list(gamma_init = c(z = 0.5, w = -0.5)), formula.dyad = y ~ z + w, data.dyad = two)
+  expect_identical(fit_uni(list(gamma_init = c(w = -0.5, z = 0.5)), formula.dyad = y ~ z + w, data.dyad = two)$DyadCoef, in_order$DyadCoef)
+  expect_false(identical(fit_uni(list(gamma_init = c(-0.5, 0.5)), formula.dyad = y ~ z + w, data.dyad = two)$DyadCoef, in_order$DyadCoef))
+})
+
+test_that("initial dyadic coefficients are checked before the fits of single periods are run", {
+  skip_if(utils::packageVersion("testthat") < "3.2.0", "needs local_mocked_bindings()")
+  ## (the fits that initialize a bipartite model of several periods can take long)
+  period_fits <- 0
+  local_mocked_bindings(.initPiRefit = function(...){ period_fits <<- period_fits + 1; stop("period fits were run") }, .package = "NetMix")
+  expect_error(do.call(mmsbm, test_call("bi_dynamic", list(gamma_init = c(0, 0)))),
+               "gamma_init must be a numeric vector with one value per dyadic predictor \\(1\\)")
+  expect_identical(period_fits, 0)
 })
 
 test_that("controls can be given under the names of earlier bipartite versions", {
