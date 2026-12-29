@@ -79,8 +79,8 @@ without_repair_warning <- function(expr){
 }
 
 ## Runs `expr` without the warning that mmsbm() raises when a fit stops at `vi_iter`: whether
-## a small model converges can depend on the labels that k-means gives its initial clusters,
-## which differ between platforms. Any other warning is left alone.
+## a small model converges can depend on rounding, which differs between platforms. Any other
+## warning is left alone.
 without_convergence_warning <- function(expr){
   withCallingHandlers(expr, warning = function(w){
     if(grepl("Model did not converge after", conditionMessage(w), fixed = TRUE)){

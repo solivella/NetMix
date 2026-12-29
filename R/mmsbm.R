@@ -354,10 +354,12 @@
 #'   \item \emph{Starting values.} The algorithm finds a local optimum that depends on its (partly random) starting values, 
 #'         and the latent groups are identified only up to their labels: fits from different seeds can differ, or number 
 #'         the same groups differently. Set \code{seed} for reproducible results, and consider comparing a few seeds. 
-#'         With the same seed, results can still differ between machines: most initial values come from k-means (see 
-#'         \code{init_gibbs}), which numbers 
-#'         its clusters in an order that can depend on rounding in the linear algebra library (BLAS) that R is linked to, and 
-#'         another numbering can lead to another local optimum.
+#'         (A bipartite network observed in a single time period, without missing dyads, usually starts from the same groups whatever the seed, 
+#'         which under the default controls then only sets the initial dyadic coefficients and the draws behind the standard errors: supply \code{mm_init_t} 
+#'         to explore other starts.)
+#'         With the same seed, results can still differ between machines, because linear algebra libraries (BLAS) round 
+#'         differently: usually by less than the convergence tolerance, and by more when rounding leads a fit to another 
+#'         local optimum. 
 #' }
 #' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
 #' 
@@ -887,10 +889,10 @@ mmsbm <- function(formula.dyad,
       ## two states), every distinct period starts in a state of its own
       period_key <- apply(dyad_time, 1, paste, collapse = " ")
       if(length(unique(period_key)) > n.hmmstates){
-        state_init <- fitted(kmeans(x = dyad_time,
-                                    centers = n.hmmstates,
-                                    iter.max = 15,
-                                    nstart = 15), "classes")
+        state_init <- .clusterOrder(fitted(kmeans(x = dyad_time,
+                                                  centers = n.hmmstates,
+                                                  iter.max = 15,
+                                                  nstart = 15), "classes"))
       } else {
         state_init <- match(period_key, unique(period_key))
       }

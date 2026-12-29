@@ -80,21 +80,25 @@
       } else {
         target <- U
       }
-      if(nrow(unique(target)) > n.blocks[1]){
-        clust_internal <- fitted(kmeans(x = target,
-                                        centers = n.blocks[1],
-                                        iter.max = 15,
-                                        nstart = 10), "classes")
-
-      } else {
-        init_c <- sample(1:nrow(target), n.blocks[1], replace = FALSE)
-        cents <- jitter(target[init_c, ])
-        clust_internal <- fitted(suppressWarnings(kmeans(x = target,
-                                                         centers = cents,
-                                                         iter.max = 15,
-                                                         algorithm = "Lloyd",
-                                                         nstart = 1)), "classes")
-      }
+      ## (with no more distinct rows than blocks, k-means is given centers. How many rows are
+      ## distinct can depend on rounding, so the choice, and the draws for the centers, are
+      ## made where the number of draws does not matter: see .clusterOrder())
+      clust_internal <- .clusterOrder({
+        if(nrow(unique(target)) > n.blocks[1]){
+          fitted(kmeans(x = target,
+                        centers = n.blocks[1],
+                        iter.max = 15,
+                        nstart = 10), "classes")
+        } else {
+          init_c <- sample(1:nrow(target), n.blocks[1], replace = FALSE)
+          cents <- jitter(target[init_c, ])
+          fitted(suppressWarnings(kmeans(x = target,
+                                         centers = cents,
+                                         iter.max = 15,
+                                         algorithm = "Lloyd",
+                                         nstart = 1)), "classes")
+        }
+      })
 
       phi_internal <- model.matrix(~ factor(clust_internal, 1:n.blocks[1]) - 1)
       phi_internal <- .transf(phi_internal)
@@ -170,8 +174,8 @@
     n_vec <- min(n.blocks[1:2], n_nodes)
     dec <- svd(soc_mat / scale[[1]] / rep(scale[[2]], each = n_nodes[1]), nu = n_vec, nv = n_vec)
     lapply(1:2, function(f){
-      suppressWarnings(kmeans(list(dec$u, dec$v)[[f]] / scale[[f]], centers = n.blocks[f],
-                              iter.max = 30, nstart = 20))$cluster
+      .clusterOrder(suppressWarnings(kmeans(list(dec$u, dec$v)[[f]] / scale[[f]], centers = n.blocks[f],
+                                            iter.max = 30, nstart = 20))$cluster)
     })
   }, error = function(e)list(NULL, NULL))
   usable <- all(vapply(1:2, function(f){
@@ -443,4 +447,22 @@
   }
   ## vapply() returns a plain vector for a single predictor and a single block
   array(beta_init, dim(mu_beta), dimnames(mu_beta))
+}
+
+## Cluster labels of a call to k-means, numbered in the order in which the clusters first appear
+## among the rows that were clustered. `kmeans_call` is that call, which is evaluated here.
+## Two things about k-means depend on rounding, which differs between linear algebra libraries
+## (BLAS), and are taken out here:
+## - it numbers its clusters after the random start that it returns, and when several starts
+##   reach the same partition rounding decides which one that is;
+## - it draws its starting centers among the distinct rows, and rows that are equal but for
+##   rounding make the number of random draws vary: the generator is therefore given a seed
+##   drawn beforehand, so that what follows does not depend on how many draws were made
+##   (also when k-means stops with an error, which the co-clustering initializer survives).
+## The partition itself is as k-means returns it, and can still depend on rounding.
+.clusterOrder <- function(kmeans_call){
+  seed_after <- sample.int(.Machine$integer.max, 1)
+  on.exit(set.seed(seed_after))
+  cluster <- kmeans_call
+  match(cluster, unique(cluster))
 }

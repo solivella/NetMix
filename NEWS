@@ -84,8 +84,10 @@ Estimation: results that differ from 0.2.0.4
   lower bound of the log joint density of data and coefficients, a sum
   over dyads, nodes and periods (the earlier value mixed averages per dyad
   and per node and was not a bound). Example: the model of the mmsbm()
-  help page, fitted with svi = FALSE, has exactly the estimates of 0.2.0.4
-  and reports -2060.1 where 0.2.0.4 reported -26.1.
+  help page, fitted with svi = FALSE, has the estimates of 0.2.0.4 with
+  its two groups in the other order and differences of about 0.001 in
+  the memberships (its initial clusters are numbered differently: see
+  k-means, below), and reports -2060.2 where 0.2.0.4 reported -26.1.
 
 - Stochastic variational inference (svi = TRUE, the default for one-mode
   networks) now recomputes the tie probabilities of all dyads after each
@@ -204,6 +206,21 @@ Estimation: results that differ from 0.2.0.4
   is kept. The computed distances of such orders differ by rounding
   error alone, which decided between them. The initial values of some
   models with such ties change (51 of 3381 small models tried).
+
+- Initial clusters from k-means are numbered in the order in which they
+  first appear among the rows that are clustered (nodes, in the order in
+  which the dyadic data list them, or time periods), and the random
+  numbers drawn after k-means no longer depend on how many it drew.
+  k-means gives initial groups to one-mode models that do not use the
+  Gibbs initializer (the default with one hidden Markov state) and to
+  bipartite models (through the fits of single periods when there are
+  several), and initial states to any model. It numbers its clusters
+  after the random start that it returns, and draws its starts among
+  the distinct rows of its input; both depend on rounding in the linear
+  algebra library (BLAS), so that the same seed could give other
+  initial values, and another local optimum, on another machine. Most
+  fits change, by no more than they did with another seed. The clusters
+  themselves can still depend on that rounding: see Known limitations.
 
 - The Gibbs initializer (init_gibbs = TRUE, the default with several
   hidden Markov states) is given binary ties: edge values other than 0 and
@@ -585,10 +602,9 @@ Known limitations
 
 - A family of nodes without monadic predictors in a bipartite model can
   end with nearly the same mixed membership for all its nodes, as the 26
-  elites of elite_bipartite do with two groups (about 0.67 in the first
-  group for every one of them). In simulations of models without
-  predictors this was most frequent with three groups in both families,
-  and less frequent there with b_init_mm = FALSE.
+  elites of elite_bipartite do with two groups. In simulations of models
+  without predictors this was most frequent with three groups in both
+  families, and less frequent there with b_init_mm = FALSE.
 
 - Stochastic VI with small batches on small networks: with the default
   batch_size of 0.05, a batch of a network of 40 nodes holds two nodes,
@@ -647,16 +663,19 @@ Known limitations
   to differ; with one thread results are reproduced exactly.
 
 - With the same seed and one thread, estimates can still differ between
-  machines. Most initial values come from k-means (the memberships of
-  one-mode models with one hidden Markov state and of bipartite models,
-  and the initial states of any model), which numbers its clusters in
-  an order that can depend on rounding in the linear algebra
-  library (BLAS) that R is linked to, and another numbering of the
-  initial groups can lead to another local optimum. A static bipartite
-  model of simulated data (14 by 10 nodes) converged to a lower bound of
-  -68.5 under Apple's Accelerate and of -70.2 under R's reference BLAS,
-  with different estimates; the models of the help pages were the same
-  under both.
+  machines, because linear algebra libraries (BLAS) round differently:
+  usually by less than the convergence tolerance, and by more when the
+  rounding leads a fit to another local optimum. The numbering of the
+  initial clusters from k-means and the random numbers drawn after it
+  no longer depend on that rounding (see above): with clusters numbered
+  by k-means itself, a static bipartite model of simulated data (14 by
+  10 nodes) converged to a lower bound of -68.5 under Apple's Accelerate
+  and of -70.2 under R's reference BLAS. The clusters themselves still
+  can, when values of the spectral decomposition are tied or several
+  nodes have the same ties, as happens in sparse networks: between those
+  two libraries, 2 to 3 percent of small or sparse simulated networks
+  started from other groups (5 to 7 percent at a density of 0.03, hardly
+  any at 0.10).
 
 - Nodes whose memberships were fixed with fixed_mm are not recorded in
   the fitted object: predict(), simulate(), covFX(), covMM() and
