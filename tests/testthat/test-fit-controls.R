@@ -284,7 +284,7 @@ test_that("controls have their documented defaults for one-mode and for bipartit
                  dyad_vcov_samp = 100, opt_iter = 1e4, assortative = TRUE, mu_block = c(5, -5),
                  var_block = c(5, 5), mu_gamma = 0, var_gamma = 5, eta = 1, permute = TRUE,
                  conv_tol = 1e-3, verbose = FALSE, opt_restart = FALSE, phi_shuffle = FALSE,
-                 init_nstarts = c(5, 5), init_vi_iter = 1e4, init_conv_tol = 1e-3, init_svi = TRUE,
+                 init_nstarts = c(5, 5), init_vi_iter = 1e4, init_conv_tol = 1e-2, init_svi = TRUE,
                  init_parallel = TRUE)
   for(nm in names(shared)){
     expect_identical(one_mode[[nm]], shared[[nm]], info = paste("one-mode,", nm))

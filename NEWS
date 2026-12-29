@@ -539,6 +539,17 @@ For users of the development branches dynBipartite and complete
   with them the model and sometimes its labels, still depend on the
   order of the rows of data.dyad within a period.
 
+- Those period fits stop at a tolerance of init_conv_tol = 1e-2 by
+  default. They only give the model its start, and they take most of
+  the run time: with a tolerance of 1e-3, fits of 280 simulated data
+  sets took 40 seconds on average instead of 7, and were no more
+  accurate (mean correlation of memberships with the truth 0.711 and
+  0.712). Of the looser values tried, 3e-2 lost nothing that could be
+  measured, and 1e-1 did (periods assigned to their true state 0.900
+  instead of 0.915). The model itself needs somewhat more iterations
+  from the looser start (in those 280 data sets it stopped at vi_iter
+  in 55 instead of 43).
+
 - Other differences in results: LowerBound is the bound described above
   (the bipartite code left out the entropy of the group indicators);
   TransitionKernel is smoothed by eta, as in one-mode models; a group
@@ -675,8 +686,11 @@ Known limitations
   another design (60 by 40 nodes, 5 periods, 2 states, 30 data sets), 9
   of 30 default fits stopped at vi_iter without converging, and
   memberships of senders correlated 0.76 with the truth on average,
-  against 0.91 in static bipartite networks of the same size. Compare
-  several seeds, and check the fit with simulate() or gof().
+  against 0.91 in static bipartite networks of the same size. These
+  figures were measured before the changes to the starting values of
+  these models listed above, which changed their accuracy by less than
+  could be measured. Compare several seeds, and check the fit with
+  simulate() or gof().
 
 - One-mode models with several periods give the groups of every period
   the labels of the period with most nodes by comparing approximate

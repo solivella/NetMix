@@ -233,7 +233,10 @@ hold values for specific nodes or predictors, and must be a list of two (senders
    \item{init_batch_size}{When \code{init_svi=TRUE}, proportion of nodes sampled in each local step of those initial, period-specific fits; set 
                           per family. Defaults to the value of \code{batch_size} used by the model (hence to 1.0 when \code{svi=FALSE}).}
    \item{init_vi_iter}{Maximum number of iterations of each of those initial, period-specific fits. Defaults to 1e4.}
-   \item{init_conv_tol}{Convergence tolerance of each of those initial, period-specific fits. Defaults to 1e-3.}
+   \item{init_conv_tol}{Convergence tolerance of each of those initial, period-specific fits, which only need to give the model a 
+                        reasonable start: most of the run time of such models is spent in them, and a smaller value lengthens 
+                        them without improving the model (in simulations, models took four to five times as long at 1e-3). 
+                        Defaults to 1e-2.}
    \item{init_parallel}{Boolean. Should those initial, period-specific fits run in parallel when the session has workers for them? They do 
                         only if a parallel \code{future::plan()} with more than one worker has been set, for instance with 
                         \code{future::plan(future::multisession, workers = 4)} before the call (and \code{future::plan(future::sequential)} 
