@@ -52,6 +52,23 @@ test_that("approxB() of an undirected network uses every dyad between two groups
   expect_equal(approxB(net$y, swapped - 1L, net$pi_mat, FALSE), approx, tolerance = 1e-12)
 })
 
+test_that("among orders of the groups that are equally close, the first one tried is kept", {
+  ## Both orders of two groups are at the same distance from the target; rounding error in
+  ## either direction must not decide between them
+  target <- matrix(c(0.6, 0.4, 0.4, 0.6), 2, 2)
+  tied <- matrix(0.5, 2, 2)
+  for(noise in list(0, c(1e-13, 0, 0, 1e-13), c(0, 1e-13, 1e-13, 0))){
+    expect_identical(NetMix:::.alignBlocks(tied + noise, target)$perm, list(1:2, 1:2))
+    expect_identical(NetMix:::.alignBlocks(tied + noise, target, joint = TRUE)$perm, list(1:2, 1:2))
+  }
+  ## (the same for a target that the two orders do not reach by the same computations)
+  expect_identical(NetMix:::.alignBlocks(tied + c(1e-13, 0, 0, 0), matrix(c(0.6, 0.3, 0.4, 0.7), 2, 2), joint = TRUE)$perm,
+                   list(1:2, 1:2))
+  ## An order that is closer by more than rounding error is taken
+  expect_identical(NetMix:::.alignBlocks(matrix(c(0.2, 0.5, 0.5, 0.9), 2, 2), matrix(c(0.9, 0.5, 0.5, 0.2), 2, 2), joint = TRUE)$perm,
+                   list(2:1, 2:1))
+})
+
 test_that("getZ() draws one group per column, with the given probabilities", {
   certain <- cbind(c(1, 0, 0), c(0, 0, 1), c(0, 1, 0), c(1, 0, 0))
   expect_identical(getZ(certain), matrix(as.integer(certain), 3, 4))

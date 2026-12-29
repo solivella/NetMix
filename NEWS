@@ -198,6 +198,13 @@ Estimation: results that differ from 0.2.0.4
   static models are among them: the model of the mmsbm() help page fitted
   with svi = FALSE changes for two of eight seeds tried.
 
+- When the groups of a period are matched to those of the reference
+  period (one-mode models of several periods, control permute) and
+  several orders of the groups are equally close, the first order tried
+  is kept. The computed distances of such orders differ by rounding
+  error alone, which decided between them. The initial values of some
+  models with such ties change (51 of 3381 small models tried).
+
 - The Gibbs initializer (init_gibbs = TRUE, the default with several
   hidden Markov states) is given binary ties: edge values other than 0 and
   1 are split at their mean. The sampler counts any non-zero value as a

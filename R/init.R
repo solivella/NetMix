@@ -346,8 +346,9 @@
   best <- list(perm = list(row_perms[1,], col_perms[1,]), dist = Inf, first = -Inf)
   ## Permutations at the same distance from the target differ in their computed distances by
   ## rounding error only, which depends on such things as the order of the rows of the data.
-  ## With `canonical`, the one whose larger elements come first is taken among them instead.
-  tol <- if(canonical) 1e-8 else 0.0
+  ## Among them the first one tried is kept or, with `canonical`, the one whose larger
+  ## elements come first.
+  tol <- if(canonical) 1e-8 else 1e-10
   weight <- array(rev(seq_along(block)), dim(block))
   for(i in seq_len(nrow(row_perms))){
     for(j in if(joint) i else seq_len(nrow(col_perms))){
