@@ -47,13 +47,11 @@ alphaGrad(par, tot_nodes, c_t, x_t, s_mat, t_id, var_beta, mu_beta)
 .compute.alpha(X, beta)
 
 .vcovBeta(
-  all_phi,
+  C_mat,
   beta_coef,
-  n.sim,
   n.blk,
   n.hmm,
   n.nodes,
-  n.periods,
   mu.beta,
   var.beta,
   est_kappa,
@@ -87,11 +85,13 @@ of the sender and the receiver of each dyad among the columns of \code{pi_mat}, 
 
 \item{tot_nodes}{Integer vector; number of times each node takes part in a dyad (as sender or as receiver).}
 
-\item{c_t}{Integer matrix; samples from Poisson-Binomial counts of a node instantiating a group (groups along rows, nodes along columns).}
+\item{c_t}{Numeric matrix; number of times each node instantiates each group (groups along rows, nodes along columns). Expected numbers, 
+which need not be whole, are used as they are.}
 
 \item{x_t}{Numeric matrix; transposed monadic design matrices.}
 
-\item{s_mat}{Integer matrix; Samples of HMM states by time period.}
+\item{s_mat}{Numeric matrix; weight of each HMM state (rows) in each time period (columns): indicators of the state of every period, or 
+probabilities of the states.}
 
 \item{t_id}{Integer vector; for each node, what time-period is it observed in? zero-indexed.}
 
@@ -129,13 +129,13 @@ end in \code{_missing}) that \code{orig} does not name. Defaults to \code{defaul
 \item{beta}{Numeric array; array of coefficients associated with monadic predictors. 
 It is of dimensions Nr. Predictors by Nr. of Blocks by Nr. of HMM states.}
 
-\item{all_phi, beta_coef, n.sim, n.blk, n.hmm, n.nodes, n.periods, mu.beta, var.beta, est_kappa, t_id_n}{Additional internal arguments for covariance estimation.}
+\item{C_mat}{Numeric matrix; matrix of posterior counts of block instantiations per node (zeros for nodes without them).}
+
+\item{beta_coef, n.blk, n.hmm, n.nodes, mu.beta, var.beta, est_kappa, t_id_n}{Additional internal arguments for covariance estimation.}
 
 \item{alpha_list}{List of mixed-membership parameter matrices.}
 
 \item{kappa}{Numeric matrix; matrix of marginal HMM state probabilities, with a row per state and a column per node.}
-
-\item{C_mat}{Numeric matrix; matrix of posterior counts of block instantiations per node (zeros for nodes without them).}
 
 \item{soc_mats, dyads, edges, nodes_pp, dyads_pp, n.blocks, periods, ctrl}{Internal arguments for MM computation.}
 
@@ -168,7 +168,10 @@ See individual return section for each function:
       \item{.initPi}{List of matrices of initial mixed-membership vectors (blocks along rows, a column named \code{node@time} per node 
                      and time period), one per family of nodes.}
       \item{.vcovBeta}{Approximate variance-covariance matrix of the monadic coefficients of one family of nodes: those in \code{beta_coef},
-                       which must be the coefficients of the design matrix \code{X} that the priors refer to.}
+                       which must be the coefficients of the design matrix \code{X} that the priors refer to. It is the inverse of the 
+                       Hessian of \code{alphaLBound} at \code{beta_coef}, given the expected counts in \code{C_mat} and the state 
+                       probabilities in \code{est_kappa}; a matrix of \code{NA}, with a warning, when that Hessian is not positive 
+                       definite.}
     }
 }
 \description{

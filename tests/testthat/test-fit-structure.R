@@ -256,6 +256,19 @@ test_that("a fit that stops at the iteration limit warns and is flagged as not c
   expect_warning(fit <- do.call(mmsbm, args), "did not converge after 3 iterations")
   expect_false(as.logical(fit$converged))
   expect_equal(fit$niter, 4)
+  ## When standard errors are computed, the same warning says that they should not be used:
+  ## one warning about convergence, not two
+  about_convergence <- function(control){
+    warned <- character()
+    withCallingHandlers(do.call(mmsbm, test_call("uni_static", control)), warning = function(w){
+      warned <<- c(warned, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+    grep("converge", warned, value = TRUE)
+  }
+  expect_identical(about_convergence(list(vi_iter = 3, hessian = FALSE)), "Model did not converge after 3 iterations.\n")
+  expect_identical(about_convergence(list(vi_iter = 3)),
+                   "Model did not converge after 3 iterations. Standard errors of a fit that did not converge should not be used.\n")
 })
 
 test_that("a model with a single latent group puts every node in it", {

@@ -19,9 +19,11 @@
 #' @param range The range of values to label the legend.
 #' @param par Vector of parameter values.
 #' @param tot_nodes Integer vector; number of times each node takes part in a dyad (as sender or as receiver).
-#' @param c_t Integer matrix; samples from Poisson-Binomial counts of a node instantiating a group (groups along rows, nodes along columns).
+#' @param c_t Numeric matrix; number of times each node instantiates each group (groups along rows, nodes along columns). Expected numbers, 
+#'            which need not be whole, are used as they are.
 #' @param x_t Numeric matrix; transposed monadic design matrices.
-#' @param s_mat Integer matrix; Samples of HMM states by time period. 
+#' @param s_mat Numeric matrix; weight of each HMM state (rows) in each time period (columns): indicators of the state of every period, or 
+#'              probabilities of the states.
 #' @param t_id Integer vector; for each node, what time-period is it observed in? zero-indexed.
 #' @param mu_beta,var_beta Numeric arrays; prior mean and variances of monadic coefficients.
 #' @param orig Object to be transformed.
@@ -40,7 +42,7 @@
 #' @param bipartite Boolean. Does the network have two families of nodes (senders and receivers)?
 #' @param fit_period Function of a period index (periods in increasing order of time) and a seed that fits a static model 
 #'                   to that period; used to initialize mixed-memberships of bipartite networks observed over several periods.
-#' @param all_phi,beta_coef,n.sim,n.blk,n.hmm,n.nodes,n.periods,mu.beta,var.beta,est_kappa,t_id_n Additional internal arguments for covariance estimation.
+#' @param beta_coef,n.blk,n.hmm,n.nodes,mu.beta,var.beta,est_kappa,t_id_n Additional internal arguments for covariance estimation.
 #' @param what Character string; how the parameters or the control at hand are called in messages.
 #' @param ... Numeric vectors; vectors of potentially different length to be cbind-ed.
 #' 
@@ -69,7 +71,10 @@
 #'       \item{.initPi}{List of matrices of initial mixed-membership vectors (blocks along rows, a column named \code{node@time} per node 
 #'                      and time period), one per family of nodes.}
 #'       \item{.vcovBeta}{Approximate variance-covariance matrix of the monadic coefficients of one family of nodes: those in \code{beta_coef},
-#'                        which must be the coefficients of the design matrix \code{X} that the priors refer to.}
+#'                        which must be the coefficients of the design matrix \code{X} that the priors refer to. It is the inverse of the 
+#'                        Hessian of \code{alphaLBound} at \code{beta_coef}, given the expected counts in \code{C_mat} and the state 
+#'                        probabilities in \code{est_kappa}; a matrix of \code{NA}, with a warning, when that Hessian is not positive 
+#'                        definite.}
 #'     }
 #' 
 #' @examples
@@ -251,51 +256,44 @@
 }
 
 #' @rdname auxfuns
-.vcovBeta <- function(all_phi, beta_coef, n.sim, n.blk, n.hmm, n.nodes, n.periods,
+.vcovBeta <- function(C_mat, beta_coef, n.blk, n.hmm, n.nodes,
                       mu.beta, var.beta, est_kappa, t_id_n, X, what = "the monadic coefficients"){
-  sampleC_perm <- do.call(rbind,
-                          lapply(all_phi,
-                         function(mat){
-                           apply(mat, 2, function(vec)poisbinom::rpoisbinom(n.sim, vec))
-                         })) 
-  C_samples <- split.data.frame(sampleC_perm, rep(1:n.sim, times = length(all_phi)))
-  S_samples <- replicate(n.sim, apply(est_kappa, 2, function(x)sample(1:n.hmm, 1, prob = x)), simplify = FALSE)
-  hessBeta_list <- mapply(
-    function(C_samp, S_samp, tidn, X_i, Nvec, beta_vec, vbeta, mbeta, periods)
-    {
-      if(n.hmm > 1) {
-        s_matrix <- t(model.matrix(~factor(S_samp, 1:n.hmm) - 1))
-      } else {
-        s_matrix <- matrix(1, ncol=periods)
-      }
-      tot_in_state <- rowSums(s_matrix)
-      ## (with a single period all states but one are empty in every draw, and mmsbm() has
-      ## already said that the states cannot be told apart)
-      if(any(tot_in_state == 0.0) && (periods > 1)){
-        warning("Some HMM states are empty; no standard errors will be returned for coefficients associated with them.")
-      }  
-      hess_tmp <- optimHess(c(beta_vec),alphaLBound,alphaGrad,
-                            tot_nodes = Nvec,
-                            c_t = t(C_samp),
-                            x_t = X_i,
-                            s_mat = s_matrix,
-                            t_id = tidn,
-                            var_beta = vbeta,
-                            mu_beta = mbeta)
-      return(.pdInverse(hess_tmp))
-    },
-    C_samples, S_samples,
-    MoreArgs = list(tidn = t_id_n,
-                    X_i = X,
-                    Nvec = n.nodes,
-                    beta_vec = beta_coef, 
-                    vbeta = var.beta, 
-                    mbeta = mu.beta,
-                    periods = n.periods),
-    SIMPLIFY=FALSE)
-  .warnRepaired(hessBeta_list, what)
-  vcov_monad <- Reduce("+", lapply(hessBeta_list, function(x)x$vc))/n.sim
-  
+  ## Inverse of the Hessian, at the estimate, of the objective that the coefficients were
+  ## fitted to: alphaLBound() given the expected number of times that every node instantiates
+  ## each group and the probabilities of the hidden Markov states. The Hessian is that of the
+  ## gradient used in estimation (alphaGrad), by central differences. Nothing is drawn, so the
+  ## result does not depend on the state of the random number generator, and leaves it alone.
+  hess <- optimHess(c(beta_coef), alphaLBound, alphaGrad,
+                    tot_nodes = n.nodes,
+                    c_t = t(C_mat),
+                    x_t = X,
+                    s_mat = est_kappa,
+                    t_id = t_id_n,
+                    var_beta = var.beta,
+                    mu_beta = mu.beta)
+  ## At a maximum of the objective the Hessian of minus the objective is positive definite,
+  ## and its inverse is the covariance matrix. Where it is not, the estimates are not at a
+  ## maximum given these counts and state probabilities, and no curvature there measures
+  ## their uncertainty: the matrix is returned as NA, with a warning, and is not altered to
+  ## make it positive definite.
+  finite <- all(is.finite(hess))
+  ev <- if(finite) eigen(hess, symmetric = TRUE, only.values = TRUE)$values else NA_real_
+  if(finite && (min(ev) > 1e-12 * max(abs(ev)))){
+    vcov_monad <- solve(hess)
+    vcov_monad <- (vcov_monad + t(vcov_monad)) / 2
+  } else {
+    vcov_monad <- matrix(NA_real_, length(beta_coef), length(beta_coef))
+    warning(if(finite){
+      paste0("The estimates of ", what, " are not at a maximum of their objective given the estimated memberships (the ",
+             "Hessian of minus that objective is not positive definite at the estimates). This happens in stochastic fits ",
+             "(svi = TRUE), whether or not they report convergence, and in fits that stop before converging. No standard ",
+             "errors are returned for these coefficients (their covariance matrix is NA); fitting with svi = FALSE to a ",
+             "tighter conv_tol usually gives them.")
+    } else {
+      paste0("The Hessian of the objective of ", what, " has values that are not finite at their estimates. No standard ",
+             "errors are returned for these coefficients (their covariance matrix is NA).")
+    }, call. = FALSE)
+  }
   colnames(vcov_monad) <- rownames(vcov_monad) <- paste(rep(paste("State",1:n.hmm), each = prod(dim(beta_coef)[1:2])),
                                                         rep(colnames(beta_coef), each = nrow(beta_coef), times = n.hmm),
                                                         rep(rownames(beta_coef), times = n.blk*n.hmm),
@@ -303,6 +301,24 @@
   return(vcov_monad)
 }
 
+## Warns about the hidden Markov states that hold next to no period: the sum over periods of
+## the probabilities of the state in `est_kappa` (states along rows) is below one half, the
+## counterpart for probabilities of a state without any period. The monadic coefficients of
+## such a state are informed by little data, and their covariance matrix approaches their
+## prior covariance as that sum goes to zero. (With a single period mmsbm() has already said
+## that the states cannot be told apart.)
+.warnEmptyStates <- function(est_kappa){
+  in_state <- rowSums(est_kappa)
+  empty <- which(in_state < 0.5)
+  if((length(empty) > 0) && (ncol(est_kappa) > 1)){
+    warning("Hidden Markov state", if(length(empty) > 1) "s", " ", paste(empty, collapse = ", "),
+            if(length(empty) > 1) " hold" else " holds", " next to no time period (expected number of periods in ",
+            if(length(empty) > 1) "these states: " else "this state: ", paste(signif(in_state[empty], 2), collapse = ", "),
+            "). The monadic coefficients of such a state are informed by little data, and by their prior alone as that ",
+            "number goes to zero: only then do their standard errors approach the prior standard deviations.",
+            call. = FALSE)
+  }
+}
 
 
 ## Inverse of the Hessian `hess` of a negative log posterior, as a covariance matrix. Where
@@ -585,6 +601,10 @@
 ## of the predictors, given that of the coefficients of the standardized predictors (`vc`):
 ## the linear map of .transfBeta(), applied to the coefficients of every block and HMM state.
 .transfVcovBeta <- function(vc, mean_vec, sd_vec, n.blk, n.hmm){
+  ## A matrix that could not be computed (all NA, see .vcovBeta()) stays so
+  if(anyNA(vc)){
+    return(vc)
+  }
   constx <- 1
   jac <- diag(1 / sd_vec, length(sd_vec))
   jac[constx, -constx] <- -mean_vec[-constx] / sd_vec[-constx]
@@ -942,6 +962,20 @@
     eta[i] <- send[,i] %*% block %*% rec[,i]
   }
   eta
+}
+
+## Stops when the covariance matrix `vc` of the monadic coefficients of family `f` of model `x`
+## is the matrix of NA that mmsbm() returns when it could not compute it (see .vcovBeta());
+## `use` says what the matrix was needed for.
+.needVcovMonad <- function(x, vc, f, use){
+  if(!is.null(vc) && anyNA(vc)){
+    stop(use, " the standard errors of the monadic coefficients", if(.nfam(x) > 1L) paste(" of family", f),
+         ", which are not available for this model: mmsbm() returned no covariance matrix for them (it is NA), with a ",
+         "warning. This happens when the estimates of these coefficients are not at a maximum of their objective given ",
+         "the estimated memberships: in stochastic fits (svi = TRUE), whether or not they report convergence, and in fits ",
+         "that stop before converging. Fitting with svi = FALSE to a tighter conv_tol usually gives them.", call. = FALSE)
+  }
+  invisible(vc)
 }
 
 ## List of `samples` sets of coefficients shaped as `est`: the estimates themselves, or draws

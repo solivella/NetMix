@@ -15,10 +15,17 @@
 #'         coefficients (ordered as the elements of the array of coefficients), the names of the predictors for dyadic coefficients, 
 #'         and \code{sender group:receiver group} for the blockmodel (in column-major order; for undirected networks, only 
 #'         the elements on and below its main diagonal). Components are \code{NULL} if the model was 
-#'         estimated with \code{hessian = FALSE}, as is \code{DyadCoef} if the model has no dyadic predictors.  
+#'         estimated with \code{hessian = FALSE}, as is \code{DyadCoef} if the model has no dyadic predictors. A matrix of monadic 
+#'         coefficients is filled with \code{NA} when \code{\link{mmsbm}} could not compute it (see Note).  
 #'         
-#' @note The matrix of the monadic coefficients often requires a correction that inflates its variances, in which case 
-#'       \code{\link{mmsbm}} issues a warning when the model is estimated. See the Note in \code{\link{mmsbm}}.
+#' @note The matrix of the monadic coefficients is the inverse Hessian of minus their objective at the estimates, given the expected 
+#'       number of times that every node instantiates each group and the probabilities of the hidden Markov states. It uses no 
+#'       random numbers. It leaves out the uncertainty about the memberships, is too small for intercepts in bipartite networks, 
+#'       and is not reliable, in either direction, for stochastic fits (\code{svi = TRUE}, the default for unipartite networks), 
+#'       whether or not they report convergence, nor for any fit that stopped before converging. When the estimates of the monadic 
+#'       coefficients of a family of nodes are not at a maximum of their objective, as happens in such fits, the matrix of that family 
+#'       is filled with \code{NA}: \code{\link{mmsbm}} issues a warning when the model is estimated, and no standard errors are 
+#'       available for these coefficients. See the Note in \code{\link{mmsbm}}.
 #'       
 #'       The matrices of the blockmodel and of the dyadic coefficients take the groups instantiated in every dyad as known, 
 #'       and understate the uncertainty about these parameters. In simulations from models with two groups fitted with 
@@ -58,9 +65,10 @@
 #'                       mmsbm.control = list(seed = 123, 
 #'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2,
-#'                                            se_sim = 2)) # Usually requires more samples.
+#'                                            se_sim = 2)) # Draws behind the matrices of the
+#'                                                         # blockmodel and of the dyadic
+#'                                                         # coefficients: usually more.
 #' 
-#' ## (estimation may warn about the matrix of the monadic coefficients: see Note)
 #' vcov(lazega_mmsbm, "MonadCoef")
 #' 
 #' ## Bipartite network: donations from business elites (senders)

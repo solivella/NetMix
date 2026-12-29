@@ -82,7 +82,7 @@ New features
   40 nodes or more were fitted 1.2 to 1.4 times faster and that of 30 by
   20 nodes was slower. A model of 12 by 9 nodes was slower in every
   call. parallelly, which comes with future, is suggested too. scales is
-  no longer suggested and methods no longer imported.
+  no longer suggested, and methods and poisbinom are no longer imported.
 
 Estimation: results that differ from 0.2.0.4
 
@@ -246,8 +246,57 @@ Standard errors
   is now computed on the standardized scale, on which the priors are
   defined, and transformed to the scale of the reported coefficients.
   Standard errors of monadic coefficients change for every model with
-  monadic predictors, and with them summary(), vcov(), and predict() and
-  simulate() when they sample coefficients.
+  monadic predictors, and with them summary(), vcov(), coef_delta() and
+  predict() with samples > 1.
+
+- vcov_monad is the inverse of a single Hessian: that of minus the
+  objective of the monadic coefficients at their estimates, given the
+  expected number of times that every node instantiates each group
+  (CountMatrix) and the probabilities of the hidden Markov states (Kappa),
+  which is what the coefficients are fitted to. No random numbers are
+  used: for given estimates the matrix does not depend on the seed, and
+  control se_sim no longer applies to it. Version 0.2.0.4 averaged, over
+  se_sim random draws of whole counts and of states, the inverse Hessians
+  given each draw, and made those that were not positive definite so by
+  adding a constant to every variance. The draws made the standard errors
+  of slopes too large, and the repair made all of them several times too
+  large and different for every seed. With the draws, taken at the
+  estimates as in the item above, the mean standard error of slopes was
+  1.20 times the standard deviation of their estimates in simulated
+  one-mode networks of 50 nodes and 1.38 times in bipartite networks of 40
+  by 30 nodes (two groups, svi = FALSE, 160 data sets each); it is now
+  0.94 and 1.04 times. With the formulas of 0.2.0.4 it was 1.63 times in
+  that one-mode design (400 other data sets). Before this change the
+  repair was applied in 54 of 80 test fits of small models with hessian =
+  TRUE, and in all of 200 default fits (svi = TRUE) of simulated one-mode
+  networks of 50 nodes. vcov_monad is no longer repaired. Where the
+  Hessian is not positive definite, the estimates are not at a maximum of
+  their objective and no standard errors are returned: vcov_monad is a
+  matrix of NA for that family of nodes, and mmsbm() warns (in 1 of the 80
+  test fits and in 39 of the 200 default fits; see Known limitations).
+  summary() then reports the coefficients with missing standard errors,
+  and coef_delta() and predict() with samples > 1 stop with an error. In
+  the 53 test fits that were repaired before and have standard errors now,
+  these are 0.35 times what they were (median over 612 coefficients).
+  Standard errors of monadic coefficients change for every model, and with
+  them summary(), vcov(), coef_delta() and predict() with samples > 1.
+  Estimates do not change. See Known limitations for what these standard
+  errors leave out.
+
+- A hidden Markov state that holds next to no time period (its
+  probabilities in Kappa add up to less than one half over the periods) is
+  reported once, by number. Its monadic coefficients are informed by
+  little data, and by their prior alone as that sum goes to zero: only
+  then do their standard errors approach the prior standard deviations.
+  The earlier warning, "Some HMM states are empty; no standard errors will
+  be returned for coefficients associated with them", was raised for every
+  draw in which a state held no period, also for states in use, and
+  standard errors were returned.
+
+- alphaLBound() and alphaGrad() take counts and weights of hidden Markov
+  states that are not whole numbers. They truncated both, so that
+  expected counts lost their fractions and a state with probability
+  0.999 counted for nothing.
 
 - vcov_blockmodel and vcov_dyad: the prior precision was subtracted from
   the information in the data and scaled by the inverse of the share of
@@ -261,9 +310,16 @@ Standard errors
   errors of the blockmodel and of dyadic coefficients were wrong (by 20%
   and 15% in examples with four and five groups).
 
-- mmsbm() warns when an inverse Hessian was not positive definite and was
-  made so by adding a constant to all its variances, which 0.2.0.4 did
-  without notice. No number changes (see "Known limitations").
+- mmsbm() warns when an inverse Hessian of the blockmodel and of the
+  dyadic coefficients was not positive definite and was made so by adding
+  a constant to all its variances, which 0.2.0.4 did without notice. With
+  the corrected formula above that Hessian is positive definite, and the
+  warning was raised in none of the 80 test fits. The matrix of the
+  monadic coefficients is no longer repaired (see above).
+
+- When a model did not converge and hessian = TRUE, the warning that says
+  so adds that standard errors of a fit that did not converge should not
+  be used.
 
 Methods and other functions
 
@@ -580,10 +636,16 @@ For users of the development branches dynBipartite and complete
   cannot be reproduced: its batch sampler read the node positions of each
   period from the wrong place.
 
-- Standard errors come from one method for every model: that of the CRAN
-  releases, with the corrections listed above. The analytic Hessian of
-  complete, the rescalings of dynBipartite and the Hessian at Gibbs draws
-  of the group indicators of dynBipartite_hess are not carried over.
+- Standard errors come from one method for every model. For the blockmodel
+  and dyadic coefficients it is that of the CRAN releases, with the
+  corrections listed above. For monadic coefficients it is the inverse
+  Hessian given the expected group counts (see Standard errors above).
+  Complete also inverted a Hessian at the expected counts, from an
+  analytic formula that is not carried over: computed on the same fits of
+  six simulated bipartite designs, its standard errors were 0.3% to 1.2%
+  above the current ones for intercepts and 3% to 48% above for slopes.
+  The rescalings of dynBipartite and the Hessian at Gibbs draws of the
+  group indicators of dynBipartite_hess are not carried over either.
   Standard errors of bipartite models are smaller than on dynBipartite,
   by a factor that grows with the size of the network: dynBipartite
   multiplied the covariance matrix of the monadic coefficients of a
@@ -592,16 +654,26 @@ For users of the development branches dynBipartite and complete
   errors were therefore larger by the square roots of those numbers
   times a second factor. Computed both ways on the same fits of six
   simulated bipartite designs (100 to 300 fits each), that factor was
-  0.92 to 0.98 for a dyadic coefficient and 0.47 to 1.28 for monadic
-  coefficients (0.89 to 1.04 in the four designs without overlapping
-  groups). On one fit with 30 senders and 20 receivers, the standard
-  errors of dynBipartite were 3.7 to 5.3 times larger for monadic
-  coefficients and 24 times larger for a dyadic coefficient; in two of
-  the simulated designs, of 40 by 30 and of 80 by 60 nodes, they were 32
-  and 66 times larger for a dyadic coefficient. The objectives behind
-  these matrices are sums over nodes or dyads, so the multiplications
-  are not carried over. See Known limitations for what these standard
-  errors leave out.
+  0.92 to 0.98 for a dyadic coefficient and 0.94 to 1.99 for monadic
+  coefficients, whose matrix is now computed at the expected counts. On
+  one fit with 30 senders and 20 receivers, the standard errors of
+  dynBipartite were 5.0 to 7.3 times larger for monadic coefficients and
+  23 times larger for a dyadic coefficient; in two of the simulated
+  designs, of 40 by 30 and of 80 by 60 nodes, they were 5.9 to 7.7 and
+  8.4 to 11.2 times larger for monadic coefficients and 32 and 66 times
+  larger for a dyadic coefficient. The objectives behind these matrices
+  are sums over nodes or dyads, so the multiplications are not carried
+  over. See Known limitations for what these standard errors leave out.
+
+- Development versions that drew counts for vcov_monad: for a given seed,
+  their standard errors of the blockmodel and of dyadic coefficients
+  differ from the current ones by simulation noise. vcov_blockmodel and
+  vcov_dyad are averaged over se_sim draws as before, but the draws start
+  from another state of the random number generator now that none are made
+  for vcov_monad (2.6% and 1.4% at the median over the coefficients of the
+  test fits of small models with hessian = TRUE, 80 fits for the
+  blockmodel and the 78 of them that have a dyadic predictor; less than 9%
+  and 6% for nine coefficients in ten, 42% and 12% at most).
 
 - trialsID also works for bipartite networks; on complete it was limited
   to one-mode networks.
@@ -646,12 +718,65 @@ For users of the development branches dynBipartite and complete
 
 Known limitations
 
-- Standard errors of monadic coefficients: the inverse Hessian is often
-  not positive definite (in 58 of 80 reference fits with hessian = TRUE),
-  and is then made so by adding a constant to every variance, which
-  inflates the standard errors by an amount that varies between draws of
-  the latent variables. mmsbm() warns when this happens; until the
-  computation is revised, read these standard errors with caution.
+- Standard errors of monadic coefficients take the expected number of
+  times that every node instantiates each group as known, and leave out
+  the uncertainty about the memberships. In simulations with two groups
+  and concentrated memberships, fitted with svi = FALSE to a tolerance
+  tighter than the default (conv_tol = 1e-4 with vi_iter = 5000 in
+  one-mode networks, 1e-5 with vi_iter = 20000 in bipartite ones; 160 data
+  sets each), the mean standard error was 0.91 (intercepts) and 0.94
+  (slopes) times the standard deviation of the estimates in one-mode
+  networks of 50 nodes, and 0.63 and 1.04 times in bipartite networks of
+  40 by 30 nodes: about right for slopes, too small for intercepts in
+  bipartite networks. They are further off in other settings: the same
+  matrix, computed on the fits of ten other simulation designs (100 to 400
+  data sets each, fitted in the same way; among them overlapping groups,
+  three groups and several periods), gave 0.11 to 0.96 for intercepts and
+  0.43 to 1.58 for slopes in nine of them. In the tenth (bipartite
+  networks of 40 by 30 nodes with overlapping groups) it gave 1.13 and
+  1.79 on 300 data sets and 0.92 and 1.50 on 100 others: the upper end of
+  these ranges moved between runs. The lower end was reproduced (0.11 and
+  0.41 in a second run of 100 data sets of the design that gave 0.11 and
+  0.43). At the default conv_tol and vi_iter, fits with svi = FALSE gave
+  about the same ratios as at the tighter tolerances on the same data
+  sets: 0.91 and 0.94 in the one-mode networks of 50 nodes, and, in six
+  bipartite designs (100 to 300 data sets each; five are among the ten),
+  0.33 to 0.64 for intercepts and 0.65 to 1.02 for slopes in five and 1.19
+  and 1.77 in the one of 40 by 30 nodes with overlapping groups (0.34 to
+  0.61, 0.62 to 1.02, and 1.13 and 1.79 at the tighter tolerance). The
+  other one-mode designs were not fitted with svi = FALSE at the default
+  tolerance. The estimates are biased as well, so that in the two designs
+  named first intervals of plus or minus 1.96 standard errors covered the
+  true slopes in 49% and 64% of the data sets and the true intercepts in
+  31% and 33%.
+
+  In stochastic fits (svi = TRUE, the default for one-mode networks) these
+  standard errors are not reliable, in either direction, whether or not
+  the fit reports convergence: the coefficients are fitted to batches of
+  the data, and need not be at a maximum of the objective of all of them.
+  In default fits of simulated one-mode networks of 50 and of 100 nodes
+  (200 and 120 data sets, of which 25 and none converged), no standard
+  errors were returned in 39 and 11 fits (see the next paragraph). In the
+  others, the mean standard error was 0.65 (intercepts) and 1.05 (slopes)
+  times the standard deviation of the estimates at 50 nodes, and 0.16 and
+  0.60 times at 100 nodes. In those whose groups could be matched to the
+  true ones without ambiguity (60 of the 161, and all 109) it was 1.36 and
+  1.55 times, and 0.16 and 0.60 times; in the 25 that converged, 0.57 and
+  1.83 times. A second set of simulations of the same sizes gave 0.72 and
+  1.09 times at 50 nodes (1.52 and 1.66 in the matched fits), and 0.16 and
+  0.56 times at 100 nodes. Standard errors of a fit that did not converge,
+  stochastic or not, should not be used.
+
+  When the estimates of the monadic coefficients of a family of nodes are
+  not at a maximum of their objective given the estimated memberships (the
+  Hessian is not positive definite there), no standard errors are returned
+  for them: vcov_monad is a matrix of NA for that family, and mmsbm()
+  warns. This happened in 39 of 200 and 11 of 120 of the default fits
+  above, none of which had converged (38 and 7 in the second set); in 37
+  of 150 fits with svi = TRUE and conv_tol = 1e-2 of networks of 50 nodes,
+  all of which reported convergence; and in none of 620 fits with svi =
+  FALSE of five simulated designs. Fitting with svi = FALSE to a tighter
+  conv_tol usually gives the standard errors.
 
 - Standard errors of the blockmodel and of dyadic coefficients take the
   groups instantiated in every dyad as known, and are too small. In

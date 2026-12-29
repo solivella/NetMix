@@ -209,6 +209,6 @@ test_that("coef_delta() needs standard errors and at least two groups", {
   expect_error(coef_delta(no_se, "x"), "require a model estimated with hessian = TRUE")
   args <- test_call("uni_static", list(se_sim = 2))
   args$n.blocks <- 1
-  one_group <- without_repair_warning(do.call(mmsbm, args))
+  one_group <- do.call(mmsbm, args)
   expect_error(coef_delta(one_group, "x"), "need at least two latent groups")
 })

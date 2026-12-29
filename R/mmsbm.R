@@ -152,8 +152,9 @@
 #'        \item{var_gamma}{See \code{mu_gamma}. Defaults to a single common prior variance of 5.0 for all (standardized) dyadic coefficients.}
 #'        \item{eta}{Numeric positive value. Concentration hyper-parameter for HMM. Defaults to the number of time periods divided by
 #'                   \code{n.hmmstates} when the model has several time periods and more than one hidden Markov state, and to 1.0 otherwise.}
-#'        \item{se_sim}{Number of samples from variational posterior of latent variables on which approximation to variance-covariance
-#'                      matrices are based. Defaults to 10.}
+#'        \item{se_sim}{Number of draws of the groups instantiated in every dyad over which the variance-covariance matrices of the 
+#'                      blockmodel and of the dyadic coefficients are averaged. The matrices of the monadic coefficients use no draws, and 
+#'                      do not depend on it. Defaults to 10.}
 #'        \item{dyad_vcov_samp}{Minimum number of dyads to sample in computation of variance-covariance of dyadic and blockmodel parameters; 
 #'                              ten percent of the observed dyads are used if that is a larger number. Defaults to 100.}
 #'        \item{fixed_mm}{Optional character vector, with \code{"nodeID@timeID"} as elements, indicating which mixed-membership vectors
@@ -253,11 +254,13 @@
 #'                         (for undirected networks, of the elements on and below its main diagonal).}
 #'       \item{MonadCoef*}{Array of estimated coefficient values for monadic covariates. Has a row per predictor (the intercept first), 
 #'                        \code{n.blocks} columns, and \code{n.hmmstates} slices.}
-#'       \item{vcov_monad*}{If \code{hessian=TRUE}, variance-covariance matrix of monadic coefficients. It is the average, over \code{se_sim} draws 
-#'                         of the latent variables, of the inverse Hessian of the negative log posterior of the coefficients given each draw. An inverse 
-#'                         that is not positive definite is made so by adding a constant to all its variances, which inflates the standard errors; a warning 
-#'                         then says in how many draws this was needed. Rows and columns are named \code{State:Group:predictor}, and follow the 
-#'                         order of the elements of \code{MonadCoef}.}                  
+#'       \item{vcov_monad*}{If \code{hessian=TRUE}, variance-covariance matrix of monadic coefficients. It is the inverse of the Hessian, at 
+#'                         the estimates, of the negative log posterior of the coefficients given the expected number of times that every node 
+#'                         instantiates each group (\code{CountMatrix}) and the probabilities of the hidden Markov states (\code{Kappa}). No random 
+#'                         numbers are used: for given estimates it does not depend on the seed or on \code{se_sim}. Where that Hessian is not 
+#'                         positive definite, the estimates are not at a maximum of their objective and no standard errors are returned: the 
+#'                         matrix is filled with \code{NA}, and a warning says so (see Note). Rows and columns are named 
+#'                         \code{State:Group:predictor}, and follow the order of the elements of \code{MonadCoef}.}                  
 #'       \item{DyadCoef}{Vector of estimated coefficient values for dyadic covariates (of length zero if the model has none).}
 #'       \item{vcov_dyad}{If \code{hessian=TRUE} and the model has dyadic covariates, variance-covariance matrix of dyadic coefficients.}
 #'       \item{TransitionKernel}{Matrix of estimated HMM transition probabilities, from the state in the row to the state in the column. 
@@ -343,12 +346,48 @@
 #' 
 #' @note 
 #' \itemize{
-#'   \item \emph{Standard errors of monadic coefficients.} The matrices in \code{vcov_monad} average the inverse of a Hessian over draws 
-#'         of the latent variables. That inverse is often not positive definite, in which case it is made so in a way that inflates the 
-#'         standard errors by an amount that varies from draw to draw. A warning says in how many draws this happened; when it is issued, 
-#'         the standard errors of monadic coefficients (and what is computed from them, as in \code{\link{coef_delta}} or in 
-#'         \code{predict} with \code{samples > 1}) should be read with caution. The matrices of the blockmodel and of the 
-#'         dyadic coefficients do not need this repair: their Hessian is positive definite by construction.
+#'   \item \emph{Standard errors of monadic coefficients.} The matrices in \code{vcov_monad} are inverse Hessians, at the estimates, of 
+#'         minus the objective that the monadic coefficients maximize, with the expected number of times that every node instantiates each 
+#'         group and the probabilities of the hidden Markov states held at their estimated values. Those are treated as known, so the 
+#'         uncertainty about the memberships is left out. In simulations from models with two groups fitted with \code{svi = FALSE} to a 
+#'         tolerance tighter than the default (\code{conv_tol = 1e-4} with \code{vi_iter = 5000} in unipartite networks, \code{1e-5} with 
+#'         \code{vi_iter = 20000} in bipartite ones; 160 data sets each), the mean standard error was 0.94 times the standard deviation of 
+#'         the estimates for slopes and 0.91 times for intercepts in unipartite networks of 50 nodes, and 1.04 and 0.63 times in bipartite 
+#'         networks of 40 senders and 30 receivers: standard errors of intercepts are too small in bipartite networks. The estimates are 
+#'         also biased, so that intervals of plus or minus 1.96 standard errors covered the true slopes in 49 and 64 percent of those data 
+#'         sets, and the true intercepts in 31 and 33 percent. In nine other simulated designs fitted in the same way, among them 
+#'         overlapping groups, three groups and several time periods, the same ratio was between 0.11 and 0.96 for intercepts and between 
+#'         0.4 and 1.6 for slopes. In a tenth (bipartite networks of 40 senders and 30 receivers with overlapping groups) it was 1.13 and 
+#'         1.79 in one set of data and 0.92 and 1.50 in another: the upper end of these ranges moved from one run to the next. At the 
+#'         default \code{conv_tol} and \code{vi_iter}, fits with \code{svi = FALSE} gave about the same ratios as at the tighter 
+#'         tolerances on the same data sets: 0.91 (intercepts) and 0.94 (slopes) in the unipartite networks of 50 nodes, and, in six 
+#'         bipartite designs (100 to 300 data sets each), 0.33 to 0.64 for intercepts and 0.65 to 1.02 for slopes in five of them and 
+#'         1.19 and 1.77 in the design with overlapping groups just named.
+#'         
+#'         In stochastic fits (\code{svi = TRUE}, the default for unipartite networks) these standard errors are not reliable, in either 
+#'         direction, whether or not the fit reports convergence: the coefficients are fitted to batches of the data, and need not be at a 
+#'         maximum of the objective of all of them. In default fits of simulated unipartite networks of 50 and of 100 nodes (200 and 120 
+#'         data sets, of which 25 and none converged), the mean standard error was between 0.2 and 1.0 times the standard deviation of the 
+#'         estimates in the fits that returned standard errors (1.4 and 1.6 times in the 60 fits of networks of 50 nodes whose groups 
+#'         could be matched to the true ones), and 0.6 (intercepts) and 1.8 (slopes) times in the 25 that converged. 
+#'         Standard errors of a fit that did not converge, stochastic or not, should not be used; the warning that the model did not 
+#'         converge says so when \code{hessian = TRUE}.
+#'         
+#'         When the estimates of the monadic coefficients of a family of nodes are not at a maximum of their objective given the estimated 
+#'         memberships (the Hessian is not positive definite there), no standard errors are returned for them: their matrix in 
+#'         \code{vcov_monad} is filled with \code{NA}, and a warning says so. This happened in 39 of 200 and 11 of 120 of the default fits 
+#'         above, none of which had converged; in 37 of 150 fits with \code{svi = TRUE} and \code{conv_tol = 1e-2} of networks of 50 nodes, 
+#'         all of which reported convergence; and in none of 620 fits with \code{svi = FALSE} of five simulated designs. \code{summary} 
+#'         then reports these coefficients with missing standard errors, and \code{\link{coef_delta}} and \code{predict} with 
+#'         \code{samples > 1}, which need them, stop with an error. Fitting with \code{svi = FALSE} to a tighter \code{conv_tol} usually 
+#'         gives them. The matrices of the blockmodel and of the dyadic coefficients are not affected: their Hessian is positive definite 
+#'         by construction. 
+#'         
+#'         A warning gives the number of every hidden Markov state that holds next to no time period (the probabilities of the state in 
+#'         \code{Kappa} add up to less than one half over the periods). The monadic coefficients of such a state are informed by little 
+#'         data, and by their prior alone as that sum goes to zero: only then do their standard errors approach the prior standard 
+#'         deviations, on the scale of the reported coefficients (with a tenth of one period of 25 nodes they were 0.4 to 0.7 times those 
+#'         in one example).
 #'   \item \emph{Standard errors of the blockmodel and of dyadic coefficients.} These are computed as if the groups that the two nodes 
 #'         of every dyad instantiate were known, and they understate the uncertainty about these parameters: in simulations from models 
 #'         with two groups fitted with \code{svi = FALSE}, the mean standard error was 0.39 to 0.69 times the standard deviation of the 
@@ -376,7 +415,8 @@
 #'         and the latent groups are identified only up to their labels: fits from different seeds can differ, or number 
 #'         the same groups differently. Set \code{seed} for reproducible results, and consider comparing a few seeds. 
 #'         (A bipartite network observed in a single time period, without missing dyads, usually starts from the same groups whatever the seed, 
-#'         which under the default controls then only sets the initial dyadic coefficients and the draws behind the standard errors: supply \code{mm_init_t} 
+#'         which under the default controls then only sets the initial dyadic coefficients and the draws behind the standard errors of the blockmodel and of 
+#'         the dyadic coefficients: supply \code{mm_init_t} 
 #'         to explore other starts.)
 #'         With the same seed, results can still differ between machines, because linear algebra libraries (BLAS) round 
 #'         differently: usually by less than the convergence tolerance, and by more when rounding leads a fit to another 
@@ -1144,7 +1184,8 @@ mmsbm <- function(formula.dyad,
                      list(batch_size = batch_size,
                           node_est = node_est)))
   if(!fit[["converged"]])
-    warning(paste("Model did not converge after", fit[["niter"]] - 1, "iterations.\n"))
+    warning(paste0("Model did not converge after ", fit[["niter"]] - 1, " iterations.",
+                   if(ctrl$hessian) " Standard errors of a fit that did not converge should not be used.", "\n"))
   else if (ctrl$verbose){
     cat("done after", fit[["niter"]] - 1, "iterations.\n")
   }
@@ -1183,19 +1224,18 @@ mmsbm <- function(formula.dyad,
       cat("Computing approximate vcov. matrices...\n")
     }
     ## Compute approximate standard errors
-    ## for monadic coefficients of each family, from the indicators of
-    ## all dyads in which its nodes take part
-    phis <- fit[c("SenderPhi", "ReceiverPhi")]
+    ## for monadic coefficients of each family, from the expected number of times that its
+    ## nodes instantiate each group over all dyads in which they take part, and the
+    ## probabilities of the hidden Markov states: what the coefficients were fitted to
+    .warnEmptyStates(fit[["Kappa"]])
     fit$vcov_monad <- lapply(fams, function(f){
-      all_phi <- split.data.frame(do.call(rbind, lapply(phis[roles[[f]]], t)),
-                                  c(nt_id[,roles[[f]]]))
       ## The design matrix and the priors are those of the standardized predictors, so the
       ## matrix is computed for their coefficients, and then expressed on the scale of the
       ## coefficients that are returned
       coefs <- beta_std[[f]]
       dimnames(coefs) <- dimnames(fit[["MonadCoef"]][[f]])
-      vc <- .vcovBeta(all_phi, coefs, ctrl$se_sim, K[f],
-                      n.hmmstates, fit[["TotNodes"]][[f]], periods,
+      vc <- .vcovBeta(fit[["CountMatrix"]][[f]], coefs, K[f],
+                      n.hmmstates, fit[["TotNodes"]][[f]],
                       ctrl$mu_beta[[f]], ctrl$var_beta[[f]], fit[["Kappa"]], t_id_n[[f]], X_t[[f]],
                       paste0("the monadic coefficients", if(n_fam > 1L) paste(" of family", f)))
       .transfVcovBeta(vc, X_mean[[f]], X_sd[[f]], K[f], n.hmmstates)

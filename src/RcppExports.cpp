@@ -37,16 +37,16 @@ BEGIN_RCPP
 END_RCPP
 }
 // alphaLBound
-double alphaLBound(arma::vec par, arma::uvec tot_nodes, arma::umat c_t, arma::mat x_t, arma::umat s_mat, arma::uvec t_id, arma::cube var_beta, arma::cube mu_beta);
+double alphaLBound(arma::vec par, arma::uvec tot_nodes, arma::mat c_t, arma::mat x_t, arma::mat s_mat, arma::uvec t_id, arma::cube var_beta, arma::cube mu_beta);
 RcppExport SEXP _NetMix_alphaLBound(SEXP parSEXP, SEXP tot_nodesSEXP, SEXP c_tSEXP, SEXP x_tSEXP, SEXP s_matSEXP, SEXP t_idSEXP, SEXP var_betaSEXP, SEXP mu_betaSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< arma::vec >::type par(parSEXP);
     Rcpp::traits::input_parameter< arma::uvec >::type tot_nodes(tot_nodesSEXP);
-    Rcpp::traits::input_parameter< arma::umat >::type c_t(c_tSEXP);
+    Rcpp::traits::input_parameter< arma::mat >::type c_t(c_tSEXP);
     Rcpp::traits::input_parameter< arma::mat >::type x_t(x_tSEXP);
-    Rcpp::traits::input_parameter< arma::umat >::type s_mat(s_matSEXP);
+    Rcpp::traits::input_parameter< arma::mat >::type s_mat(s_matSEXP);
     Rcpp::traits::input_parameter< arma::uvec >::type t_id(t_idSEXP);
     Rcpp::traits::input_parameter< arma::cube >::type var_beta(var_betaSEXP);
     Rcpp::traits::input_parameter< arma::cube >::type mu_beta(mu_betaSEXP);
@@ -55,16 +55,16 @@ BEGIN_RCPP
 END_RCPP
 }
 // alphaGrad
-arma::vec alphaGrad(arma::vec par, arma::uvec tot_nodes, arma::umat c_t, arma::mat x_t, arma::umat s_mat, arma::uvec t_id, arma::cube var_beta, arma::cube mu_beta);
+arma::vec alphaGrad(arma::vec par, arma::uvec tot_nodes, arma::mat c_t, arma::mat x_t, arma::mat s_mat, arma::uvec t_id, arma::cube var_beta, arma::cube mu_beta);
 RcppExport SEXP _NetMix_alphaGrad(SEXP parSEXP, SEXP tot_nodesSEXP, SEXP c_tSEXP, SEXP x_tSEXP, SEXP s_matSEXP, SEXP t_idSEXP, SEXP var_betaSEXP, SEXP mu_betaSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< arma::vec >::type par(parSEXP);
     Rcpp::traits::input_parameter< arma::uvec >::type tot_nodes(tot_nodesSEXP);
-    Rcpp::traits::input_parameter< arma::umat >::type c_t(c_tSEXP);
+    Rcpp::traits::input_parameter< arma::mat >::type c_t(c_tSEXP);
     Rcpp::traits::input_parameter< arma::mat >::type x_t(x_tSEXP);
-    Rcpp::traits::input_parameter< arma::umat >::type s_mat(s_matSEXP);
+    Rcpp::traits::input_parameter< arma::mat >::type s_mat(s_matSEXP);
     Rcpp::traits::input_parameter< arma::uvec >::type t_id(t_idSEXP);
     Rcpp::traits::input_parameter< arma::cube >::type var_beta(var_betaSEXP);
     Rcpp::traits::input_parameter< arma::cube >::type mu_beta(mu_betaSEXP);

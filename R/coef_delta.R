@@ -19,7 +19,9 @@
 #'         corresponding z statistic, and its two-sided p-value.
 #'
 #' @note Standard errors are computed from the variance-covariance matrix of the monadic coefficients, and share its 
-#'       limitations: see the Note in \code{\link{mmsbm}}.
+#'       limitations: see the Note in \code{\link{mmsbm}}. When \code{\link{mmsbm}} could not compute that matrix for the 
+#'       family of nodes (it is filled with \code{NA}, and a warning said so when the model was estimated), the function 
+#'       stops with an error.
 #'       
 #' @author Santiago Olivella, Adeline Lo, Tyler Pratt, Kosuke Imai
 #'
@@ -28,7 +30,9 @@
 #' ## Load datasets
 #' data("lazega_dyadic")
 #' data("lazega_monadic")
-#' ## Estimate model with 2 groups
+#' ## Estimate model with 2 groups. se_sim, the number of draws behind
+#' ## the standard errors of the blockmodel and of dyadic coefficients,
+#' ## which coef_delta() does not use, is kept small to save time
 #' lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
 #'                       ~  Age,
 #'                       senderID = "Lawyer1",
@@ -40,7 +44,7 @@
 #'                       mmsbm.control = list(seed = 123,
 #'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2,
-#'                                            se_sim = 2)) # Usually requires more samples.
+#'                                            se_sim = 2))
 #'
 #' ## Is the coefficient of age the same in both groups?
 #' coef_delta(lazega_mmsbm, "Age")
@@ -74,6 +78,7 @@ coef_delta <- function(model, .var, family = 1, hmm.state = 1){
   if(is.null(vc)){
     stop("Standard errors of differences require a model estimated with hessian = TRUE.")
   }
+  .needVcovMonad(model, vc, family, "Standard errors of differences require")
   if(!((length(.var) == 1L) && (.var %in% rownames(coefs)))){
     stop("'.var' must be one of the monadic predictors: ", paste(rownames(coefs), collapse = ", "), ".")
   }

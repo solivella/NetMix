@@ -32,14 +32,18 @@ along with their approximate standard errors.
 }
 \note{
 Standard errors are computed from the variance-covariance matrix of the monadic coefficients, and share its 
-      limitations: see the Note in \code{\link{mmsbm}}.
+      limitations: see the Note in \code{\link{mmsbm}}. When \code{\link{mmsbm}} could not compute that matrix for the 
+      family of nodes (it is filled with \code{NA}, and a warning said so when the model was estimated), the function 
+      stops with an error.
 }
 \examples{
 library(NetMix)
 ## Load datasets
 data("lazega_dyadic")
 data("lazega_monadic")
-## Estimate model with 2 groups
+## Estimate model with 2 groups. se_sim, the number of draws behind
+## the standard errors of the blockmodel and of dyadic coefficients,
+## which coef_delta() does not use, is kept small to save time
 lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
                       ~  Age,
                       senderID = "Lawyer1",
@@ -51,7 +55,7 @@ lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
                       mmsbm.control = list(seed = 123,
                                            svi = FALSE,
                                            conv_tol = 1e-2,
-                                           se_sim = 2)) # Usually requires more samples.
+                                           se_sim = 2))
 
 ## Is the coefficient of age the same in both groups?
 coef_delta(lazega_mmsbm, "Age")

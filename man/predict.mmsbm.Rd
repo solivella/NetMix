@@ -51,7 +51,8 @@ outcome); see the details. The alternative "mm" returns predicted mixed-membersh
 
 \item{samples}{Integer. If larger than 1, number of predictions based on as many draws of the monadic and dyadic
 regression coefficients from their approximate sampling distributions, with the blockmodel held at
-its estimate (requires a model estimated with \code{hessian = TRUE}). Defaults to 1: predictions based on
+its estimate (requires a model estimated with \code{hessian = TRUE}, and one for which \code{\link{mmsbm}} could 
+compute the variance-covariance matrices of the monadic coefficients: see the Note there). Defaults to 1: predictions based on
 the estimated coefficients.}
 
 \item{...}{\code{new.data.monad1} and \code{new.data.monad2}, the names under which earlier development versions took the 

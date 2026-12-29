@@ -40,7 +40,9 @@ and hidden Markov states.
 }
 \note{
 The standard errors are approximate, and intervals built from them cover the true values less often than their 
-      nominal level; see the Notes in \code{\link{mmsbm}} and \code{\link{vcov.mmsbm}}.
+      nominal level; see the Notes in \code{\link{mmsbm}} and \code{\link{vcov.mmsbm}}. Standard errors of the monadic 
+      coefficients of a family of nodes are reported as \code{NA} when \code{\link{mmsbm}} could not compute them, which it 
+      says in a warning when the model is estimated.
 }
 \examples{
 library(NetMix)
@@ -62,8 +64,6 @@ lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
                                            hessian = TRUE))
 
 ## Summarize estimated model
-## (estimation may warn about the standard errors of the monadic
-## coefficients: see the Note in ?mmsbm)
 summary(lazega_mmsbm)
 
 ## Bipartite network: donations from business elites (senders)

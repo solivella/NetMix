@@ -77,32 +77,34 @@ Rcpp::IntegerMatrix getZ(Rcpp::NumericMatrix pi_mat)
 // [[Rcpp::export()]]
 double alphaLBound(arma::vec par,
                arma::uvec tot_nodes,
-               arma::umat c_t, 
+               arma::mat c_t, 
                arma::mat x_t,
-               arma::umat s_mat,
+               arma::mat s_mat,
                arma::uvec t_id,
                arma::cube var_beta,
                arma::cube mu_beta)
 {
+  //Counts and state weights are real numbers, as in estimation (expected
+  //counts, state probabilities): integer arguments would truncate them
   const arma::cube beta(par.memptr(), x_t.n_rows, c_t.n_rows, s_mat.n_rows, false, true);
-  return -alphaObjective(alphaFromBeta(x_t, beta), arma::conv_to<arma::mat>::from(c_t), tot_nodes, t_id,
-                         arma::conv_to<arma::mat>::from(s_mat), nullptr, 1.0, beta, mu_beta, var_beta);
+  return -alphaObjective(alphaFromBeta(x_t, beta), c_t, tot_nodes, t_id,
+                         s_mat, nullptr, 1.0, beta, mu_beta, var_beta);
 }
 
 //' @rdname auxfuns
 // [[Rcpp::export()]]
 arma::vec alphaGrad(arma::vec par,
                arma::uvec tot_nodes,
-               arma::umat c_t, 
+               arma::mat c_t, 
                arma::mat x_t,
-               arma::umat s_mat,
+               arma::mat s_mat,
                arma::uvec t_id,
                arma::cube var_beta,
                arma::cube mu_beta)
 {
   const arma::cube beta(par.memptr(), x_t.n_rows, c_t.n_rows, s_mat.n_rows, false, true);
   arma::vec gr(par.n_elem, arma::fill::zeros);
-  alphaGradient(gr.memptr(), alphaFromBeta(x_t, beta), x_t, arma::conv_to<arma::mat>::from(c_t), tot_nodes, t_id,
-                arma::conv_to<arma::mat>::from(s_mat), nullptr, 1.0, beta, mu_beta, var_beta);
+  alphaGradient(gr.memptr(), alphaFromBeta(x_t, beta), x_t, c_t, tot_nodes, t_id,
+                s_mat, nullptr, 1.0, beta, mu_beta, var_beta);
   return(gr);
 }

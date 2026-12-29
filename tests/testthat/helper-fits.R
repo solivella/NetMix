@@ -67,17 +67,6 @@ test_call <- function(name, control = list()){
   args
 }
 
-## Runs `expr` without the warning that mmsbm() raises when a covariance matrix of the
-## coefficients had to be made positive definite, which depends on random draws; any other
-## warning is left alone.
-without_repair_warning <- function(expr){
-  withCallingHandlers(expr, warning = function(w){
-    if(grepl("was not positive definite", conditionMessage(w), fixed = TRUE)){
-      invokeRestart("muffleWarning")
-    }
-  })
-}
-
 ## Runs `expr` without the warning that mmsbm() raises when a fit stops at `vi_iter`: whether
 ## a small model converges can depend on rounding, which differs between platforms. Any other
 ## warning is left alone.
@@ -92,7 +81,7 @@ without_convergence_warning <- function(expr){
 test_fit <- function(name){
   key <- paste0("fit_", name)
   if(is.null(.test_cache[[key]])){
-    .test_cache[[key]] <- without_repair_warning(do.call(mmsbm, test_call(name)))
+    .test_cache[[key]] <- do.call(mmsbm, test_call(name))
   }
   .test_cache[[key]]
 }
