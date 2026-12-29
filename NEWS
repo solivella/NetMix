@@ -69,10 +69,20 @@ New features
   twelve), now start at once. With several periods the search is still
   made for all periods but one; see control permute.
 
-- ggraph (groups plot of bipartite fits) and future.apply
-  (init_parallel = TRUE) are new suggested packages, asked for when they
-  are needed. scales is no longer suggested and methods no longer
-  imported.
+- ggraph (groups plot of bipartite fits, asked for when it is needed),
+  future and future.apply are new suggested packages. With the last two
+  installed, the period-by-period fits that initialize bipartite models
+  of several time periods run in parallel when a parallel future::plan()
+  with more than one worker has been set, for instance
+  future::plan(future::multisession, workers = 4); see control
+  init_parallel. The package starts no processes of its own. With two
+  workers that had loaded the package, models of 30 by 20 to 300 by 200
+  nodes and 5 periods were fitted 1.3 to 1.6 times faster. In the first
+  call under a new plan, which loads it (about a second), those of 60 by
+  40 nodes or more were fitted 1.2 to 1.4 times faster and that of 30 by
+  20 nodes was slower. A model of 12 by 9 nodes was slower in every
+  call. parallelly, which comes with future, is suggested too. scales is
+  no longer suggested and methods no longer imported.
 
 Estimation: results that differ from 0.2.0.4
 
@@ -491,7 +501,7 @@ For users of the development branches dynBipartite and complete
   fits to each period, from init_nstarts[1] starts in the first period and
   init_nstarts[2] in each later one; the arguments realign, moretimes and
   fp5times of mmsbm() are gone, and control parallel is now init_parallel,
-  FALSE by default. Periods are identified by their values of timeID,
+  TRUE by default. Periods are identified by their values of timeID,
   which need not be 1, 2, ...
 
 - The initial groups of a bipartite network observed in a single period

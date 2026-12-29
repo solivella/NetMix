@@ -234,8 +234,18 @@ hold values for specific nodes or predictors, and must be a list of two (senders
                           per family. Defaults to the value of \code{batch_size} used by the model (hence to 1.0 when \code{svi=FALSE}).}
    \item{init_vi_iter}{Maximum number of iterations of each of those initial, period-specific fits. Defaults to 1e4.}
    \item{init_conv_tol}{Convergence tolerance of each of those initial, period-specific fits. Defaults to 1e-3.}
-   \item{init_parallel}{Boolean. Should those initial, period-specific fits be run in parallel? Requires package \code{future.apply}, and uses 
-                        whatever \code{future::plan()} is in place. Results do not depend on this choice. Defaults to \code{FALSE}.}
+   \item{init_parallel}{Boolean. Should those initial, period-specific fits run in parallel when the session has workers for them? They do 
+                        only if a parallel \code{future::plan()} with more than one worker has been set, for instance with 
+                        \code{future::plan(future::multisession, workers = 4)} before the call (and \code{future::plan(future::sequential)} 
+                        to stop the workers afterwards), and packages \code{future} and \code{future.apply} are installed: the package 
+                        starts no processes of its own, and without such a plan the fits run one after another. Results do not depend 
+                        on this choice, provided the workers have the same build of this package and the same linear algebra library 
+                        (with another library they differ by rounding error). If the workers have another build, or the plan fails for 
+                        another reason (data larger than option \code{future.globals.maxSize} of package \code{future} allows, for 
+                        instance), the fits run one after another, with a warning. Under a parallel plan an interrupt, or a worker that 
+                        stops, ends the call with an error. Every worker uses \code{threads} threads. Workers pay off for networks of 
+                        about fifty nodes or more (about a hundred in the first call under a new plan, when the workers load the package); 
+                        smaller ones are fitted faster without them. Defaults to \code{TRUE}.}
    \item{conv_tol}{Numeric value. Absolute tolerance for VI convergence: the algorithm stops when no regression coefficient or 
                    element of the blockmodel (on the scale of the standardized predictors) changes by more than this between 
                    iterations. Defaults to 1e-3.}

@@ -241,17 +241,60 @@
   run_job <- function(j){
     fit_period(jobs$period[j], jobs$seed[j])
   }
-  if(ctrl$init_parallel && requireNamespace("future.apply", quietly = TRUE)){
-    ## Each fit sets its own seed; workers only need the kind of generator used here
+  fits <- NULL
+  if(ctrl$init_parallel && .parallelPlan()){
+    ## The fits are handed to the plan of the user when it has workers. Each fit sets its own
+    ## seed; workers need the kind of generator used here, the option that decides how numbers
+    ## are written in labels, and the same build of this package. An error of a period fit is
+    ## returned as a value, to tell it from a failure of the plan: only the latter, or workers
+    ## with another build, make the fits run here instead, where they give the same result.
     rng_kind <- RNGkind()
-    fits <- future.apply::future_lapply(seq_len(nrow(jobs)), function(j){
-      RNGkind(rng_kind[1], rng_kind[2], rng_kind[3])
-      run_job(j)
-    }, future.seed = NULL)
-  } else {
-    if(ctrl$init_parallel){
-      warning("Package 'future.apply' is not available; running initial fits sequentially.")
+    opts <- options("scipen")
+    stamp <- .buildStamp()
+    fits <- tryCatch(withCallingHandlers(
+      future.apply::future_lapply(seq_len(nrow(jobs)), function(j){
+        ## (a build without a stamp is another build)
+        if(!identical(tryCatch(.buildStamp(), error = function(e)NULL), stamp)){
+          return(structure(list(), class = "other_build"))
+        }
+        old_kind <- RNGkind()
+        old_opts <- options(opts)
+        on.exit({
+          options(old_opts)
+          suppressWarnings(RNGkind(old_kind[1], old_kind[2], old_kind[3]))
+        })
+        suppressWarnings(RNGkind(rng_kind[1], rng_kind[2], rng_kind[3]))
+        tryCatch(run_job(j), error = function(e)structure(list(condition = e), class = "period_fit_error"))
+      }, future.seed = NULL),
+      ## (future.apply warns that it cancels the other fits before it passes an error on, which
+      ## the error or warning given here already says)
+      warning = function(w){
+        if(grepl("^Caught .*Canceling all iterations", conditionMessage(w), useBytes = TRUE)){
+          invokeRestart("muffleWarning")
+        }
+      }),
+    error = function(e){
+      if(inherits(e, "FutureInterruptError")){
+        stop("The initial fits were interrupted, or a worker of the future::plan() stopped (",
+             .firstLine(conditionMessage(e)), ").", call. = FALSE)
+      }
+      warning("The initial fits could not be run under the current future::plan() and are run one after ",
+              "another instead (control init_parallel = FALSE does so without trying). The plan failed with: ",
+              .firstLine(conditionMessage(e)), call. = FALSE)
+      NULL
+    })
+    failed <- which(vapply(fits, inherits, TRUE, "period_fit_error"))
+    if(length(failed) > 0){
+      stop(fits[[failed[1]]]$condition)
     }
+    if(any(vapply(fits, inherits, TRUE, "other_build"))){
+      warning("The workers of the current future::plan() have another build of package NetMix than this session: ",
+              "the initial fits are run one after another instead (control init_parallel = FALSE does so ",
+              "without trying).", call. = FALSE)
+      fits <- NULL
+    }
+  }
+  if(is.null(fits)){
     fits <- lapply(seq_len(nrow(jobs)), run_job)
   }
   set.seed(seed_after)
@@ -501,4 +544,73 @@
   on.exit(set.seed(seed_after))
   cluster <- kmeans_call
   match(cluster, unique(cluster))
+}
+
+## Is there a plan of futures with several workers to hand the period fits to? Not under the
+## sequential plan or with a single worker (the fits then run here, by lapply(): nothing is
+## gained from futures, which would turn an interrupt into an error and limit the size of the
+## data), nor in a forked process, which shares with its parent the connections to the workers
+## of the plan: one that was forked after the package was loaded (it is not the process that
+## loaded it; see .onLoad()), or one forked by package parallel (mclapply(), mcparallel())
+## before the package was loaded. A plan that cannot say how many workers it has is handed the
+## fits: if it cannot run them either, they run here with a warning that gives its reason.
+.parallelPlan <- function(){
+  identical(.session$pid, Sys.getpid()) &&
+    requireNamespace("future.apply", quietly = TRUE) &&
+    requireNamespace("future", quietly = TRUE) &&
+    !inherits(future::plan(), "sequential") &&
+    isTRUE(tryCatch(future::nbrOfWorkers(), error = function(e)Inf) > 1) &&
+    !.forkedChild()
+}
+
+## (package parallelly comes with package future; its versions before 1.29.0 cannot tell)
+.forkedChild <- function(){
+  requireNamespace("parallelly", quietly = TRUE) &&
+    is.function(forked <- get0("isForkedChild", envir = asNamespace("parallelly"), inherits = FALSE)) &&
+    isTRUE(forked())
+}
+
+## What tells one build of the package from another: its version and when its source package
+## was made, which every installation of a release shares, or, for a package installed from a
+## source directory, when it was installed. It is read when the package is loaded, and not when
+## it is asked for: the files of an installed package can be replaced while a process still
+## runs the code it loaded from them (a session after the package is installed again, the
+## workers of a plan after it is installed again and loaded anew in the session). A stamp
+## that cannot be read equals no other. (A build made from an edited copy of an unpacked
+## release tarball and installed from its directory keeps the stamp of the release.)
+.readStamp <- function(libname, pkgname){
+  stamp <- tryCatch(read.dcf(system.file("DESCRIPTION", package = pkgname, lib.loc = libname),
+                             fields = c("Version", "Packaged", "Built"))[1,],
+                    error = function(e){
+                      c(Version = "unknown", Packaged = NA,
+                        Built = paste(Sys.getpid(), format(Sys.time(), "%Y-%m-%d %H:%M:%OS6")))
+                    })
+  if(!is.na(stamp[["Packaged"]])){
+    stamp[["Built"]] <- NA
+  }
+  unname(stamp)
+}
+.buildStamp <- function(){
+  .session$stamp
+}
+
+## First line of a message, shortened: those of package future run to several hundred characters
+.firstLine <- function(msg, width = 400){
+  tryCatch({
+    msg <- paste(msg, collapse = " ")
+    ## (bytes that are not valid in the encoding of the session, as a path can have, would make
+    ## the functions below warn or fail)
+    if(!validEnc(msg)){
+      msg <- iconv(msg, sub = "?")
+    }
+    msg <- trimws(strsplit(msg, "\n", fixed = TRUE)[[1]])
+    msg <- msg[nzchar(msg)][1]
+    if(is.na(msg)){
+      ""
+    } else if(nchar(msg) > width){
+      paste0(substr(msg, 1, width), "...")
+    } else {
+      msg
+    }
+  }, error = function(e)"")
 }

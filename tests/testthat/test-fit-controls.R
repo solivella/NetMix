@@ -45,13 +45,139 @@ test_that("one-mode initial memberships can come from k-means or from a Gibbs sa
   expect_identical(dim(fit$MixedMembership), c(2L, 60L))
 })
 
-test_that("the period-specific fits that initialize dynamic bipartite models can run in parallel", {
+test_that("the fits that initialize dynamic bipartite models use futures only under a parallel plan", {
   skip_if_not_installed("future.apply")
-  sequential <- do.call(mmsbm, test_call("bi_dynamic", list(hessian = FALSE)))
-  parallel <- do.call(mmsbm, test_call("bi_dynamic", list(hessian = FALSE, init_parallel = TRUE)))
-  expect_identical(parallel$init, sequential$init)
+  skip_if_not_installed("future")
+  skip_if(utils::packageVersion("testthat") < "3.2.0", "needs local_mocked_bindings()")
+  old_plan <- future::plan(future::sequential)
+  on.exit(future::plan(old_plan), add = TRUE)
+  expect_false(NetMix:::.parallelPlan())
+  ## Nothing is handed to futures under the sequential plan, whatever the control
+  local_mocked_bindings(.buildStamp = function()stop("futures were used"), .package = "NetMix")
+  off <- do.call(mmsbm, test_call("bi_dynamic", list(hessian = FALSE, init_parallel = FALSE)))
+  expect_warning(on <- do.call(mmsbm, test_call("bi_dynamic", list(hessian = FALSE))), NA)
+  expect_identical(on$init, off$init)
+  expect_identical(on$MixedMembership1, off$MixedMembership1)
+  ## ... nor under a plan with a single worker, which package future evaluates in the session
+  future::plan(future::multisession, workers = 1)
+  expect_false(NetMix:::.parallelPlan())
+  expect_warning(one <- do.call(mmsbm, test_call("bi_dynamic", list(hessian = FALSE))), NA)
+  expect_identical(one$init, off$init)
+})
+
+## Sets a plan of two local workers for the rest of the calling test, which is skipped when the
+## workers do not have this build of the package (as under devtools::load_all())
+local_two_workers <- function(env = parent.frame()){
+  skip_on_cran()   # starts two R processes
+  skip_if_not_installed("future.apply")
+  skip_if_not_installed("future")
+  ## (with a single core, the plan warns that it has more workers than cores)
+  old_plan <- suppressWarnings(future::plan(future::multisession, workers = 2))
+  do.call(on.exit, list(substitute(future::plan(old), list(old = old_plan)), add = TRUE), envir = env)
+  theirs <- tryCatch(future::value(future::future(NetMix:::.buildStamp(), packages = "NetMix")),
+                     error = function(e)NULL)
+  skip_if_not(identical(theirs, NetMix:::.buildStamp()), "the workers do not have this build of the package")
+}
+
+test_that("the fits that initialize dynamic bipartite models give the same model when run in parallel", {
+  local_two_workers()
+  expect_true(NetMix:::.parallelPlan())
+  worker_kind <- future::value(future::future(RNGkind()))
+  sequential <- do.call(mmsbm, test_call("bi_dynamic", list(hessian = FALSE, init_parallel = FALSE)))
+  seed_sequential <- .Random.seed
+  expect_warning(parallel <- do.call(mmsbm, test_call("bi_dynamic", list(hessian = FALSE))), NA)
+  expect_identical(.Random.seed, seed_sequential)
+  ## (workers that use another linear algebra library than the session differ by rounding)
+  expect_equal(parallel$init, sequential$init, tolerance = 1e-10)
   expect_equal(parallel$MixedMembership1, sequential$MixedMembership1, tolerance = 1e-8)
   expect_equal(parallel$LowerBound, sequential$LowerBound, tolerance = 1e-8)
+  ## The workers get their kind of random number generator back
+  expect_identical(future::value(future::future(RNGkind())), worker_kind)
+
+  ## Periods are labelled on the workers as they are in the session: numbers are written
+  ## according to an option that the workers do not share
+  late <- test_call("bi_dynamic", list(hessian = FALSE))
+  late$data.dyad$time <- late$data.dyad$time * 1e5
+  late$data.monad <- lapply(late$data.monad, function(m)transform(m, time = time * 1e5))
+  late_sequential <- late
+  late_sequential$mmsbm.control$init_parallel <- FALSE
+  old_options <- options(scipen = 100)
+  on.exit(options(old_options), add = TRUE)
+  expect_equal(do.call(mmsbm, late)$init, do.call(mmsbm, late_sequential)$init, tolerance = 1e-10)
+  options(old_options)
+
+  ## An error of one of those fits is the error that the call gives, with nothing added
+  failing <- function(parallel){
+    tryCatch(do.call(mmsbm, test_call("bi_dynamic", list(hessian = FALSE, init_conv_tol = "a", init_parallel = parallel))),
+             error = function(e)e)
+  }
+  expect_warning(in_parallel <- failing(TRUE), NA)
+  in_session <- failing(FALSE)
+  expect_s3_class(in_session, "error")
+  expect_identical(conditionMessage(in_parallel), conditionMessage(in_session))
+  expect_identical(class(in_parallel), class(in_session))
+})
+
+test_that("the fits that initialize dynamic bipartite models run in the session when the workers cannot be used", {
+  skip_if(utils::packageVersion("testthat") < "3.2.0", "needs local_mocked_bindings()")
+  local_two_workers()
+  sequential <- do.call(mmsbm, test_call("bi_dynamic", list(hessian = FALSE, init_parallel = FALSE)))
+  fallback <- function(pattern){
+    warned <- capture_warnings(fit <- do.call(mmsbm, test_call("bi_dynamic", list(hessian = FALSE))))
+    expect_length(warned, 1)
+    expect_match(warned, pattern)
+    expect_identical(fit$init, sequential$init)
+  }
+  ## The plan refuses the data (here because of their size)
+  old_options <- options(future.globals.maxSize = 1000)
+  on.exit(options(old_options), add = TRUE)
+  fallback("could not be run under the current future::plan\\(\\) and are run one after another")
+  options(old_options)
+  ## A process that did not load the package itself (a fork) leaves the workers of its parent alone
+  session <- NetMix:::.session
+  pid <- session$pid
+  on.exit(session$pid <- pid, add = TRUE)
+  session$pid <- -1L
+  expect_false(NetMix:::.parallelPlan())
+  session$pid <- pid
+  expect_true(NetMix:::.parallelPlan())
+  ## ... as does a process that package parallel forked before it loaded the package
+  local({
+    local_mocked_bindings(.forkedChild = function()TRUE, .package = "NetMix")
+    expect_false(NetMix:::.parallelPlan())
+  })
+  expect_false(NetMix:::.forkedChild())
+  ## A plan that cannot say how many workers it has does not stop the call
+  local({
+    local_mocked_bindings(nbrOfWorkers = function(...)stop("no answer"), .package = "future")
+    expect_true(NetMix:::.parallelPlan())
+    fit <- suppressWarnings(do.call(mmsbm, test_call("bi_dynamic", list(hessian = FALSE))))
+    expect_identical(fit$init, sequential$init)
+  })
+  ## A warning of the plan is passed on once, whatever bytes its message holds
+  local({
+    local_mocked_bindings(future_lapply = function(X, FUN, ...){
+      warning("caf\xe9 \xff: a note of the plan")
+      lapply(X, FUN)
+    }, .package = "future.apply")
+    warned <- capture_warnings(fit <- do.call(mmsbm, test_call("bi_dynamic", list(hessian = FALSE))))
+    expect_length(warned, 1)
+    expect_identical(fit$init, sequential$init)
+  })
+  ## Workers with another build of the package
+  local_mocked_bindings(.buildStamp = function()"another build", .package = "NetMix")
+  fallback("another build of package NetMix")
+})
+
+test_that("the reason given for a plan that failed is one line of bounded length, whatever its bytes", {
+  expect_identical(NetMix:::.firstLine("\n  first \nsecond"), "first")
+  expect_identical(NetMix:::.firstLine(NULL), "")
+  expect_identical(nchar(NetMix:::.firstLine(strrep("a", 400))), 400L)
+  expect_identical(nchar(NetMix:::.firstLine(strrep("a", 401))), 403L)
+  ## Bytes that are not valid in the encoding of the session (in a path, for instance)
+  expect_warning(reason <- NetMix:::.firstLine("caf\xe9 \xff could not start"), NA)
+  expect_true(validEnc(reason))
+  expect_match(reason, "could not start", fixed = TRUE)
 })
 
 test_that("the controls of the initial fits of dynamic bipartite models are used", {
@@ -159,7 +285,7 @@ test_that("controls have their documented defaults for one-mode and for bipartit
                  var_block = c(5, 5), mu_gamma = 0, var_gamma = 5, eta = 1, permute = TRUE,
                  conv_tol = 1e-3, verbose = FALSE, opt_restart = FALSE, phi_shuffle = FALSE,
                  init_nstarts = c(5, 5), init_vi_iter = 1e4, init_conv_tol = 1e-3, init_svi = TRUE,
-                 init_parallel = FALSE)
+                 init_parallel = TRUE)
   for(nm in names(shared)){
     expect_identical(one_mode[[nm]], shared[[nm]], info = paste("one-mode,", nm))
     expect_identical(bipartite[[nm]], shared[[nm]], info = paste("bipartite,", nm))

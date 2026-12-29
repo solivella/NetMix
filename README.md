@@ -23,7 +23,7 @@ For the latest development version, copy and paste the following (assuming you h
 
 The development version is compiled from C++ sources when it is installed, which requires a compiler (Rtools on Windows, the Xcode command line tools on macOS). `packageVersion("NetMix")` shows the version that is installed.
 
-Some functions use packages that are installed separately, and ask for them when they are missing: `ggplot2` (most plots, `gof()`, `covMM()` and `covGroup()`), `ggraph` (plot of the groups of a bipartite model), `ergm` and `network` (some of the statistics of `gof()`), and `future.apply` (parallel initialization of bipartite models with several time periods).
+Some functions use packages that are installed separately, and ask for them when they are missing: `ggplot2` (most plots, `gof()`, `covMM()` and `covGroup()`), `ggraph` (plot of the groups of a bipartite model), and `ergm` and `network` (some of the statistics of `gof()`). Bipartite models with several time periods are initialized in parallel when `future` and `future.apply` are installed and a parallel `future::plan()` has been set.
 
 # Examples
 A one-mode network: who socializes with whom among the 71 lawyers of a law firm, with two latent groups, attributes of the lawyers as predictors of group membership, and working in the same office as a predictor of ties.
