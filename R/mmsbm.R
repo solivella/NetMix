@@ -350,9 +350,13 @@
 #'         \code{predict} with \code{samples > 1}) should be read with caution. The matrices of the blockmodel and of the 
 #'         dyadic coefficients do not need this repair: their Hessian is positive definite by construction.
 #'   \item \emph{Standard errors of the blockmodel and of dyadic coefficients.} These are computed as if the groups that the two nodes 
-#'         of every dyad instantiate were known, and the estimates themselves are pulled toward zero when memberships are mixed. In simulations 
-#'         from the model, intervals of plus or minus 1.96 standard errors covered the true blockmodel and dyadic coefficients much less often 
-#'         than 95 percent of the time (see \code{\link{vcov.mmsbm}}): they understate the uncertainty about these parameters.
+#'         of every dyad instantiate were known, and they understate the uncertainty about these parameters: in simulations from models 
+#'         with two groups fitted with \code{svi = FALSE}, the mean standard error was 0.39 to 0.69 times the standard deviation of the 
+#'         estimates for the blockmodel in all designs but one (0.23), and 0.46 to 0.94 times for a dyadic coefficient in all but one 
+#'         (1.01). In default fits (\code{svi = TRUE}) of unipartite networks, most of which did not converge, it was 0.16 to 0.31 
+#'         times for the blockmodel (see \code{\link{vcov.mmsbm}} for the designs). The estimates themselves are biased, toward 
+#'         zero in some of the simulated designs and away from zero in others, so that intervals of plus or minus 1.96 standard errors 
+#'         covered the true blockmodel and dyadic coefficients much less often than 95 percent of the time.
 #'   \item \emph{Families of nodes without monadic predictors.} When the mixed-memberships of a family of nodes have no predictors 
 #'         (\code{formula.monad = ~ 1}), estimation can end with practically the same mixed-membership vector for every node of 
 #'         the family. The algorithm converges as usual in that case, so it has to be checked for in the estimated mixed-memberships 

@@ -584,11 +584,24 @@ For users of the development branches dynBipartite and complete
   releases, with the corrections listed above. The analytic Hessian of
   complete, the rescalings of dynBipartite and the Hessian at Gibbs draws
   of the group indicators of dynBipartite_hess are not carried over.
-  Standard errors of bipartite models are much smaller than on
-  dynBipartite: in two examples with the same estimates, 4 to 7 times
-  smaller for monadic coefficients and 17 to 23 times smaller for a dyadic
-  coefficient (0.14 against 3.26 and 2.42). See Known limitations for
-  what these standard errors leave out.
+  Standard errors of bipartite models are smaller than on dynBipartite,
+  by a factor that grows with the size of the network: dynBipartite
+  multiplied the covariance matrix of the monadic coefficients of a
+  family by its number of nodes, and that of the dyadic coefficients by
+  the average number of sender-receiver pairs per period. Its standard
+  errors were therefore larger by the square roots of those numbers
+  times a second factor. Computed both ways on the same fits of six
+  simulated bipartite designs (100 to 300 fits each), that factor was
+  0.92 to 0.98 for a dyadic coefficient and 0.47 to 1.28 for monadic
+  coefficients (0.89 to 1.04 in the four designs without overlapping
+  groups). On one fit with 30 senders and 20 receivers, the standard
+  errors of dynBipartite were 3.7 to 5.3 times larger for monadic
+  coefficients and 24 times larger for a dyadic coefficient; in two of
+  the simulated designs, of 40 by 30 and of 80 by 60 nodes, they were 32
+  and 66 times larger for a dyadic coefficient. The objectives behind
+  these matrices are sums over nodes or dyads, so the multiplications
+  are not carried over. See Known limitations for what these standard
+  errors leave out.
 
 - trialsID also works for bipartite networks; on complete it was limited
   to one-mode networks.
@@ -641,16 +654,33 @@ Known limitations
   computation is revised, read these standard errors with caution.
 
 - Standard errors of the blockmodel and of dyadic coefficients take the
-  groups instantiated in every dyad as known, and the estimates
-  themselves are pulled toward zero when memberships are mixed (a dyadic
-  coefficient of 0.5 was estimated at 0.41 to 0.46 on average, depending
-  on the kind of model, and no closer to 0.5 in networks of 400 nodes
-  than in networks of 100). In simulations from the model with two groups
-  (30 data sets per kind of model), intervals of plus or minus 1.96
-  standard errors covered the true dyadic coefficient in 0% to 73% of the
-  data sets, depending on the kind of model, and the true blockmodel
-  entries in 0% to 36%. Version 0.2.0.4 behaves in the same way on static
-  one-mode data (coverage of the dyadic coefficient 50% in both).
+  groups instantiated in every dyad as known, and are too small. In
+  simulations from models with two groups fitted with svi = FALSE (about
+  14 designs, one-mode networks of 40 to 100 nodes and bipartite networks
+  of 30 by 20 to 80 by 60 nodes), the mean standard error was 0.39 to 0.69
+  times the standard deviation of the estimates for the blockmodel in all
+  designs but one (0.23 in bipartite networks of 80 by 60 nodes with
+  overlapping groups), and 0.46 to 0.94 times for a dyadic coefficient in
+  all but one (1.01 in one-mode networks of 50 nodes with overlapping
+  groups). New data sets move these figures: a second run of the bipartite
+  design of 40 by 30 nodes with overlapping groups gave 0.36 for the
+  blockmodel where the first gave 0.52. In default fits (svi = TRUE) of
+  one-mode networks of 50 and of 100 nodes, most of which did not
+  converge, it was 0.16 to 0.31 times for the blockmodel and 0.47 to 0.75
+  times for a dyadic coefficient (three sets of simulations). The
+  estimates themselves are biased, toward zero in some designs and away
+  from zero in others. In one set of simulations (30 data sets per kind of
+  model) a dyadic coefficient of 0.5 was estimated at 0.41 to 0.46 on
+  average, depending on the kind of model, and no closer to 0.5 in
+  networks of 400 nodes than in networks of 100. In another (bipartite
+  networks, 200 data sets per design) it was estimated at 0.63 where
+  memberships were nearly pure, a coefficient of -1 at -1.14, and
+  blockmodel entries of 2.5 and -3 at 3.26 and -4.10. In the first set,
+  intervals of plus or minus 1.96 standard errors covered the true dyadic
+  coefficient in 0% to 73% of the data sets, depending on the kind of
+  model, and the true blockmodel entries in 0% to 36%. Version 0.2.0.4
+  behaves in the same way on static one-mode data (coverage of the dyadic
+  coefficient 50% in both).
 
 - predict(type = "response") is the inverse logit of the log-odds of the
   blockmodel averaged over the memberships of sender and receiver, as in
