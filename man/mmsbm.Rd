@@ -111,7 +111,9 @@ hold values for specific nodes or predictors, and must be a list of two (senders
                 mixed-membership values when \code{init_gibbs=TRUE}. Defaults to 1.0.}            
    \item{missing}{Means of handling missing data. One of "indicator method" (default) or "listwise deletion". Under the indicator method, 
                   missing values of a predictor are set to zero (to a category of their own, \code{"0"}, if the predictor is not numeric), 
-                  and an indicator named after the predictor, with suffix \code{_missing}, is added to the model.}  
+                  and an indicator named after the predictor, with suffix \code{_missing}, is added to the model. Dyads without 
+                  an edge value, an identifier or (with \code{trialsID}) a number of trials are left out of the model under 
+                  either method, and do not count as missing values of the predictors.}  
    \item{svi}{Boolean; should stochastic variational inference be used? If \code{TRUE}, the regression coefficients and the 
               blockmodel are updated, in every iteration, from a random batch of nodes (see \code{batch_size}) and the dyads they 
               take part in; if \code{FALSE}, from all nodes and dyads. Defaults to \code{FALSE} for bipartite networks, and to 

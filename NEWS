@@ -185,7 +185,10 @@ Estimation: results that differ from 0.2.0.4
   numeric predictors stay numeric when a factor or character predictor of
   the same formula also has missing values (they were fitted as factors).
   Estimates of such models change to those of the model that was asked
-  for.
+  for. Dyads without an edge value, an identifier or a number of trials
+  do not count when the indicators are built, so that a predictor that
+  is missing only on dyads that were not observed gets no indicator (it
+  got one that took a single value among the dyads of the model).
 
 - Differences of log-gamma and digamma functions at Dirichlet
   concentrations of 1e6 or more are computed by an asymptotic expansion;

@@ -89,7 +89,9 @@
 #'                     mixed-membership values when \code{init_gibbs=TRUE}. Defaults to 1.0.}            
 #'        \item{missing}{Means of handling missing data. One of "indicator method" (default) or "listwise deletion". Under the indicator method, 
 #'                       missing values of a predictor are set to zero (to a category of their own, \code{"0"}, if the predictor is not numeric), 
-#'                       and an indicator named after the predictor, with suffix \code{_missing}, is added to the model.}  
+#'                       and an indicator named after the predictor, with suffix \code{_missing}, is added to the model. Dyads without 
+#'                       an edge value, an identifier or (with \code{trialsID}) a number of trials are left out of the model under 
+#'                       either method, and do not count as missing values of the predictors.}  
 #'        \item{svi}{Boolean; should stochastic variational inference be used? If \code{TRUE}, the regression coefficients and the 
 #'                   blockmodel are updated, in every iteration, from a random batch of nodes (see \code{batch_size}) and the dyads they 
 #'                   take part in; if \code{FALSE}, from all nodes and dyads. Defaults to \code{FALSE} for bipartite networks, and to 
@@ -543,6 +545,72 @@ mmsbm <- function(formula.dyad,
     }
   }
   
+  ## Dyads without an edge value, a number of trials or an identifier are not in the model.
+  ## Under the indicator method, those of them that also lack a value of a predictor are left
+  ## out here, before the indicators of missing values are built: an indicator that marked only
+  ## such dyads would take a single value among the dyads of the model. These are rows that
+  ## listwise deletion drops at this point too. The other rows stay until model.frame(), as
+  ## under listwise deletion, so that terms of the formula are evaluated on the same rows under
+  ## either method, and data without missing predictors are passed on as they are.
+  n_unobserved <- 0L
+  pred_dyad <- all.vars(formula.dyad[[length(formula.dyad)]])
+  pred_missing <- if(length(pred_dyad) > 0L) !stats::complete.cases(data.dyad[, pred_dyad, drop = FALSE]) else FALSE
+  ## (data without missing values of a predictor have no such row, and are not looked at further)
+  if(identical(ctrl$missing, "indicator method") && any(pred_missing)){
+    ## (the edge value is the left-hand side as model.frame() evaluates it: it may use objects
+    ## that are not columns of data.dyad, and may have a value where its variables have none)
+    obs_form <- formula.dyad
+    obs_form[[length(obs_form)]] <- 1
+    obs_args <- list(formula = obs_form, data = data.dyad, na.action = stats::na.pass,
+                     tid = as.name(timeID), sid = as.name(senderID), rid = as.name(receiverID))
+    if(!is.null(trialsID)){
+      obs_args$trialid <- as.name(trialsID)
+    }
+    ## (a left-hand side that cannot be evaluated while a predictor it uses has missing values,
+    ## quantile() of it say, leaves all the rows in: the call then goes on as it would without
+    ## this step, and an error of the left-hand side itself is raised where it was before)
+    all_rows <- try(suppressWarnings(do.call(model.frame, obs_args)), silent = TRUE)
+    unobserved <- if(inherits(all_rows, "try-error")) FALSE else pred_missing & !stats::complete.cases(all_rows)
+    if(any(unobserved)){
+      ## Rows are left out only if the left-hand side can be evaluated without them and gives
+      ## the other dyads the values it gave them with all the rows. It may use objects outside
+      ## the data: a table in which it looks the edges up must stay whole, while a vector with a
+      ## value per dyad has to lose the same rows, for which it is taken into the data. The
+      ## first is tried before the second, since an object with an entry per row of the data
+      ## can be either. Otherwise (values held in a list, say) all the rows stay.
+      values <- function(frame)unname(lapply(frame, as.vector))
+      kept_values <- values(all_rows[!unobserved, , drop = FALSE])
+      same_values <- function(dat){
+        obs_args$data <- dat
+        fewer_rows <- try(suppressWarnings(do.call(model.frame, obs_args)), silent = TRUE)
+        !inherits(fewer_rows, "try-error") && identical(values(fewer_rows), kept_values)
+      }
+      observed <- data.dyad[!unobserved, , drop = FALSE]
+      if(!same_values(observed)){
+        observed <- NULL
+        with_outside <- data.dyad
+        if(length(formula.dyad) == 3L){
+          for(v in setdiff(all.vars(formula.dyad[[2L]]), names(data.dyad))){
+            outside <- get0(v, envir = if(is.environment(environment(formula.dyad))) environment(formula.dyad) else baseenv())
+            if(is.atomic(outside) && !is.null(outside) && (nrow(data.dyad) > 1L) && (NROW(outside) == nrow(data.dyad))){
+              with_outside[[v]] <- outside
+            }
+          }
+        }
+        if(ncol(with_outside) > ncol(data.dyad)){
+          with_outside <- with_outside[!unobserved, , drop = FALSE]
+          if(same_values(with_outside)){
+            observed <- with_outside
+          }
+        }
+      }
+      if(!is.null(observed)){
+        n_unobserved <- sum(unobserved)
+        data.dyad <- observed
+      }
+    }
+  }
+
   ## Address missing data 
   miss <- .missHandle(formula.dyad, data.dyad, ctrl$missing)
   miss_ind <- setdiff(names(miss$dat), names(data.dyad))   # indicators of missing values added here
@@ -578,11 +646,11 @@ mmsbm <- function(formula.dyad,
     mfd_args$trialid <- as.name(trialsID)
   }
   mfd <- do.call(model.frame, mfd_args)
-  if(nrow(mfd) < nrow(data.dyad)){
+  if(nrow(mfd) < nrow(data.dyad) + n_unobserved){
     if(nrow(mfd) == 0L){
       stop("No dyad in data.dyad is free of missing values in the edge variable, the identifiers and the predictors.")
     }
-    message(nrow(data.dyad) - nrow(mfd), " of ", nrow(data.dyad), " dyads were left out of the model: they have missing values ",
+    message(nrow(data.dyad) + n_unobserved - nrow(mfd), " of ", nrow(data.dyad) + n_unobserved, " dyads were left out of the model: they have missing values ",
             "in the edge variable", if(!is.null(trialsID)) ", the trials", ", an identifier or a term of formula.dyad that ",
             "cannot be computed for them.")
   }
@@ -734,8 +802,8 @@ mmsbm <- function(formula.dyad,
                     paste0("Indicator", if(length(flat_ind) > 1) "s", " of missing values without variation: ", 
                            paste(flat_ind, collapse = ", "), ". The dyads with missing values of ", 
                            paste(sub("_missing$", "", gsub("`", "", flat_ind, fixed = TRUE)), collapse = ", "), 
-                           " are not among those in the model, which leaves out the dyads it cannot use (those without a value ",
-                           "of the edge variable or of an identifier, for example), so the indicator that ", 
+                           " are not among those in the model, which leaves out the dyads it cannot use (those without an edge value or ",
+                           "an identifier, or for which a term of formula.dyad cannot be computed), so the indicator that ", 
                            "missing = \"indicator method\" adds for them takes a single value", 
                            if(ctrl$hessian) ", and standard errors cannot be computed" else ": its coefficient is not an estimate", 
                            ". Remove those dyads from data.dyad, or use missing = \"listwise deletion\".")

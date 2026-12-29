@@ -96,16 +96,13 @@ test_that("a dyadic predictor without variation is reported before estimation", 
   ## With standard errors, which cannot be computed, it is an error; without, a warning
   expect_error(fit_uni(list(hessian = TRUE), data.dyad = flat), "Dyadic predictor without variation: z")
   expect_warning(fit_uni(data.dyad = flat), "Dyadic predictor without variation: z.*not an estimate")
-  ## Dyads that were not observed at all (no edge value, no predictor) leave the indicator of
-  ## missing values without variation: the message is about the dyads, not about the formula
-  unobserved <- d$dyad
-  unobserved[c(4, 40, 140), c("y", "z")] <- NA
-  expect_error(suppressMessages(fit_uni(list(hessian = TRUE), data.dyad = unobserved)),
-               "Indicator of missing values without variation: z_missing.*Remove those dyads from data.dyad, or use missing = \"listwise deletion\"")
-  expect_warning(suppressMessages(fit_uni(data.dyad = unobserved)),
-                 "Indicator of missing values without variation: z_missing.*not an estimate. Remove those dyads")
-  listwise <- fit_uni(list(missing = "listwise deletion"), data.dyad = unobserved)
-  expect_named(listwise$DyadCoef, "z")
+  ## Dyads that leave the model because a term cannot be computed for them still leave an
+  ## indicator without variation: the message is about the dyads, not about the formula
+  dropped <- transform(d$dyad, w = abs(z) + 1)
+  dropped$z[c(4, 40, 140)] <- NA
+  dropped$w[c(4, 40, 140)] <- -1
+  expect_error(suppressMessages(suppressWarnings(fit_uni(list(hessian = TRUE), formula.dyad = y ~ z + log(w), data.dyad = dropped))),
+               "^Indicator of missing values without variation: z_missing.*or for which a term of formula.dyad cannot be computed.*Remove those dyads from data.dyad, or use missing = \"listwise deletion\"")
   ## A predictor without any value is itself without variation: its indicator, which marks
   ## every dyad of the model, is not blamed on dyads that would have been left out
   empty <- tryCatch(fit_uni(list(hessian = TRUE), data.dyad = transform(d$dyad, z = NA_real_)), error = conditionMessage)
@@ -122,6 +119,88 @@ test_that("a dyadic predictor without variation is reported before estimation", 
                "Dyadic predictor without variation: kind. A predictor that takes a single value")
   expect_error(fit_uni(formula.dyad = y ~ z + factor(kind), data.dyad = transform(d$dyad, kind = 1)),
                "Dyadic predictor without variation: factor\\(kind\\)")
+})
+
+test_that("dyads that were not observed do not count as missing values of the predictors", {
+  d <- test_data("uni_static")
+  ## Dyads that were not observed at all (no edge value, no predictor) are not in the model, and
+  ## the predictor gets no indicator of missing values on their account: the model is the one
+  ## of listwise deletion
+  unobserved <- d$dyad
+  unobserved[c(4, 40, 140), c("y", "z")] <- NA
+  listwise <- fit_uni(list(missing = "listwise deletion"), data.dyad = unobserved)
+  expect_named(listwise$DyadCoef, "z")
+  expect_message(indicator <- fit_uni(data.dyad = unobserved), "3 of 380 dyads were left out of the model")
+  expect_named(indicator$DyadCoef, "z")
+  expect_equal(indicator$DyadCoef, listwise$DyadCoef, tolerance = 1e-8)
+  expect_equal(indicator$MixedMembership, listwise$MixedMembership, tolerance = 1e-8)
+  expect_error(suppressMessages(fit_uni(list(hessian = TRUE), data.dyad = unobserved)), NA)
+  ## (with missing values of the predictor on other dyads as well, the indicator marks those)
+  both <- unobserved
+  both$z[c(7, 70)] <- NA
+  both_fit <- suppressMessages(fit_uni(data.dyad = both))
+  expect_named(both_fit$DyadCoef, c("z", "z_missing"))
+  expect_identical(sum(both_fit$dyadic.data$z_missing), 2)
+  ## What makes a dyad unobserved is the edge value that the formula computes, not the variables
+  ## it is computed from: a left-hand side can have a value where its variable is missing, and
+  ## can use objects that are not in the data
+  amounts <- transform(d$dyad, amount = ifelse(y == 1, 10, NA), z = replace(z, c(7, 70), NA))
+  recorded <- suppressMessages(fit_uni(formula.dyad = I(!is.na(amount)) ~ z, data.dyad = amounts))
+  expect_identical(nrow(recorded$dyadic.data), nrow(d$dyad))
+  expect_equal(as.numeric(recorded$Y), as.numeric(d$dyad$y))
+  cutoff <- 1
+  expect_identical(nrow(fit_uni(formula.dyad = I(y >= cutoff) ~ z)$dyadic.data), nrow(d$dyad))
+  ## (an object with a value per dyad keeps one per row of the data when some dyads are unobserved)
+  edge <- replace(d$dyad$y, c(4, 40, 140), NA)
+  outside <- suppressMessages(fit_uni(formula.dyad = edge ~ z))
+  expect_identical(nrow(outside$dyadic.data), nrow(d$dyad) - 3L)
+  ## (also when those dyads lack the predictor as well, and are left out before the others)
+  outside_unobserved <- suppressMessages(fit_uni(formula.dyad = edge ~ z, data.dyad = unobserved))
+  expect_identical(nrow(outside_unobserved$dyadic.data), nrow(d$dyad) - 3L)
+  expect_identical(outside_unobserved$DyadCoef, indicator$DyadCoef)
+  ## (values that cannot be given fewer rows keep all the rows, and the indicator that marks them)
+  held <- list(edge = edge)
+  expect_warning(inside_list <- suppressMessages(fit_uni(formula.dyad = held$edge ~ z, data.dyad = unobserved)),
+                 "Indicator of missing values without variation: z_missing")
+  expect_identical(nrow(inside_list$dyadic.data), nrow(d$dyad) - 3L)
+  ## (an object with an entry per row of the data need not hold a value per dyad: a table in
+  ## which the left-hand side looks the edges up, by position or by name, stays whole)
+  turned <- transform(unobserved, where = rev(seq_along(z)), pair = paste(sender, receiver))
+  by_position <- rev(edge)
+  by_name <- stats::setNames(edge, turned$pair)
+  for(lhs in c(by_position[where] ~ z, by_name[pair] ~ z)){
+    looked_up <- suppressMessages(fit_uni(formula.dyad = lhs, data.dyad = turned))
+    expect_identical(as.numeric(looked_up$Y), as.numeric(edge[-c(4, 40, 140)]))
+    expect_identical(looked_up$DyadCoef, indicator$DyadCoef)
+  }
+  ## (and rows that cannot be left out without changing the edges of the others stay)
+  ones <- rep(1, nrow(turned))
+  expect_warning(both_kinds <- suppressMessages(fit_uni(formula.dyad = I(edge * ones[where]) ~ z, data.dyad = turned)),
+                 "Indicator of missing values without variation: z_missing")
+  expect_identical(as.numeric(both_kinds$Y), as.numeric(edge[-c(4, 40, 140)]))
+  ## (as do all the rows when the left-hand side cannot be evaluated while a predictor that it
+  ## uses has missing values, or when the formula has no environment to look objects up in)
+  some <- transform(d$dyad, z = replace(z, c(4, 40, 140, 9, 77), NA))
+  refuses_na <- suppressMessages(fit_uni(formula.dyad = I(as.numeric(y * (z >= quantile(z, 0)))) ~ z, data.dyad = some))
+  expect_identical(nrow(refuses_na$dyadic.data), nrow(d$dyad))
+  no_sender <- transform(d$dyad, z = replace(z, c(4, 40, 140), NA), sender = replace(sender, c(4, 40, 140), NA))
+  bare <- I(cumsum(y) %% 2 + 0 * pi) ~ z
+  environment(bare) <- NULL
+  expect_identical(nrow(suppressWarnings(suppressMessages(fit_uni(formula.dyad = bare, data.dyad = no_sender)))$dyadic.data), nrow(d$dyad) - 3L)
+  ## Without missing values of a predictor, the method for them does not matter: terms whose
+  ## constants are computed from the data use the same rows under either
+  no_edge <- d$dyad
+  no_edge$y[c(4, 40, 140)] <- NA
+  poly_ind <- suppressMessages(fit_uni(formula.dyad = y ~ poly(z, 2), data.dyad = no_edge))
+  poly_lw <- suppressMessages(fit_uni(list(missing = "listwise deletion"), formula.dyad = y ~ poly(z, 2), data.dyad = no_edge))
+  expect_identical(poly_ind$DyadCoef, poly_lw$DyadCoef)
+  expect_identical(poly_ind$forms$predvars.dyad, poly_lw$forms$predvars.dyad)
+  ## (nor is the left-hand side evaluated more than once, so that one that draws random numbers
+  ## gives the model it gave)
+  evaluated <- 0
+  counted <- function(x){ evaluated <<- evaluated + 1; x }
+  suppressMessages(fit_uni(formula.dyad = counted(y) ~ z, data.dyad = no_edge))
+  expect_identical(evaluated, 1)
 })
 
 test_that("an undirected network that lists its dyads in both directions is reported", {
