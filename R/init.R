@@ -123,9 +123,15 @@
     int_dyad_id <- apply(dyads[[i]][,c("(sid)","(rid)")],
                          2,
                          function(x)match(x, colnames(MixedMembership)) - 1)
-    BlockModel <- approxB(edges[[i]], int_dyad_id, MixedMembership, directed)
-    if(ctrl$init_gibbs && any(is.nan(BlockModel))){
-      BlockModel[is.nan(BlockModel)] <- 0.0
+    ## The proportions of ties between blocks serve to match the blocks of the periods: a
+    ## single period whose orders of blocks are searched needs none (see below)
+    BlockModel <- NULL
+    if((length(soc_mats) > 1) || !isTRUE(ctrl$permute)){
+      block_ties <- .blockTies(edges[[i]], 1, int_dyad_id, list(MixedMembership, MixedMembership), directed)
+      BlockModel <- unname(block_ties$ties / block_ties$total)
+      if(ctrl$init_gibbs && any(is.nan(BlockModel))){
+        BlockModel[is.nan(BlockModel)] <- 0.0
+      }
     }
     temp_res[[i]] <- list(BlockModel = BlockModel,
                           MixedMembership = MixedMembership)
@@ -398,6 +404,13 @@
 ## success and half a failure are added, so that it is finite). `ids` holds the zero-based
 ## positions of the sender and of the receiver of every dyad. Receiver groups along rows.
 .initBlock <- function(y, trials, ids, mms, directed){
+  expected <- .blockTies(y, trials, ids, mms, directed)
+  qlogis((expected$ties + 0.5) / (expected$total + 1))
+}
+
+## Successes (`ties`) and trials (`total`) of the dyads expected to join every pair of groups,
+## given memberships (arguments as in .initBlock()). Receiver groups along rows.
+.blockTies <- function(y, trials, ids, mms, directed){
   w_send <- t(mms[[1]][, ids[,1] + 1, drop = FALSE])
   rec <- mms[[2]][, ids[,2] + 1, drop = FALSE]
   ties <- rec %*% (w_send * y)
@@ -406,7 +419,7 @@
     ties <- ties + t(ties)
     total <- total + t(total)
   }
-  qlogis((ties + 0.5) / (total + 1))
+  list(ties = ties, total = total)
 }
 
 ## Initial monadic coefficients of one node family (predictors by blocks by HMM states):

@@ -69,6 +69,16 @@ test_that("among orders of the groups that are equally close, the first one trie
                    list(2:1, 2:1))
 })
 
+test_that("the helper behind initial blockmodels computes the proportions of approxB()", {
+  ## One-mode initial values and the blockmodel implied by initial memberships share it
+  net <- soft_network()
+  for(directed in c(TRUE, FALSE)){
+    block <- NetMix:::.blockTies(net$y, 1, net$pairs - 1L, list(net$pi_mat, net$pi_mat), directed)
+    expect_equal(block$ties / block$total, approxB(net$y, net$pairs - 1L, net$pi_mat, directed),
+                 tolerance = 1e-12, ignore_attr = TRUE)
+  }
+})
+
 test_that("getZ() draws one group per column, with the given probabilities", {
   certain <- cbind(c(1, 0, 0), c(0, 0, 1), c(0, 1, 0), c(1, 0, 0))
   expect_identical(getZ(certain), matrix(as.integer(certain), 3, 4))
