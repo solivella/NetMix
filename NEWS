@@ -41,46 +41,6 @@ New features
   coefficients between groups, with standard errors; topmm() lists the
   nodes with the highest membership in each group.
 
-- New function bootBlockmodel(), experimental: standard errors of the
-  blockmodel by parametric bootstrap. They include the uncertainty about
-  the latent groups that vcov_blockmodel leaves out, but they are not
-  calibrated: in simulations of nine designs they were 0.68 to 1.63 times
-  the standard deviation of the estimates (see Known limitations). The
-  function draws networks from the fitted model (the memberships of the
-  nodes, from the fitted Dirichlet regression; the groups instantiated in
-  every dyad and the edges; nodes, predictors, dyads and trials are those
-  of the data), estimates the model again on each of them with the
-  controls of the original call, and matches the groups of every refit to
-  those of the fit through the memberships that were drawn. It returns the
-  covariance matrix of the blockmodel over the refits, in the layout of
-  vcov(fit, "BlockModel") so that it can replace fit$vcov_blockmodel,
-  which only vcov() reads; the standard errors (se: the standard
-  deviations of the replicates) and robust ones (se.robust: 1.4826 times
-  their median absolute deviation); the replicates; and what became of
-  every refit. It warns, naming the entries, when se is more than three
-  times se.robust for some entry: a few refits far from the others then
-  decide se. Refits that stopped with an error, that did not converge, or
-  whose groups could not be matched, are left out and counted, with a
-  warning when they are more than a tenth of the refits and an error when
-  they are more than half. A model that did not converge is refused, which
-  includes most default fits of one-mode networks (svi = TRUE, vi_iter =
-  500); so are a model whose edge values are not all zero or one without
-  trialsID, a model with a formula without an intercept, and a model
-  estimated with fixed_mm. Refits run on the workers of a parallel
-  future::plan() if one is set, with the same result, and the first refits
-  of a run are the refits of a shorter run with the same seed. The cost is
-  n.boot fits of the model or more (50 by default; in the simulations 40
-  refits took 31 to 214 times as long as the fit with its standard
-  errors). The help page says what the function does not measure: the bias
-  of the estimates, which the mean of the replicates must not be used to
-  correct.
-
-- Fitted objects keep the controls of their call in forms$mmsbm.control,
-  with the seed that was used and the priors as the model used them,
-  and without initial values and fixed_mm (forms$start.values names
-  those that the call set): bootBlockmodel() estimates the model again
-  with them.
-
 - New controls: opt_restart and phi_shuffle (two variants of the
   algorithm, off by default); beta_init_ols and b_init_mm (initial
   coefficients and initial blockmodel computed from the initial
@@ -728,10 +688,9 @@ For users of the development branches dynBipartite and complete
   are always drawn, as the help page of simulate() describes.
 
 - Removed, without a replacement: boot.mmsbm() and boot.mmsbmB()
-  (bootstrap of the coefficients; as written on the branches they returned
-  after their first replicate and refitted the model to predicted
-  probabilities instead of simulated ties; the new bootBlockmodel() is a
-  parametric bootstrap of the blockmodel only), plotwebB() (web plot of a
+  (bootstrap of the coefficients; as written on the branches they
+  returned after their first replicate and refitted the model to predicted
+  probabilities instead of simulated ties), plotwebB() (web plot of a
   two-mode sociomatrix), vcovBeta_ext(), vcovGamma_ext(),
   vertboot_matrix_rcpp2() and run_job(). Replaced: mmsbm_fitBi() by
   mmsbm_fit(), covFXB() by covFX(family = ), covGroupB() by covGroup(),
@@ -847,77 +806,6 @@ Known limitations
   model, and the true blockmodel entries in 0% to 36%. Version 0.2.0.4
   behaves in the same way on static one-mode data (coverage of the dyadic
   coefficient 50% in both).
-
-  bootBlockmodel() is an experimental alternative for the blockmodel, and
-  is not a calibrated standard error either. It was run with 40 refits per
-  data set on networks simulated from known coefficients in nine designs,
-  fitted with svi = FALSE to a tolerance tighter than the default
-  (conv_tol = 1e-4 with vi_iter = 5000 in one-mode networks, 1e-5 with
-  vi_iter = 20000 in bipartite ones). The mean bootstrap standard error
-  (se), divided by the standard deviation of the estimates, was: 0.99 in
-  one-mode networks of 50 nodes with two well-separated groups (120 data
-  sets; 0.82 to 1.19 over the entries of the blockmodel); 1.34 in networks
-  of the same size and monadic coefficients with other values of the
-  predictors, another dyadic coefficient and another blockmodel (120);
-  1.21 in undirected one-mode networks of 50 nodes (100); 1.61 in one-mode
-  networks of 40 nodes with binomial ties of 8 trials (150); 0.97 in
-  one-mode networks of 40 nodes observed in four periods, with two hidden
-  Markov states (100); 0.68 in one-mode networks of 50 nodes with
-  overlapping groups (100); 1.43 and 1.63 in bipartite networks of 40 by
-  30 and of 50 by 40 nodes (100 each); and 1.12 in one-mode networks of 60
-  nodes with three groups, in the 49 of 60 data sets in which the function
-  returned a result. These ratios have Monte Carlo standard errors of 0.03
-  to 0.13. They were measured before the seeds of the refits took their
-  present layout; five of the designs, run again on the same data sets (80
-  of the 100 for one of them), gave ratios at most 0.03 from these.
-  vcov_blockmodel gave 0.39 to 0.79 in the same designs: too small in all
-  of them, but closer to 1 than the bootstrap in three (0.79 where se gave
-  1.34, 0.72 where it gave 1.61, and 0.39 where it gave 1.63), and as
-  close in a fourth (0.57 where se gave 1.43). The robust standard errors
-  (se.robust) gave 0.65 to 1.31, closer to 1 than se in six of the nine
-  designs and further in three; over the nine designs the ratio was on
-  average 0.30 away from 1 for se, 0.18 for se.robust and 0.40 for
-  vcov_blockmodel.
-
-  The bootstrap standard errors can be too small as well as too large.
-  With overlapping groups, intervals of plus or minus 1.96 times se
-  contained the mean of the estimates in 81% of the data sets, with no
-  refit left out and no warning. An average ratio above 1 does not make
-  intervals conservative either: in the bipartite networks of 50 by 40
-  nodes, where it was 1.63, they contained the mean of the estimates in
-  92% of the data sets, because the standard error varied between 0.46 and
-  3.07 times the standard deviation of the estimates from one data set to
-  another (5th and 95th percentiles). In the other designs they contained
-  it in 94% to 99% (57% to 88% with vcov_blockmodel over the nine
-  designs). The cause was identified in four of the one-mode designs (300
-  data sets each): the networks are drawn from the fitted monadic
-  coefficients, which are biased, so the spread among the refits is that
-  of the estimator in a world other than the one that generated the data.
-  Replacing only the monadic coefficients of the true model by the
-  averages of their estimates changed the standard deviation of the
-  blockmodel estimates by factors of 1.02, 1.42, 1.40 and 0.71, in the
-  designs in which se was 0.99, 1.34, 1.61 and 0.68 times that standard
-  deviation. The agreement in the first design is what that design happens
-  to give.
-
-  A few refits far from the others can decide se: it was more than three
-  times se.robust for some entry, which the function warns about, in 33 of
-  the 150 data sets with binomial ties (31 when run again with the present
-  seeds), 7 of 100 in the bipartite networks of 50 by 40 nodes, 1 of the
-  49 with three groups, and none in the other six designs. With three
-  groups the function stopped in 11 of the 60 data sets, in which more
-  than half of the refits were left out, and warned in 48 of the other 49;
-  in these 49 data sets 37% of the refits were left out (27% had not
-  converged, 10% had groups that could not be matched). In the other eight
-  designs at most 1.1% of the refits were left out. The function has not
-  been validated for fits with svi = TRUE, the default conv_tol and
-  vi_iter, missing values, more than three groups, bipartite models with
-  more than two groups in a family, a number of refits other than 40, or
-  larger networks. It does not correct the bias of the estimates, and it
-  returns the blockmodel only: in an earlier simulation of the same
-  procedure (one-mode networks of 50 nodes, 108 data sets) it was no
-  better than vcov_dyad for a dyadic coefficient, and gave standard errors
-  twice too large for monadic intercepts.
 
 - predict(type = "response") is the inverse logit of the log-odds of the
   blockmodel averaged over the memberships of sender and receiver, as in

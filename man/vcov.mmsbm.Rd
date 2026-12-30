@@ -41,11 +41,7 @@ The matrix of the monadic coefficients is the inverse Hessian of minus their obj
       available for these coefficients. See the Note in \code{\link{mmsbm}}.
       
       The matrices of the blockmodel and of the dyadic coefficients take the groups instantiated in every dyad as known, 
-      and understate the uncertainty about these parameters. For the blockmodel, the experimental \code{\link{bootBlockmodel}} 
-      computes a matrix that includes that uncertainty, by parametric bootstrap, which can be put in place of 
-      \code{vcov_blockmodel} in the fitted object; its standard errors are not calibrated either (0.68 to 1.63 times the standard 
-      deviation of the estimates in simulations of nine designs: see its help page). 
-      In simulations from models with two groups fitted with 
+      and understate the uncertainty about these parameters. In simulations from models with two groups fitted with 
       \code{svi = FALSE} (about 14 designs, unipartite networks of 40 to 100 nodes and bipartite networks of 30 by 20 to 80 by 
       60 nodes), the mean standard error was 0.39 to 0.69 times the standard deviation of the estimates for the blockmodel in 
       all designs but one (0.23 in bipartite networks of 80 senders and 60 receivers with overlapping groups), and 0.46 to 0.94 

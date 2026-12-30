@@ -108,105 +108,75 @@ simulate.mmsbm <- function(object,
   if(anyNA(unlist(ind))){
     stop("Some nodes in the dyadic data are not in the monadic data.")
   }
+  gamma <- c(0, object$DyadCoef)
   if(!is.null(object$forms$trialsID) && is.null(dyad$trials)){
     stop("The model has a binomial outcome: 'new.data.dyad' must include the number of trials of every dyad, in a variable named '",
          object$forms$trialsID, "'.")
   }
-  setup <- .simSetup(object, dyad, monad, ind)
-  res <- lapply(seq_len(nsim), function(n).simDraw(setup)$Y)
+  trials <- if(is.null(dyad$trials)) 1 else dyad$trials
+  n_states <- nrow(object$Kappa)
+  alpha_mats <- lapply(fams, function(f){
+    .compute.alpha(monad[[f]]$X, .fam(object, "MonadCoef", f))
+  })
+  
+  ## One hidden Markov chain for all families of nodes. Periods that are not in the model 
+  ## are reached by running the chain forward from its last period.
+  times <- lapply(monad, function(m)as.character(m$data[,m$tid]))
+  unique_t <- unique(unlist(times))
+  kappa <- .predKappa(object, lapply(monad, function(m)m$data[,m$tid]), "new")[,unique_t, drop = FALSE]
+  
+  res <- lapply(seq_len(nsim), function(n){
+    states <- matrix(apply(kappa, 2, function(prob)rmultinom(1, 1, prob)), nrow = n_states)
+    p <- lapply(fams, function(f){
+      n_blk <- .fam(object, "n_blocks", f)
+      states_ind <- states[,match(times[[f]], unique_t), drop = FALSE]
+      ## apply() returns a plain vector for a family with a single block
+      pi_l <- lapply(alpha_mats[[f]],
+                     function(x){
+                       matrix(apply(x + t(monad[[f]]$C_mat), 2,
+                                    function(alpha){
+                                      ## No draw for a node whose predictors are missing
+                                      if(anyNA(alpha)){
+                                        return(rep(NA_real_, n_blk))
+                                      }
+                                      res <- rgamma(n_blk, alpha, 1)
+                                      ## With very small concentrations every draw can underflow to zero.
+                                      ## In that limit the node belongs to a single group, which is drawn
+                                      ## with probabilities proportional to the concentrations
+                                      if((sum(res) == 0) && any(alpha > 0)){
+                                        res[sample.int(n_blk, 1, prob = alpha)] <- 1
+                                      }
+                                      res/sum(res)}),
+                              nrow = n_blk)})
+      pi.states <- lapply(1:n_states,
+                          function(m){
+                            pi_l[[m]] * rep(states_ind[m,], each=nrow(pi_l[[m]])) 
+                          })
+      Reduce("+", pi.states)
+    })
+    
+    z <- getZ(p[[1]][,ind$s, drop = FALSE])
+    w <- getZ(p[[rf]][,ind$r, drop = FALSE])
+    
+    eta_dyad <- .blockTerm(z, w, object$BlockModel) + c(dyad$X %*% gamma)
+    ## A node whose mixed-membership is missing (missing predictor values in new monadic data
+    ## of a model fitted by listwise deletion, or concentrations that are all zero or not
+    ## finite) instantiates no group: no edge is simulated
+    no_group <- (colSums(z) == 0) | (colSums(w) == 0)
+    
+    probs <- plogis(eta_dyad)
+    ## Nor is one simulated for a dyad without a value of a dyadic predictor or without its 
+    ## number of trials (in new dyadic data)
+    no_tie <- no_group | is.na(probs) | is.na(rep_len(trials, length(probs)))
+    if(!any(no_tie)){
+      return(rbinom(length(probs), trials, probs))
+    }
+    res_int <- rep(NA_integer_, length(probs))
+    res_int[!no_tie] <- rbinom(sum(!no_tie), rep_len(trials, length(probs))[!no_tie], probs[!no_tie])
+    return(res_int)
+  })
   if(!is.null(seed)){
     attr(res, "seed") <- seed
   }
   return(res)
-}
-
-## What every network simulated from a fitted model is drawn from: for each family of nodes,
-## the concentrations that the monadic coefficients give its nodes in every hidden Markov state
-## (`alpha`) and their counts of group instantiations (`counts`; groups along rows); the
-## probabilities of the states in every period (`kappa`); the positions of the sender and of
-## the receiver of every dyad among the nodes (`ind`); the part of the linear predictor that
-## comes from the dyadic predictors (`eta_dyad`) and the numbers of trials. `dyad` and `monad`
-## are the results of .predDyad() and of .predMonad() for each family, and `ind` that of
-## .dyadNodes().
-.simSetup <- function(object, dyad, monad, ind){
-  fams <- seq_len(.nfam(object))
-  times <- lapply(monad, function(m)as.character(m$data[,m$tid]))
-  unique_t <- unique(unlist(times))
-  ## One hidden Markov chain for all families of nodes. Periods that are not in the model 
-  ## are reached by running the chain forward from its last period.
-  kappa <- .predKappa(object, lapply(monad, function(m)m$data[,m$tid]), "new")[,unique_t, drop = FALSE]
-  list(n_blocks = lapply(fams, function(f).fam(object, "n_blocks", f)),
-       alpha = lapply(fams, function(f).compute.alpha(monad[[f]]$X, .fam(object, "MonadCoef", f))),
-       counts = lapply(monad, function(m)t(m$C_mat)),
-       kappa = kappa,
-       ## Period of every node, as a column of `kappa`
-       period = lapply(times, match, unique_t),
-       ind = ind,
-       block = object$BlockModel,
-       eta_dyad = c(dyad$X %*% c(0, object$DyadCoef)),
-       trials = if(is.null(dyad$trials)) 1 else dyad$trials)
-}
-
-## One network drawn from the model described by `setup` (a result of .simSetup()): a hidden
-## Markov state for every period, a mixed-membership vector for every node, the groups that
-## the sender and the receiver of every dyad instantiate, and the edges. With `counts = TRUE`
-## the membership of a node is drawn from its posterior distribution given the edges that the
-## model was estimated on (its concentrations plus its counts of group instantiations), as
-## simulate() does; with `counts = FALSE`, from the Dirichlet distribution that its monadic
-## predictors give it, which is what the model says of a network that has not been observed.
-## Returns the edges (`Y`) and the memberships that were drawn (`MixedMembership`: for each
-## family, groups along rows and nodes along columns).
-.simDraw <- function(setup, counts = TRUE){
-  fams <- seq_along(setup$alpha)
-  rf <- length(fams)
-  n_states <- nrow(setup$kappa)
-  states <- matrix(apply(setup$kappa, 2, function(prob)rmultinom(1, 1, prob)), nrow = n_states)
-  p <- lapply(fams, function(f){
-    n_blk <- setup$n_blocks[[f]]
-    states_ind <- states[,setup$period[[f]], drop = FALSE]
-    ## apply() returns a plain vector for a family with a single block
-    pi_l <- lapply(setup$alpha[[f]],
-                   function(x){
-                     matrix(apply(if(counts) x + setup$counts[[f]] else x, 2,
-                                  function(alpha){
-                                    ## No draw for a node whose predictors are missing
-                                    if(anyNA(alpha)){
-                                      return(rep(NA_real_, n_blk))
-                                    }
-                                    res <- rgamma(n_blk, alpha, 1)
-                                    ## With very small concentrations every draw can underflow to zero.
-                                    ## In that limit the node belongs to a single group, which is drawn
-                                    ## with probabilities proportional to the concentrations
-                                    if((sum(res) == 0) && any(alpha > 0)){
-                                      res[sample.int(n_blk, 1, prob = alpha)] <- 1
-                                    }
-                                    res/sum(res)}),
-                            nrow = n_blk)})
-    pi.states <- lapply(1:n_states,
-                        function(m){
-                          pi_l[[m]] * rep(states_ind[m,], each=nrow(pi_l[[m]])) 
-                        })
-    Reduce("+", pi.states)
-  })
-  
-  z <- getZ(p[[1]][,setup$ind$s, drop = FALSE])
-  w <- getZ(p[[rf]][,setup$ind$r, drop = FALSE])
-  
-  eta_dyad <- .blockTerm(z, w, setup$block) + setup$eta_dyad
-  ## A node whose mixed-membership is missing (missing predictor values in new monadic data
-  ## of a model fitted by listwise deletion, or concentrations that are all zero or not
-  ## finite) instantiates no group: no edge is simulated
-  no_group <- (colSums(z) == 0) | (colSums(w) == 0)
-  
-  probs <- plogis(eta_dyad)
-  trials <- setup$trials
-  ## Nor is one simulated for a dyad without a value of a dyadic predictor or without its 
-  ## number of trials (in new dyadic data)
-  no_tie <- no_group | is.na(probs) | is.na(rep_len(trials, length(probs)))
-  if(!any(no_tie)){
-    return(list(Y = rbinom(length(probs), trials, probs), MixedMembership = p))
-  }
-  res_int <- rep(NA_integer_, length(probs))
-  res_int[!no_tie] <- rbinom(sum(!no_tie), rep_len(trials, length(probs))[!no_tie], probs[!no_tie])
-  list(Y = res_int, MixedMembership = p)
 }

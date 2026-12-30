@@ -65,6 +65,20 @@ test_that("the fits that initialize dynamic bipartite models use futures only un
   expect_identical(one$init, off$init)
 })
 
+## Sets a plan of two local workers for the rest of the calling test, which is skipped when the
+## workers do not have this build of the package (as under devtools::load_all())
+local_two_workers <- function(env = parent.frame()){
+  skip_on_cran()   # starts two R processes
+  skip_if_not_installed("future.apply")
+  skip_if_not_installed("future")
+  ## (with a single core, the plan warns that it has more workers than cores)
+  old_plan <- suppressWarnings(future::plan(future::multisession, workers = 2))
+  do.call(on.exit, list(substitute(future::plan(old), list(old = old_plan)), add = TRUE), envir = env)
+  theirs <- tryCatch(future::value(future::future(NetMix:::.buildStamp(), packages = "NetMix")),
+                     error = function(e)NULL)
+  skip_if_not(identical(theirs, NetMix:::.buildStamp()), "the workers do not have this build of the package")
+}
+
 test_that("the fits that initialize dynamic bipartite models give the same model when run in parallel", {
   local_two_workers()
   expect_true(NetMix:::.parallelPlan())

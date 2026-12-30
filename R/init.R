@@ -241,8 +241,62 @@
   run_job <- function(j){
     fit_period(jobs$period[j], jobs$seed[j])
   }
-  fits <- .runJobs(nrow(jobs), run_job, ctrl$init_parallel, "initial fits",
-                   "control init_parallel = FALSE does so without trying")
+  fits <- NULL
+  if(ctrl$init_parallel && .parallelPlan()){
+    ## The fits are handed to the plan of the user when it has workers. Each fit sets its own
+    ## seed; workers need the kind of generator used here, the option that decides how numbers
+    ## are written in labels, and the same build of this package. An error of a period fit is
+    ## returned as a value, to tell it from a failure of the plan: only the latter, or workers
+    ## with another build, make the fits run here instead, where they give the same result.
+    rng_kind <- RNGkind()
+    opts <- options("scipen")
+    stamp <- .buildStamp()
+    fits <- tryCatch(withCallingHandlers(
+      future.apply::future_lapply(seq_len(nrow(jobs)), function(j){
+        ## (a build without a stamp is another build)
+        if(!identical(tryCatch(.buildStamp(), error = function(e)NULL), stamp)){
+          return(structure(list(), class = "other_build"))
+        }
+        old_kind <- RNGkind()
+        old_opts <- options(opts)
+        on.exit({
+          options(old_opts)
+          suppressWarnings(RNGkind(old_kind[1], old_kind[2], old_kind[3]))
+        })
+        suppressWarnings(RNGkind(rng_kind[1], rng_kind[2], rng_kind[3]))
+        tryCatch(run_job(j), error = function(e)structure(list(condition = e), class = "period_fit_error"))
+      }, future.seed = NULL),
+      ## (future.apply warns that it cancels the other fits before it passes an error on, which
+      ## the error or warning given here already says)
+      warning = function(w){
+        if(grepl("^Caught .*Canceling all iterations", conditionMessage(w), useBytes = TRUE)){
+          invokeRestart("muffleWarning")
+        }
+      }),
+    error = function(e){
+      if(inherits(e, "FutureInterruptError")){
+        stop("The initial fits were interrupted, or a worker of the future::plan() stopped (",
+             .firstLine(conditionMessage(e)), ").", call. = FALSE)
+      }
+      warning("The initial fits could not be run under the current future::plan() and are run one after ",
+              "another instead (control init_parallel = FALSE does so without trying). The plan failed with: ",
+              .firstLine(conditionMessage(e)), call. = FALSE)
+      NULL
+    })
+    failed <- which(vapply(fits, inherits, TRUE, "period_fit_error"))
+    if(length(failed) > 0){
+      stop(fits[[failed[1]]]$condition)
+    }
+    if(any(vapply(fits, inherits, TRUE, "other_build"))){
+      warning("The workers of the current future::plan() have another build of package NetMix than this session: ",
+              "the initial fits are run one after another instead (control init_parallel = FALSE does so ",
+              "without trying).", call. = FALSE)
+      fits <- NULL
+    }
+  }
+  if(is.null(fits)){
+    fits <- lapply(seq_len(nrow(jobs)), run_job)
+  }
   set.seed(seed_after)
 
   ## Blockmodels are compared as tie probabilities
@@ -492,72 +546,7 @@
   match(cluster, unique(cluster))
 }
 
-## Results of `run_job(j)` for j = 1, ..., n, as a list: fits of the model that each set their
-## own seed, so that the results do not depend on where, or in which order, they are run. With
-## `parallel` they are handed to the plan of futures of the user when it has workers (see
-## .parallelPlan()); otherwise, or when the plan cannot run them, they run here, one after
-## another. `what` is how the fits are called in messages, and `hint` what the user can do to
-## have them run here without trying the plan.
-.runJobs <- function(n, run_job, parallel, what, hint){
-  fits <- NULL
-  if(parallel && .parallelPlan()){
-    ## Each fit sets its own seed; workers need the kind of generator used here, the option
-    ## that decides how numbers are written in labels, and the same build of this package. An
-    ## error of a fit is returned as a value, to tell it from a failure of the plan: only the
-    ## latter, or workers with another build, make the fits run here instead, where they give
-    ## the same result.
-    rng_kind <- RNGkind()
-    opts <- options("scipen")
-    stamp <- .buildStamp()
-    fits <- tryCatch(withCallingHandlers(
-      future.apply::future_lapply(seq_len(n), function(j){
-        ## (a build without a stamp is another build)
-        if(!identical(tryCatch(.buildStamp(), error = function(e)NULL), stamp)){
-          return(structure(list(), class = "other_build"))
-        }
-        old_kind <- RNGkind()
-        old_opts <- options(opts)
-        on.exit({
-          options(old_opts)
-          suppressWarnings(RNGkind(old_kind[1], old_kind[2], old_kind[3]))
-        })
-        suppressWarnings(RNGkind(rng_kind[1], rng_kind[2], rng_kind[3]))
-        tryCatch(run_job(j), error = function(e)structure(list(condition = e), class = "period_fit_error"))
-      }, future.seed = NULL),
-      ## (future.apply warns that it cancels the other fits before it passes an error on, which
-      ## the error or warning given here already says)
-      warning = function(w){
-        if(grepl("^Caught .*Canceling all iterations", conditionMessage(w), useBytes = TRUE)){
-          invokeRestart("muffleWarning")
-        }
-      }),
-    error = function(e){
-      if(inherits(e, "FutureInterruptError")){
-        stop("The ", what, " were interrupted, or a worker of the future::plan() stopped (",
-             .firstLine(conditionMessage(e)), ").", call. = FALSE)
-      }
-      warning("The ", what, " could not be run under the current future::plan() and are run one after ",
-              "another instead (", hint, "). The plan failed with: ",
-              .firstLine(conditionMessage(e)), call. = FALSE)
-      NULL
-    })
-    failed <- which(vapply(fits, inherits, TRUE, "period_fit_error"))
-    if(length(failed) > 0){
-      stop(fits[[failed[1]]]$condition)
-    }
-    if(any(vapply(fits, inherits, TRUE, "other_build"))){
-      warning("The workers of the current future::plan() have another build of package NetMix than this session: ",
-              "the ", what, " are run one after another instead (", hint, ").", call. = FALSE)
-      fits <- NULL
-    }
-  }
-  if(is.null(fits)){
-    fits <- lapply(seq_len(n), run_job)
-  }
-  fits
-}
-
-## Is there a plan of futures with several workers to hand fits to (see .runJobs())? Not under the
+## Is there a plan of futures with several workers to hand the period fits to? Not under the
 ## sequential plan or with a single worker (the fits then run here, by lapply(): nothing is
 ## gained from futures, which would turn an interrupt into an error and limit the size of the
 ## data), nor in a forked process, which shares with its parent the connections to the workers

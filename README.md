@@ -11,9 +11,8 @@ Main features:
 * Full-batch or stochastic variational inference (control `svi`).
 * Methods `summary()`, `coef()`, `vcov()`, `head()`, `plot()`, `predict()` and `simulate()` for fitted models, and `gof()` for posterior predictive checks of goodness-of-fit.
 * `covFX()`, `covMM()`, `covGroup()`, `coef_delta()` and `topmm()` to explore estimated memberships and the effects of node-level predictors, and `chooseK()` to compare numbers of latent groups by out-of-sample prediction.
-* `bootBlockmodel()` (experimental) for standard errors of the blockmodel by parametric bootstrap. They include the uncertainty about the latent groups, but are not calibrated: in simulations of nine designs they were 0.68 to 1.63 times the standard deviation of the estimates (see its help page).
 
-Bipartite networks, binomial ties and the functions `covMM()`, `covGroup()`, `coef_delta()`, `topmm()`, `chooseK()` and `bootBlockmodel()` require version 0.3.0 or later. The file `NEWS` lists what changed in each version, including results that differ from those of earlier versions.
+Bipartite networks, binomial ties and the functions `covMM()`, `covGroup()`, `coef_delta()`, `topmm()` and `chooseK()` require version 0.3.0 or later. The file `NEWS` lists what changed in each version, including results that differ from those of earlier versions.
 
 # Installation
 To install the latest CRAN version, copy and paste the following in a running R console:
