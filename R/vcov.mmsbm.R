@@ -29,19 +29,22 @@
 #'       
 #'       The matrices of the blockmodel and of the dyadic coefficients take the groups instantiated in every dyad as known, 
 #'       and understate the uncertainty about these parameters. In simulations from models with two groups fitted with 
-#'       \code{svi = FALSE} (about 14 designs, unipartite networks of 40 to 100 nodes and bipartite networks of 30 by 20 to 80 by 
-#'       60 nodes), the mean standard error was 0.39 to 0.69 times the standard deviation of the estimates for the blockmodel in 
-#'       all designs but one (0.23 in bipartite networks of 80 senders and 60 receivers with overlapping groups), and 0.46 to 0.94 
-#'       times for a dyadic coefficient in all but one (1.01 in unipartite networks of 50 nodes with overlapping groups). New data 
-#'       sets move these figures: a second run of the bipartite design of 40 senders and 30 receivers with overlapping groups gave 
-#'       0.36 for the blockmodel where the first gave 0.52. In default fits (\code{svi = TRUE}) of unipartite networks of 50 and of 
-#'       100 nodes, most of which did not converge, it was 0.16 to 0.31 times for the blockmodel and 0.47 to 0.75 times for a dyadic 
-#'       coefficient (three sets of simulations). The estimates are also biased, toward zero in some designs 
-#'       and away from zero in others: a dyadic coefficient of 0.5 was estimated at 0.41 to 0.46 on average in one set of 
-#'       simulations, and at 0.63 in a bipartite design with nearly pure memberships. In the first of these sets (30 data sets 
-#'       per kind of model), intervals of plus or minus 1.96 standard errors covered the true dyadic coefficient in 0 to 73 percent 
-#'       of the data sets, depending on the kind of model, and the true blockmodel entries in 0 to 36 percent. Version 0.2.0.4 gave 
-#'       about the same coverage on the data sets of the static unipartite model (the same for the dyadic coefficient).
+#'       \code{svi = FALSE} (15 designs, unipartite networks of 40 to 100 nodes and bipartite networks of 30 by 20 to 80 by 60 
+#'       nodes), the mean standard error was 0.36 to 0.69 times the standard deviation of the estimates for the blockmodel in all 
+#'       designs but two (0.20 in bipartite networks of 80 senders and 60 receivers with overlapping groups, and 0.85 in those of 40 
+#'       senders and 30 receivers with nearly pure memberships, where it was 1.74 for one entry of the blockmodel and 0.59 to 0.81 
+#'       for the other three), and 0.44 to 0.94 times for a dyadic coefficient in all but one (1.01 in unipartite networks of 50 
+#'       nodes with overlapping groups). New data sets move these figures: a second run of the bipartite design of 40 senders and 30 
+#'       receivers with overlapping groups gave 0.36 for the blockmodel and 0.65 for a dyadic coefficient where the first gave 0.46 
+#'       and 0.94. Part of these figures were measured on fits of development builds: see the Note in \code{\link{mmsbm}}. In 
+#'       default fits (\code{svi = TRUE}) of unipartite networks of 50 and of 100 nodes, most of which did not converge, it was 0.16 
+#'       to 0.31 times for the blockmodel and 0.47 to 0.75 times for a dyadic coefficient (three sets of simulations). The estimates 
+#'       are also biased, toward zero in some designs and away from zero in others: a dyadic coefficient of 0.5 was estimated at 
+#'       0.41 to 0.46 on average in one set of simulations, and at 0.68 in a bipartite design with nearly pure memberships. In the 
+#'       first of these sets (30 data sets per kind of model), intervals of plus or minus 1.96 standard errors covered the true 
+#'       dyadic coefficient in 0 to 73 percent of the data sets, depending on the kind of model, and the true blockmodel entries in 
+#'       0 to 36 percent. Version 0.2.0.4 gave about the same coverage on the data sets of the static unipartite model (the same for 
+#'       the dyadic coefficient).
 #'
 #' @method vcov mmsbm
 #' 

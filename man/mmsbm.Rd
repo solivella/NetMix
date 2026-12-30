@@ -361,7 +361,19 @@ every iteration or on random batches of nodes (stochastic variational inference;
         default \code{conv_tol} and \code{vi_iter}, fits with \code{svi = FALSE} gave about the same ratios as at the tighter 
         tolerances on the same data sets: 0.91 (intercepts) and 0.94 (slopes) in the unipartite networks of 50 nodes, and, in six 
         bipartite designs (100 to 300 data sets each), 0.33 to 0.64 for intercepts and 0.65 to 1.02 for slopes in five of them and 
-        1.19 and 1.77 in the design with overlapping groups just named.
+        1.19 and 1.77 in the design with overlapping groups just named. Part of the figures of this item and of the next were 
+        measured on fits of development builds, made before the last changes to starting values. Ten bipartite designs were fitted 
+        again after those changes, at the tighter tolerance and on the same data sets (100 to 300 each): the six of this item, and 
+        four more that count in the ranges of the next. Among the six, no ratio of a kind of coefficient (intercepts, slopes, 
+        blockmodel, dyadic coefficient) moved by as much as 0.04, except in the two designs with overlapping groups: with 40 senders 
+        and 30 receivers that of intercepts moved from 1.30 to 1.13 and that of the blockmodel from 0.52 to 0.46, and with 80 
+        senders and 60 receivers that of a dyadic coefficient moved from 0.57 to 0.50 (that of the blockmodel from 0.23 to 0.20). 
+        Among the four, the ratio of the blockmodel moved from 0.64 to 0.85 where memberships are nearly pure and by less than 0.06 
+        in the other three (from 0.39 to 0.36 at its lowest), and that of a dyadic coefficient by less than 0.04 (from 0.46 to 0.44 
+        at its lowest). In the ranges of the next item for fits with \code{svi = FALSE}, these ten designs count with their later 
+        fits. The ranges of the nine designs above are the same with either set of fits of the four bipartite designs among them: 
+        both ends of each are unipartite designs. The ratios of the unipartite designs, in those ranges and in the ranges of the 
+        next item, were not measured again on the same data sets. 
         
         In stochastic fits (\code{svi = TRUE}, the default for unipartite networks) these standard errors are not reliable, in either 
         direction, whether or not the fit reports convergence: the coefficients are fitted to batches of the data, and need not be at a 
@@ -389,10 +401,10 @@ every iteration or on random batches of nodes (stochastic variational inference;
         in one example).
   \item \emph{Standard errors of the blockmodel and of dyadic coefficients.} These are computed as if the groups that the two nodes 
         of every dyad instantiate were known, and they understate the uncertainty about these parameters: in simulations from models 
-        with two groups fitted with \code{svi = FALSE}, the mean standard error was 0.39 to 0.69 times the standard deviation of the 
-        estimates for the blockmodel in all designs but one (0.23), and 0.46 to 0.94 times for a dyadic coefficient in all but one 
-        (1.01). In default fits (\code{svi = TRUE}) of unipartite networks, most of which did not converge, it was 0.16 to 0.31 
-        times for the blockmodel (see \code{\link{vcov.mmsbm}} for the designs). The estimates themselves are biased, toward 
+        with two groups fitted with \code{svi = FALSE}, the mean standard error was 0.36 to 0.69 times the standard deviation of the 
+        estimates for the blockmodel in all designs but two (0.20 and 0.85), and 0.44 to 0.94 times for a dyadic coefficient in all 
+        but one (1.01). In default fits (\code{svi = TRUE}) of unipartite networks, most of which did not converge, it was 0.16 to 
+        0.31 times for the blockmodel (see \code{\link{vcov.mmsbm}} for the designs). The estimates themselves are biased, toward 
         zero in some of the simulated designs and away from zero in others, so that intervals of plus or minus 1.96 standard errors 
         covered the true blockmodel and dyadic coefficients much less often than 95 percent of the time.
   \item \emph{Families of nodes without monadic predictors.} When the mixed-memberships of a family of nodes have no predictors 

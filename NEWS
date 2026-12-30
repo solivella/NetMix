@@ -654,13 +654,13 @@ For users of the development branches dynBipartite and complete
   errors were therefore larger by the square roots of those numbers
   times a second factor. Computed both ways on the same fits of six
   simulated bipartite designs (100 to 300 fits each), that factor was
-  0.92 to 0.98 for a dyadic coefficient and 0.94 to 1.99 for monadic
+  0.92 to 0.98 for a dyadic coefficient and 0.93 to 1.99 for monadic
   coefficients, whose matrix is now computed at the expected counts. On
   one fit with 30 senders and 20 receivers, the standard errors of
   dynBipartite were 5.0 to 7.3 times larger for monadic coefficients and
   23 times larger for a dyadic coefficient; in two of the simulated
-  designs, of 40 by 30 and of 80 by 60 nodes, they were 5.9 to 7.7 and
-  8.4 to 11.2 times larger for monadic coefficients and 32 and 66 times
+  designs, of 40 by 30 and of 80 by 60 nodes, they were 5.8 to 7.7 and
+  8.2 to 11.2 times larger for monadic coefficients and 32 and 66 times
   larger for a dyadic coefficient. The objectives behind these matrices
   are sums over nodes or dyads, so the multiplications are not carried
   over. See Known limitations for what these standard errors leave out.
@@ -735,20 +735,44 @@ Known limitations
   0.43 to 1.58 for slopes in nine of them. In the tenth (bipartite
   networks of 40 by 30 nodes with overlapping groups) it gave 1.13 and
   1.79 on 300 data sets and 0.92 and 1.50 on 100 others: the upper end of
-  these ranges moved between runs. The lower end was reproduced (0.11 and
-  0.41 in a second run of 100 data sets of the design that gave 0.11 and
-  0.43). At the default conv_tol and vi_iter, fits with svi = FALSE gave
-  about the same ratios as at the tighter tolerances on the same data
-  sets: 0.91 and 0.94 in the one-mode networks of 50 nodes, and, in six
-  bipartite designs (100 to 300 data sets each; five are among the ten),
-  0.33 to 0.64 for intercepts and 0.65 to 1.02 for slopes in five and 1.19
-  and 1.77 in the one of 40 by 30 nodes with overlapping groups (0.34 to
-  0.61, 0.62 to 1.02, and 1.13 and 1.79 at the tighter tolerance). The
-  other one-mode designs were not fitted with svi = FALSE at the default
-  tolerance. The estimates are biased as well, so that in the two designs
-  named first intervals of plus or minus 1.96 standard errors covered the
-  true slopes in 49% and 64% of the data sets and the true intercepts in
-  31% and 33%.
+  these ranges moved between runs. The lower end moved less: second runs
+  of 100 data sets gave 0.11 and 0.41 in the design that gave 0.11 and
+  0.43, and 0.18 and 0.42 in the design with three groups, which had given
+  0.24 and 0.51 (0.16 and 0.38 when its 11 fits whose groups could not be
+  matched to the true ones without ambiguity are counted too). At the
+  default conv_tol and vi_iter, fits with svi = FALSE gave about the same
+  ratios as at the tighter tolerances on the same data sets: 0.91 and 0.94
+  in the one-mode networks of 50 nodes, and, in six bipartite designs (100
+  to 300 data sets each; five are among the ten), 0.33 to 0.64 for
+  intercepts and 0.65 to 1.02 for slopes in five and 1.19 and 1.77 in the
+  one of 40 by 30 nodes with overlapping groups (0.34 to 0.61, 0.62 to
+  1.02, and 1.13 and 1.79 at the tighter tolerance). The other one-mode
+  designs were not fitted with svi = FALSE at the default tolerance. The
+  estimates are biased as well, so that in the two designs named first
+  intervals of plus or minus 1.96 standard errors covered the true slopes
+  in 49% and 64% of the data sets and the true intercepts in 31% and 33%.
+  Part of the figures of this item and of the next were measured on fits
+  of development builds, made before the last changes to starting values
+  listed above. Ten bipartite designs were fitted again after those
+  changes, at the tighter tolerance and on the same data sets (100 to 300
+  each): the six of this item, and four more that count in the ranges of
+  the next. Among the six, no ratio of a kind of coefficient (intercepts,
+  slopes, blockmodel, dyadic coefficient) moved by as much as 0.04, except
+  in the two designs with overlapping groups: with 40 by 30 nodes that of
+  intercepts moved from 1.30 to 1.13 and that of the blockmodel from 0.52
+  to 0.46, and with 80 by 60 nodes that of a dyadic coefficient moved from
+  0.57 to 0.50 (that of the blockmodel from 0.23 to 0.20). Among the four,
+  the ratio of the blockmodel moved from 0.64 to 0.85 where memberships
+  are nearly pure and by less than 0.06 in the other three (from 0.39 to
+  0.36 at its lowest), and that of a dyadic coefficient by less than 0.04
+  (from 0.46 to 0.44 at its lowest). In the ranges of the next item for
+  fits with svi = FALSE, and in its average estimates over 200 data sets
+  per design, these ten designs count with their later fits. The ranges of
+  the nine designs above are the same with either set of fits of the four
+  bipartite designs among them: both ends of each are one-mode designs.
+  The ratios of the one-mode designs, in those ranges and in the ranges of
+  the next item, were not measured again on the same data sets. The second
+  runs named in both items were fitted after those changes.
 
   In stochastic fits (svi = TRUE, the default for one-mode networks) these
   standard errors are not reliable, in either direction, whether or not
@@ -780,32 +804,34 @@ Known limitations
 
 - Standard errors of the blockmodel and of dyadic coefficients take the
   groups instantiated in every dyad as known, and are too small. In
-  simulations from models with two groups fitted with svi = FALSE (about
-  14 designs, one-mode networks of 40 to 100 nodes and bipartite networks
-  of 30 by 20 to 80 by 60 nodes), the mean standard error was 0.39 to 0.69
+  simulations from models with two groups fitted with svi = FALSE (15
+  designs, one-mode networks of 40 to 100 nodes and bipartite networks of
+  30 by 20 to 80 by 60 nodes), the mean standard error was 0.36 to 0.69
   times the standard deviation of the estimates for the blockmodel in all
-  designs but one (0.23 in bipartite networks of 80 by 60 nodes with
-  overlapping groups), and 0.46 to 0.94 times for a dyadic coefficient in
-  all but one (1.01 in one-mode networks of 50 nodes with overlapping
-  groups). New data sets move these figures: a second run of the bipartite
-  design of 40 by 30 nodes with overlapping groups gave 0.36 for the
-  blockmodel where the first gave 0.52. In default fits (svi = TRUE) of
-  one-mode networks of 50 and of 100 nodes, most of which did not
-  converge, it was 0.16 to 0.31 times for the blockmodel and 0.47 to 0.75
-  times for a dyadic coefficient (three sets of simulations). The
-  estimates themselves are biased, toward zero in some designs and away
-  from zero in others. In one set of simulations (30 data sets per kind of
-  model) a dyadic coefficient of 0.5 was estimated at 0.41 to 0.46 on
-  average, depending on the kind of model, and no closer to 0.5 in
-  networks of 400 nodes than in networks of 100. In another (bipartite
-  networks, 200 data sets per design) it was estimated at 0.63 where
-  memberships were nearly pure, a coefficient of -1 at -1.14, and
-  blockmodel entries of 2.5 and -3 at 3.26 and -4.10. In the first set,
-  intervals of plus or minus 1.96 standard errors covered the true dyadic
-  coefficient in 0% to 73% of the data sets, depending on the kind of
-  model, and the true blockmodel entries in 0% to 36%. Version 0.2.0.4
-  behaves in the same way on static one-mode data (coverage of the dyadic
-  coefficient 50% in both).
+  designs but two (0.20 in bipartite networks of 80 by 60 nodes with
+  overlapping groups, and 0.85 in those of 40 by 30 nodes with nearly pure
+  memberships, where it was 1.74 for one entry of the blockmodel and 0.59
+  to 0.81 for the other three), and 0.44 to 0.94 times for a dyadic
+  coefficient in all but one (1.01 in one-mode networks of 50 nodes with
+  overlapping groups). New data sets move these figures: a second run of
+  the bipartite design of 40 by 30 nodes with overlapping groups gave 0.36
+  for the blockmodel and 0.65 for a dyadic coefficient where the first
+  gave 0.46 and 0.94. In default fits (svi = TRUE) of one-mode networks of
+  50 and of 100 nodes, most of which did not converge, it was 0.16 to 0.31
+  times for the blockmodel and 0.47 to 0.75 times for a dyadic coefficient
+  (three sets of simulations). The estimates themselves are biased, toward
+  zero in some designs and away from zero in others. In one set of
+  simulations (30 data sets per kind of model) a dyadic coefficient of 0.5
+  was estimated at 0.41 to 0.46 on average, depending on the kind of
+  model, and no closer to 0.5 in networks of 400 nodes than in networks of
+  100. In another (bipartite networks, 200 data sets per design) it was
+  estimated at 0.68 where memberships were nearly pure, a coefficient of
+  -1 at -1.20, and blockmodel entries of 2.5 at 3.63 and of -3 at -4.53
+  and -5.38. In the first set, intervals of plus or minus 1.96 standard
+  errors covered the true dyadic coefficient in 0% to 73% of the data
+  sets, depending on the kind of model, and the true blockmodel entries in
+  0% to 36%. Version 0.2.0.4 behaves in the same way on static one-mode
+  data (coverage of the dyadic coefficient 50% in both).
 
 - predict(type = "response") is the inverse logit of the log-odds of the
   blockmodel averaged over the memberships of sender and receiver, as in
