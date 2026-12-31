@@ -317,6 +317,70 @@ Standard errors
   warning was raised in none of the 80 test fits. The matrix of the
   monadic coefficients is no longer repaired (see above).
 
+- With hessian = TRUE (the default), the memory that mmsbm() needed grew
+  with the square of the number of dyads, as it did in version 0.2.0.4.
+  For each of the se_sim draws behind vcov_blockmodel and vcov_dyad it
+  built a square matrix with a row and a column for every sampled dyad
+  (a tenth of the dyads, or dyad_vcov_samp if that is more), at 8 bytes
+  per cell: 10.3 GB for a one-mode network of 600 nodes, 79.8 GB for
+  one of 1000 nodes. The same matrices are now computed without it, and
+  the groups drawn for the dyads are kept as one integer per dyad and
+  draw instead of one per dyad, draw and group. Results do not change in
+  any digit (but for one kind of call, which now stops: see the end of
+  this item): vcov_blockmodel, vcov_dyad, the rest of the fitted object,
+  the warnings and the state of the random number generator after the
+  call were identical in 119 fits with hessian = TRUE of one-mode and
+  bipartite models (several periods, hidden Markov states, binomial
+  ties, missing values, undirected, two to five groups, with and
+  without dyadic predictors).
+  Largest resident memory of the R process and time of the call, on
+  simulated one-mode networks with two groups, one monadic and one
+  dyadic predictor and default controls (medians of 3 runs on one
+  machine; 4 runs at 1000 nodes and 2 at 2000; GB of 10^9 bytes):
+
+      nodes      dyads  before            now               hessian
+                                                            = FALSE
+        200     39,800   0.45 GB,  6.8 s  0.33 GB,   6.2 s  0.32 GB
+        400    159,600   2.57 GB, 19.2 s  0.47 GB,  15.7 s  0.42 GB
+        600    359,400  11.04 GB, 66.0 s  0.61 GB,  49.6 s  0.57 GB
+       1000    999,000  not run           1.23 GB, 103.4 s  0.97 GB
+       2000  3,998,000  not run           3.42 GB, 159.4 s  2.72 GB
+
+  (The last column is the memory of the same call, now, without standard
+  errors.)
+  A bipartite network of 300 by 200 nodes took 0.67 GB and 3.2 seconds
+  before, and takes 0.36 GB and 2.3 seconds now (0.34 GB with hessian =
+  FALSE). The memory of the standard errors now grows in proportion to
+  the number of dyads. The standard errors still add to the resident
+  memory of the process (in the runs of the table, 0.25 GB at 1000 nodes
+  and 0.70 GB at 2000, from the medians before they were rounded; the
+  amount varies between runs), but that is memory R had already
+  released when it was measured: the memory in use at any one time was
+  largest while mmsbm() prepared the data, before estimation started,
+  and was the same with and without standard errors (0.66 and 0.67 GB
+  at 1000 nodes, 2.03 and 2.06 GB at 2000).
+  The memory of the rest of mmsbm() is not changed. Before estimation
+  it builds matrices with a row per sender and a column per receiver, so
+  a network in which few pairs of nodes are dyads takes memory by its
+  nodes and not by its dyads: 1.29 GB for 3000 nodes with 39,000 dyads
+  and 3.78 GB for 6000 nodes with 78,000 (one run each), against the
+  0.33 GB of the table for 200 nodes with 39,800 dyads.
+  A sample in which a single dyad can be used stops mmsbm(), as it did.
+  In a model without dyadic predictors the error now says so ("Bad
+  sample for dyadic vcov computation; a single dyad with finite group
+  probabilities in a sample of 1 (see control dyad_vcov_samp)"); it was
+  "non-conformable arguments". A single dyad is sampled only when the
+  data hold a single dyad (also with the default of that control), or
+  with dyad_vcov_samp below 2 and fewer than 20 dyads (which the help
+  of that control now says). With binomial ties, which are new in this
+  version, such a call did not always stop before this change: when
+  trials * p * (1 - p) of the sampled dyad (p is its fitted probability)
+  was at least 1 and below 2 in every draw, the matrices were computed
+  as if it were 1, which is right only when it is exactly 1 (in a fit
+  of 12 dyads with 8 trials each, a variance of 0.082 for an element of
+  the blockmodel where samples of two dyads and of all 12 give 0.049
+  and 0.045). It stops now.
+
 - When a model did not converge and hessian = TRUE, the warning that says
   so adds that standard errors of a fit that did not converge should not
   be used.

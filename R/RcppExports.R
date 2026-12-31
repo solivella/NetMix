@@ -11,6 +11,10 @@ getZ <- function(pi_mat) {
     .Call(`_NetMix_getZ`, pi_mat)
 }
 
+.getZGroup <- function(pi_mat) {
+    .Call(`_NetMix_getZGroup`, pi_mat)
+}
+
 #' @rdname auxfuns
 alphaLBound <- function(par, tot_nodes, c_t, x_t, s_mat, t_id, var_beta, mu_beta) {
     .Call(`_NetMix_alphaLBound`, par, tot_nodes, c_t, x_t, s_mat, t_id, var_beta, mu_beta)

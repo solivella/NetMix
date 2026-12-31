@@ -625,8 +625,11 @@
 ## coefficients is NULL if there are none).
 .vcovTheta <- function(send_phi, rec_phi, block_model, dyad_coef, Z, trials,
                        var_block, var_gamma, directed, n.sim, min_samp, z_mean, z_sd){
-  z_samples <- replicate(n.sim, getZ(send_phi), simplify = FALSE)
-  w_samples <- replicate(n.sim, getZ(rec_phi), simplify = FALSE)
+  ## Group drawn for the sender and for the receiver of every dyad in each draw, as its
+  ## number (zero for a dyad without a draw): the draws of getZ(), in one integer per dyad
+  ## where its indicators take one per dyad and group
+  z_samples <- replicate(n.sim, .getZGroup(send_phi), simplify = FALSE)
+  w_samples <- replicate(n.sim, .getZGroup(rec_phi), simplify = FALSE)
   
   group_mat <- matrix(seq_along(block_model), nrow(block_model), ncol(block_model))
   lambda_vec <- c(c(var_block), var_gamma)
@@ -638,17 +641,17 @@
     mod_gamma <- c(c(block_model[lower.tri(block_model, TRUE)]), dyad_coef)
   } 
   group_par <- unique(c(group_mat))
-  Z_d <- t(Z)
-  has_pred <- any(Z_d!=0)
+  n_dyad <- nrow(Z)
+  has_pred <- any(Z!=0)
   hessTheta_list <- mapply(
     function(send_samp, rec_samp)
     {
-      n_samp <- min(ncol(Z_d), max(min_samp, floor(ncol(Z_d)*0.10)))
-      samp_ind <- sample(1:ncol(Z_d), n_samp)
+      n_samp <- min(n_dyad, max(min_samp, floor(n_dyad*0.10)))
+      samp_ind <- sample(1:n_dyad, n_samp)
       tries <- 0
       if(has_pred){  
-        while(any(apply(Z_d[,samp_ind,drop=FALSE], 1, stats::sd) == 0.0) & (tries < 100)){
-          samp_ind <- sample(1:ncol(Z_d), n_samp)
+        while(any(apply(Z[samp_ind,,drop=FALSE], 2, stats::sd) == 0.0) & (tries < 100)){
+          samp_ind <- sample(1:n_dyad, n_samp)
           tries <- tries + 1
         }
       }
@@ -657,15 +660,25 @@
       }
       ## Indicators of the blockmodel parameter behind each sampled dyad, from the blocks
       ## its sender and its receiver were drawn in
-      blocks <- lapply(list(send_samp, rec_samp), function(x)c(seq_len(nrow(x)) %*% x[, samp_ind, drop = FALSE]))
-      mod_Z <- outer(group_mat[do.call(cbind, blocks)], group_par, "==") * 1
+      mod_Z <- outer(group_mat[cbind(send_samp[samp_ind], rec_samp[samp_ind])], group_par, "==") * 1
       if(has_pred){
-        mod_Z <- cbind(mod_Z, t(Z_d[,samp_ind, drop=FALSE]))
+        mod_Z <- cbind(mod_Z, Z[samp_ind,,drop=FALSE])
       }
       s_eta <- plogis(mod_Z %*% mod_gamma)
-      D_mat <- diag(c(trials[samp_ind]*s_eta*(1-s_eta)))
+      ## A sampled dyad whose group probabilities are not finite has no draw of its groups and
+      ## no row in the design matrix. The computation stops when a single row is left, also
+      ## when a single dyad was sampled: with more dyads sampled, R would recycle the weights
+      ## of all of them along that row
+      if(nrow(mod_Z) == 1){
+        stop("Bad sample for dyadic vcov computation; a single dyad with finite group probabilities in a sample of ",
+             length(samp_ind), " (see control dyad_vcov_samp).")
+      }
+      ## Weight of each sampled dyad in the information. The rows of the design matrix are
+      ## multiplied by the weights: a diagonal matrix of them would have as many cells as the
+      ## square of the number of sampled dyads
+      w_dyad <- c(trials[samp_ind]*s_eta*(1-s_eta))
       ## Information in the sampled dyads, scaled up to all of them, plus the prior precision
-      hess_tmp <- (t(mod_Z) %*% D_mat %*% mod_Z) * (ncol(Z_d)/n_samp) + diag(1/lambda_vec, length(lambda_vec))
+      hess_tmp <- (t(mod_Z * w_dyad) %*% mod_Z) * (n_dyad/n_samp) + diag(1/lambda_vec, length(lambda_vec))
       return(.pdInverse(hess_tmp))
     },
     z_samples, w_samples,

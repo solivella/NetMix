@@ -41,34 +41,63 @@ Rcpp::NumericMatrix approxB(Rcpp::NumericVector y,
   return B_t;
 }
 
+//Zero-based row of the group sampled with the probabilities in column `i` of `pi_mat`, or
+//-1 when they are not finite and nothing is sampled. One uniform number is drawn in both
+//cases. `cprob` is working space with an element per row.
+static int sampleGroup(const Rcpp::NumericMatrix& pi_mat, int i, Rcpp::NumericVector& cprob)
+{
+  int NROW = pi_mat.nrow();
+  int mflag, bloc; 
+  double u, acc;
+  u = R::runif(0, 1);
+  acc = 0.0;
+  for(int j = 0; j < NROW; ++j){
+    acc += pi_mat(j, i);
+    cprob[j] = acc;
+  }
+  if(!R_FINITE(acc)){
+    return -1;
+  }
+  bloc = findInterval(&(cprob[0]), NROW, u, FALSE, FALSE, 0, &mflag);
+  //A column that sums to less than one by rounding can leave the draw above its last
+  //cumulative probability
+  if(bloc >= NROW){
+    bloc = NROW - 1;
+  }
+  return bloc;
+}
+
 //' @rdname auxfuns
 //[[Rcpp::export()]]
 Rcpp::IntegerMatrix getZ(Rcpp::NumericMatrix pi_mat)
 {
   int NROW = pi_mat.nrow();
   int NCOL = pi_mat.ncol();
-  int mflag, bloc; 
-  double u, acc;
+  int bloc; 
   Rcpp::NumericVector cprob(NROW); 
   Rcpp::IntegerMatrix res(NROW, NCOL);
   for(int i = 0; i < NCOL; ++i){
-    u = R::runif(0, 1);
-    acc = 0.0;
-    for(int j = 0; j < NROW; ++j){
-      acc += pi_mat(j, i);
-      cprob[j] = acc;
-    }
+    bloc = sampleGroup(pi_mat, i, cprob);
     //Probabilities that are not finite have no draw: the column stays at zero
-    if(!R_FINITE(acc)){
-      continue;
+    if(bloc >= 0){
+      res(bloc, i) = 1;
     }
-    bloc = findInterval(&(cprob[0]), NROW, u, FALSE, FALSE, 0, &mflag);
-    //A column that sums to less than one by rounding can leave the draw above its last
-    //cumulative probability
-    if(bloc >= NROW){
-      bloc = NROW - 1;
-    }
-    res(bloc, i) = 1;
+  }
+  return(res);
+}
+
+//The draws of getZ(), from the same random numbers, as the number of the group sampled in
+//every column (zero for a column without a draw): one integer per column, where the
+//indicators of getZ() take one per column and group.
+//[[Rcpp::export(.getZGroup)]]
+Rcpp::IntegerVector getZGroup(Rcpp::NumericMatrix pi_mat)
+{
+  int NROW = pi_mat.nrow();
+  int NCOL = pi_mat.ncol();
+  Rcpp::NumericVector cprob(NROW); 
+  Rcpp::IntegerVector res(NCOL);
+  for(int i = 0; i < NCOL; ++i){
+    res[i] = sampleGroup(pi_mat, i, cprob) + 1;
   }
   return(res);
 }

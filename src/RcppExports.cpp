@@ -36,6 +36,17 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// getZGroup
+Rcpp::IntegerVector getZGroup(Rcpp::NumericMatrix pi_mat);
+RcppExport SEXP _NetMix_getZGroup(SEXP pi_matSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type pi_mat(pi_matSEXP);
+    rcpp_result_gen = Rcpp::wrap(getZGroup(pi_mat));
+    return rcpp_result_gen;
+END_RCPP
+}
 // alphaLBound
 double alphaLBound(arma::vec par, arma::uvec tot_nodes, arma::mat c_t, arma::mat x_t, arma::mat s_mat, arma::uvec t_id, arma::cube var_beta, arma::cube mu_beta);
 RcppExport SEXP _NetMix_alphaLBound(SEXP parSEXP, SEXP tot_nodesSEXP, SEXP c_tSEXP, SEXP x_tSEXP, SEXP s_matSEXP, SEXP t_idSEXP, SEXP var_betaSEXP, SEXP mu_betaSEXP) {
@@ -107,6 +118,7 @@ END_RCPP
 static const R_CallMethodDef CallEntries[] = {
     {"_NetMix_approxB", (DL_FUNC) &_NetMix_approxB, 4},
     {"_NetMix_getZ", (DL_FUNC) &_NetMix_getZ, 1},
+    {"_NetMix_getZGroup", (DL_FUNC) &_NetMix_getZGroup, 1},
     {"_NetMix_alphaLBound", (DL_FUNC) &_NetMix_alphaLBound, 8},
     {"_NetMix_alphaGrad", (DL_FUNC) &_NetMix_alphaGrad, 8},
     {"_NetMix_mmsbm_fit", (DL_FUNC) &_NetMix_mmsbm_fit, 21},

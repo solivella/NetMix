@@ -188,7 +188,9 @@
 #'                      blockmodel and of the dyadic coefficients are averaged. The matrices of the monadic coefficients use no draws, and 
 #'                      do not depend on it. Defaults to 10.}
 #'        \item{dyad_vcov_samp}{Minimum number of dyads to sample in computation of variance-covariance of dyadic and blockmodel parameters; 
-#'                              ten percent of the observed dyads are used if that is a larger number. Defaults to 100.}
+#'                              ten percent of the observed dyads are used if that is a larger number. Defaults to 100.
+#'                              With a value below 2, a single dyad can be sampled in a network of fewer than 20 dyads, 
+#'                              and \code{mmsbm} then stops with an error.}
 #'        \item{fixed_mm}{Optional character vector, with \code{"nodeID@timeID"} as elements, indicating which mixed-membership vectors
 #'                        should remain constant at their initial values throughout estimation. When only one year is observed, elements should be 
 #'                         \code{"nodeID@1"}. Elements that name no node in the model are ignored, with a warning. 

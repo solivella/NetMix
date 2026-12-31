@@ -105,6 +105,28 @@ test_that("getZ() stays inside its matrix whatever the probabilities are", {
   expect_identical(draws[, c(1, 3)], getZ(matrix(c(0.5, 0.5, 0, 1, 0.2, 0.8, 0, 1), 2))[, c(1, 3)])
 })
 
+test_that("the group numbers behind standard errors are the draws of getZ()", {
+  ## From the same seed, the number of the row that holds the one in every column of
+  ## getZ(), and zero for a column without a draw; the generator is left in the same state
+  set.seed(3)
+  pi_mat <- apply(matrix(rgamma(3 * 500, 0.5), 3, 500), 2, function(x)x / sum(x))
+  pi_mat[, c(7, 320)] <- NaN
+  pi_mat[, 11] <- c(0.2, 0.3, 0.1)
+  set.seed(10)
+  indicators <- getZ(pi_mat)
+  after_indicators <- .Random.seed
+  set.seed(10)
+  groups <- NetMix:::.getZGroup(pi_mat)
+  expect_identical(.Random.seed, after_indicators)
+  expect_identical(groups, as.integer(colSums(indicators * 1:3)))
+  expect_identical(groups[c(7, 320)], c(0L, 0L))
+  expect_identical(sort(unique(groups)), 0:3)
+  ## Both take one uniform number for every column, also for a column without a draw
+  set.seed(10)
+  invisible(runif(ncol(pi_mat)))
+  expect_identical(.Random.seed, after_indicators)
+})
+
 test_that("alphaLBound() is the negative log posterior of the monadic coefficients", {
   set.seed(1)
   x_t <- rbind(1, rnorm(5))

@@ -192,6 +192,241 @@ test_that("the covariance of the blockmodel is the inverse of information plus p
   expect_equal(res$blockmodel[upper.tri(res$blockmodel)], rep(0, 45), tolerance = 1e-10)
 })
 
+test_that("the covariance of the blockmodel and of the dyadic coefficients is the inverse of the weighted information", {
+  ## Directed network with every sender and receiver in one of two groups with certainty,
+  ## one dyadic predictor and one to four trials per dyad: given the groups, a binomial
+  ## regression on the indicators of the four pairs of groups and the predictor. With all
+  ## dyads in use, the covariance of its coefficients is the inverse of the sum over dyads
+  ## of trials * p * (1 - p) * x x', plus the prior precisions
+  n_dyad <- 300
+  set.seed(5)
+  g <- sample(1:2, n_dyad, replace = TRUE)
+  h <- sample(1:2, n_dyad, replace = TRUE)
+  send_phi <- rec_phi <- matrix(0, 2, n_dyad)
+  send_phi[cbind(g, seq_len(n_dyad))] <- 1
+  rec_phi[cbind(h, seq_len(n_dyad))] <- 1
+  z <- matrix(rnorm(n_dyad), n_dyad, 1, dimnames = list(NULL, "z"))
+  trials <- sample(1:4, n_dyad, replace = TRUE)
+  group_names <- paste("Group", 1:2)
+  block <- matrix(c(0.8, -1.5, -2, 0.2), 2, 2, dimnames = list(group_names, group_names))
+  var_block <- matrix(c(5, 4, 3, 2), 2, 2)
+  z_mean <- 0.3
+  z_sd <- 1.7
+  res <- NetMix:::.vcovTheta(send_phi, rec_phi, block, c(z = 0.6), z, trials, var_block, 2.5, directed = TRUE,
+                             n.sim = 2, min_samp = n_dyad, z_mean = z_mean, z_sd = z_sd)
+
+  ## (the parameter of senders in group g and receivers in group h is number g + 2 * (h - 1))
+  x <- cbind(outer(g + 2 * (h - 1), 1:4, "==") * 1, z)
+  p <- plogis(c(x %*% c(block, 0.6)))
+  info <- matrix(0, 5, 5)
+  for(d in seq_len(n_dyad)){
+    info <- info + trials[d] * p[d] * (1 - p[d]) * tcrossprod(x[d, ])
+  }
+  vc <- solve(info + diag(1 / c(var_block, 2.5)))
+  ## The coefficients that are returned are those of the predictor before it was centered
+  ## at z_mean and divided by z_sd: its slope over z_sd, and every pair of groups minus
+  ## z_mean times that
+  to_original <- rbind(cbind(diag(4), -z_mean / z_sd), c(0, 0, 0, 0, 1 / z_sd))
+  expected <- to_original %*% vc %*% t(to_original)
+  expect_equal(res$blockmodel, expected[1:4, 1:4], tolerance = 1e-10, ignore_attr = TRUE)
+  expect_equal(res$dyad, expected[5, 5, drop = FALSE], tolerance = 1e-10, ignore_attr = TRUE)
+  expect_identical(rownames(res$blockmodel), c(outer(group_names, group_names, paste, sep = ":")))
+  expect_identical(dimnames(res$dyad), list("z", "z"))
+})
+
+test_that("the information in a sample of the dyads is scaled up to all of them", {
+  ## Every sender in group 2 and every receiver in group 1 with certainty, and no dyadic
+  ## predictor: whichever dyads are sampled, all of them inform the same parameter of the
+  ## blockmodel. Its information is the number of sampled dyads times p * (1 - p), times
+  ## all dyads over the sampled ones, plus the prior precision: the same for every sample
+  ## and every size of sample. The other pairs of groups keep their prior variance.
+  group_names <- paste("Group", 1:2)
+  block <- matrix(c(0.8, -1.5, -2, 0.2), 2, 2, dimnames = list(group_names, group_names))
+  var_block <- matrix(c(5, 4, 3, 2), 2, 2)
+  p <- plogis(block[2, 1])
+  vcov_of <- function(n_dyad, min_samp){
+    NetMix:::.vcovTheta(matrix(c(0, 1), 2, n_dyad), matrix(c(1, 0), 2, n_dyad), block, numeric(0),
+                        matrix(0, n_dyad, 1), rep(1, n_dyad), var_block, numeric(0), directed = TRUE,
+                        n.sim = 3, min_samp = min_samp, z_mean = numeric(0), z_sd = numeric(0))$blockmodel
+  }
+  expected <- function(n_dyad){
+    diag(c(5, 1 / (n_dyad * p * (1 - p) + 1 / 4), 3, 2))
+  }
+  ## A tenth of 3000 dyads, 1200 of them, and all of them
+  set.seed(8)
+  expect_equal(vcov_of(3000, 100), expected(3000), tolerance = 1e-10, ignore_attr = TRUE)
+  expect_equal(vcov_of(3000, 1200), expected(3000), tolerance = 1e-10, ignore_attr = TRUE)
+  expect_equal(vcov_of(3000, 5000), expected(3000), tolerance = 1e-10, ignore_attr = TRUE)
+  ## A sample of two dyads, of 12
+  expect_equal(vcov_of(12, 2), expected(12), tolerance = 1e-10, ignore_attr = TRUE)
+})
+
+test_that("a sample with a single dyad that can be used stops the computation", {
+  ## As above. A dyad whose group probabilities are not finite has no draw of its groups and
+  ## no row in the design matrix of the sample. With a single row left, the weights of all
+  ## sampled dyads would be recycled along it (with four parameters and the trials used here,
+  ## which differ between dyads: a wrong matrix in most samples of two to four dyads, an
+  ## error of R for more). The function stops and says why, also when the sample itself is a
+  ## single dyad.
+  group_names <- paste("Group", 1:2)
+  block <- matrix(c(0.8, -1.5, -2, 0.2), 2, 2, dimnames = list(group_names, group_names))
+  var_block <- matrix(c(5, 4, 3, 2), 2, 2)
+  vcov_of <- function(send_phi, min_samp){
+    n_dyad <- ncol(send_phi)
+    NetMix:::.vcovTheta(send_phi, matrix(c(1, 0), 2, n_dyad), block, numeric(0),
+                        matrix(0, n_dyad, 1), seq_len(n_dyad) + 1, var_block, numeric(0), directed = TRUE,
+                        n.sim = 2, min_samp = min_samp, z_mean = numeric(0), z_sd = numeric(0))$blockmodel
+  }
+  ## All of 3 and all of 6 dyads sampled, of which only the first has finite probabilities
+  for(n_dyad in c(3, 6)){
+    send_phi <- matrix(c(0, 1), 2, n_dyad)
+    send_phi[, -1] <- NaN
+    expect_error(vcov_of(send_phi, n_dyad),
+                 paste("a single dyad with finite group probabilities in a sample of", n_dyad), fixed = TRUE)
+  }
+  ## One dyad sampled of 12, all with finite probabilities
+  expect_error(vcov_of(matrix(c(0, 1), 2, 12), 1),
+               "a single dyad with finite group probabilities in a sample of 1 ", fixed = TRUE)
+  ## Two dyads with finite probabilities, both sampled: the information of two and of three
+  ## trials behind one parameter
+  send_phi <- matrix(c(0, 1), 2, 2)
+  p <- plogis(block[2, 1])
+  expect_equal(vcov_of(send_phi, 2), diag(c(5, 1 / (5 * p * (1 - p) + 1 / 4), 3, 2)),
+               tolerance = 1e-10, ignore_attr = TRUE)
+})
+
+test_that("mmsbm() stops when a single dyad is sampled for the standard errors", {
+  ## Twelve dyads and no dyadic predictor. A tenth of the dyads is one dyad, and it is the
+  ## sample when dyad_vcov_samp is below 2
+  nodes <- paste0("n", 1:4)
+  dyads <- expand.grid(sender = nodes, receiver = nodes, stringsAsFactors = FALSE)
+  dyads <- dyads[dyads$sender != dyads$receiver, ]
+  dyads$y <- rep(c(1, 0, 0, 1, 1, 0), 2)
+  fit_with <- function(min_samp){
+    without_convergence_warning(
+      mmsbm(y ~ 1, ~ 1, senderID = "sender", receiverID = "receiver", nodeID = "node",
+            data.dyad = dyads, data.monad = data.frame(node = nodes), n.blocks = 2,
+            mmsbm.control = list(seed = 123, svi = FALSE, dyad_vcov_samp = min_samp)))
+  }
+  for(min_samp in c(1, 1.5, 0)){
+    expect_error(fit_with(min_samp),
+                 paste("Bad sample for dyadic vcov computation; a single dyad with finite group",
+                       "probabilities in a sample of 1 (see control dyad_vcov_samp)."), fixed = TRUE)
+  }
+  ## Two dyads sampled
+  expect_identical(dim(fit_with(2)$vcov_blockmodel), c(4L, 4L))
+})
+
+test_that("a sample of dyads in which a predictor does not vary is drawn again", {
+  ## As above, with a predictor that is zero in every dyad but one, and 100 of 400 dyads
+  ## sampled in each of 6 draws. A sample without that dyad has no variation in the
+  ## predictor and is replaced by the next one, until a sample holds it. Every sample that
+  ## is used therefore has 99 dyads with the predictor at zero and the one where it is 2,
+  ## and the information is the same for all of them.
+  n_dyad <- 400
+  n_samp <- 100
+  send_phi <- matrix(c(0, 1), 2, n_dyad)
+  rec_phi <- matrix(c(1, 0), 2, n_dyad)
+  z <- matrix(0, n_dyad, 1, dimnames = list(NULL, "z"))
+  z[137, 1] <- 2
+  group_names <- paste("Group", 1:2)
+  block <- matrix(c(0.8, -1.5, -2, 0.2), 2, 2, dimnames = list(group_names, group_names))
+  var_block <- matrix(c(5, 4, 3, 2), 2, 2)
+  set.seed(22)
+  res <- NetMix:::.vcovTheta(send_phi, rec_phi, block, c(z = 0.6), z, rep(1, n_dyad), var_block, 2.5,
+                             directed = TRUE, n.sim = 6, min_samp = n_samp, z_mean = 0, z_sd = 1)
+  p_zero <- plogis(block[2, 1])
+  p_two <- plogis(block[2, 1] + 0.6 * 2)
+  w_zero <- p_zero * (1 - p_zero)
+  w_two <- p_two * (1 - p_two)
+  info <- matrix(0, 5, 5)
+  info[2, 2] <- (n_samp - 1) * w_zero + w_two
+  info[2, 5] <- info[5, 2] <- w_two * 2
+  info[5, 5] <- w_two * 2^2
+  vc <- solve(info * n_dyad / n_samp + diag(1 / c(var_block, 2.5)))
+  expect_equal(res$blockmodel, vc[1:4, 1:4], tolerance = 1e-10, ignore_attr = TRUE)
+  expect_equal(res$dyad, vc[5, 5, drop = FALSE], tolerance = 1e-10, ignore_attr = TRUE)
+  ## A predictor that is not zero and takes one value in all dyads varies in no sample: the
+  ## computation stops after 100 samples
+  z[, 1] <- 1
+  expect_error(NetMix:::.vcovTheta(send_phi, rec_phi, block, c(z = 0.6), z, rep(1, n_dyad), var_block, 2.5,
+                                   directed = TRUE, n.sim = 2, min_samp = n_samp, z_mean = 0, z_sd = 1),
+               "too little variation in dyadic covariates")
+})
+
+test_that("the covariance of the blockmodel and of the dyadic coefficients takes memory in proportion to the dyads", {
+  ## 40000 dyads, of which 4000 are sampled in each draw of the groups. A matrix with a row
+  ## and a column per sampled dyad, as a diagonal matrix of their weights would be, takes
+  ## 8 * 4000^2 bytes (122 Mb). What the function allocates is measured as the growth of
+  ## the memory in use by vectors up to its largest value during the call (which counts
+  ## what was allocated and released, until it is collected), and must stay well below
+  n_dyad <- 40000
+  set.seed(6)
+  p <- runif(n_dyad)
+  q <- runif(n_dyad)
+  send_phi <- rbind(p, 1 - p)
+  rec_phi <- rbind(q, 1 - q)
+  z <- matrix(rnorm(n_dyad), n_dyad, 1, dimnames = list(NULL, "z"))
+  trials <- rep(1, n_dyad)
+  group_names <- paste("Group", 1:2)
+  block <- matrix(c(0.8, -1.5, -2, 0.2), 2, 2, dimnames = list(group_names, group_names))
+  before <- gc(reset = TRUE)
+  res <- NetMix:::.vcovTheta(send_phi, rec_phi, block, c(z = 0.6), z, trials, matrix(5, 2, 2), 5, directed = TRUE,
+                             n.sim = 2, min_samp = 100, z_mean = 0, z_sd = 1)
+  after <- gc()
+  ## (the last column of gc() is the largest memory in use since the reset, in Mb; the
+  ## second is the memory in use)
+  allocated_mb <- after["Vcells", ncol(after)] - before["Vcells", 2]
+  expect_lt(allocated_mb, 30)
+  expect_identical(dim(res$blockmodel), c(4L, 4L))
+  expect_true(all(is.finite(res$blockmodel)) && is.finite(res$dyad))
+})
+
+test_that("the groups drawn for the dyads are held as one number per dyad and draw", {
+  ## 40000 dyads, 6 groups of senders and of receivers, 30 draws. The groups of all draws
+  ## are made first and held until the last draw is used. As numbers they take 4 bytes per
+  ## dyad and draw for senders and as many for receivers (9.2 Mb in all); as the indicator
+  ## matrices of getZ(), 4 bytes per dyad, draw and group (54.9 Mb). What is held is read
+  ## when the draws exist: R evaluates an argument when the function first uses it, and
+  ## the function uses the prior variances right after it has drawn the groups. They are
+  ## handed over as an expression that first collects and then reads the memory in use by
+  ## vectors, and the generator. A reading after a collection does not depend on when R
+  ## collects by itself, as the largest memory in use during the call does
+  n_dyad <- 40000
+  n_group <- 6
+  n_sim <- 30
+  set.seed(6)
+  phi_of <- function(){
+    gam <- matrix(rgamma(n_group * n_dyad, 1), n_group, n_dyad)
+    gam / rep(colSums(gam), each = n_group)
+  }
+  send_phi <- phi_of()
+  rec_phi <- phi_of()
+  group_names <- paste("Group", seq_len(n_group))
+  block <- matrix(rnorm(n_group^2), n_group, n_group, dimnames = list(group_names, group_names))
+  no_predictor <- matrix(0, n_dyad, 1)
+  trials <- rep(1, n_dyad)
+  set.seed(1)
+  before <- gc()
+  used_mb <- generator <- NULL
+  res <- NetMix:::.vcovTheta(send_phi, rec_phi, block, numeric(0), no_predictor, trials,
+                             {
+                               used_mb <- gc()["Vcells", 2]
+                               generator <- .Random.seed
+                               matrix(5, n_group, n_group)
+                             },
+                             numeric(0), directed = TRUE, n.sim = n_sim, min_samp = 100,
+                             z_mean = numeric(0), z_sd = numeric(0))
+  ## The reading was taken when the groups of all draws had been made: one uniform number
+  ## per dyad and draw for senders, and one for receivers
+  set.seed(1)
+  invisible(runif(2 * n_sim * n_dyad))
+  expect_identical(generator, .Random.seed)
+  expect_lt(used_mb - before["Vcells", 2], 20)
+  expect_identical(dim(res$blockmodel), c(36L, 36L))
+  expect_true(all(is.finite(res$blockmodel)))
+})
+
 test_that("the monadic coefficients are at a stationary point of the objective behind their covariance matrix", {
   ## The gradient of the objective given the expected group counts of the nodes and the
   ## probabilities of the hidden Markov states, in units of standard errors (as the step
