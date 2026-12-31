@@ -153,7 +153,39 @@ hold values for specific nodes or predictors, and must be a list of two (senders
                and prior mean of blockmodel's offdiagonal elements. Defaults to \code{c(5.0, -5.0)} if \code{assortative=TRUE} (default)
                and to \code{c(-5.0, 5.0)} otherwise. In bipartite networks, the main diagonal pairs the g-th group of senders with the 
                g-th group of receivers; when the two families have different numbers of groups, the groups of the larger family
-               that are left unpaired only have offdiagonal elements.}
+               that are left unpaired only have offdiagonal elements. Means given in an order that contradicts \code{assortative}
+               (the first one smaller than the second when it is \code{TRUE}, larger when it is \code{FALSE}) are both multiplied by -1,
+               with a warning. Equal means are used as given whatever the value of \code{assortative}, which then has no effect.
+               
+               In a bipartite model the groups of the two families are numbered separately, and nothing in the data relates the g-th
+               group of senders to the g-th group of receivers. Unequal means are therefore not neutral there: they favour ties between
+               sender group g and receiver group g (or, when the first mean is the smaller one, between groups with different numbers).
+               The initial groups of a network observed in a single time period are numbered to agree with the means (see
+               \code{spectral}), and the prior then pulls the elements of the blockmodel for the pairs of groups with more ties toward
+               the larger mean and the others toward the smaller one: toward 5 and toward -5 under the default.
+               
+               In simulations of bipartite networks observed once, with two groups per family, one monadic predictor per family and one
+               dyadic predictor, fitted with \code{svi = FALSE}, \code{conv_tol = 1e-5} and \code{vi_iter = 20000}, the estimates of the
+               blockmodel were on average further from the truth under the default means than with \code{mu_block = c(0, 0)}. Four designs were
+               tried: 50 senders and 40 receivers; 40 and 30, with nearly pure memberships; 50 and 40, with other values of the predictors;
+               and 100 and 80 (200 data sets of each of the first two and 100 of each of the others; every fit converged). In that order,
+               the root mean squared error of the elements of the blockmodel (log-odds) was 0.54, 1.58, 0.40 and 0.16 under the default
+               and 0.40, 0.82, 0.31 and 0.15 with equal means (their squared error was smaller with equal means in 180 and 200 of the 200
+               data sets, and in 87 and 66 of the 100), and that of the dyadic coefficient was 0.26, 0.21, 0.20 and 0.08 against 0.19,
+               0.16, 0.15 and 0.07. (Another set of 200 data sets of each of the first two designs, fitted with the default means only,
+               gave 0.57 and 1.63 for the blockmodel and 0.27 and 0.22 for the dyadic coefficient.) Under the default, a start with the
+               groups of one family numbered the other way led to another fit, with a lower \code{LowerBound}, in every data set of the
+               first two designs; with equal means the fit did not depend on the numbering (between fits whose initial groups were
+               numbered differently in one family, 202 of those data sets, no estimate differed by more than 0.00003).
+               
+               Equal means are not neutral about the size of the elements, though: \code{c(0, 0)} pulls all of them toward zero, a tie
+               probability of one half. They did better in these four designs because the estimates there were, on average, too large in
+               absolute value under either prior, and need not do so elsewhere. Four designs with two groups per family are too few to
+               change the default, and nothing was measured with more groups or with several time periods (where the groups also get
+               their numbers with the help of these means). To fit a bipartite model under a prior that does not depend on how the
+               groups are numbered, set \code{mmsbm.control = list(mu_block = c(0, 0))}; \code{assortative} can be left as it is.
+               The larger elements of \code{BlockModel} can then be off its main diagonal: they were in 88 of the 200 fits of the
+               first design with equal means, and in none of the second.}
    \item{var_block}{Numeric vector with two positive elements: prior variance of blockmodel's main diagonal elements, and
                and prior variance of blockmodel's offdiagonal elements (as defined in \code{mu_block}). Defaults to \code{c(5.0, 5.0)}.}
    \item{mu_beta}{Either single numeric value, in which case the same prior mean is applied to all monadic coefficients, or
@@ -466,8 +498,9 @@ Methods that work on one family of nodes at a time, such as \code{\link{head.mms
 Some defaults of \code{mmsbm.control} differ for bipartite networks: \code{svi} is \code{FALSE}, and \code{b_init_mm} and 
 \code{beta_init_ols} are \code{TRUE}. Initial mixed-memberships come from spectral co-clustering of the sociomatrix when a 
 single time period is observed. With several time periods they come from static models fitted to each period, from several 
-random starts (see \code{init_nstarts} and the other controls whose names start with \code{init_}); these fits usually 
-take most of the time that estimation of such a model needs. 
+random starts (see \code{init_nstarts} and the other controls whose names start with \code{init_}); these fits usually
+take most of the time that estimation of such a model needs. The prior means of the blockmodel are the same as for unipartite
+networks, and are not neutral in a bipartite model: see \code{mu_block}.
 
 Fits of bipartite models with several time periods depend strongly on these initial fits, and are less reliable than the other 
 kinds of model: in simulations with default settings they recovered the latent groups less well than fits of a single period, 

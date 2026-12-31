@@ -597,6 +597,92 @@ For users of the development branches dynBipartite and complete
   mm_init_t is given for one family only, the groups of the other are
   not renumbered to agree with it.
 
+  A later comparison, on other simulated networks, did not find the
+  smaller error of the blockmodel. It used two designs with two groups per
+  family, one predictor of the memberships of each family and one dyadic
+  predictor: 50 by 40 nodes, and 40 by 30 nodes with nearly pure
+  memberships. Two independent sets of 200 data sets per design were
+  fitted, with svi = FALSE, conv_tol = 1e-5 and vi_iter = 20000, by a
+  development build made before this change and before the one to the
+  numbering of k-means clusters (see "Estimation" above), and by a build
+  made after both. All 1600 fits converged; ranges below are over the two
+  sets. In the earlier build k-means numbered the groups, and 97 to 100 of
+  the 200 fits of a design started numbered against the prior and ended
+  so: 397 fits in all. In each of these 397 data sets the later fit,
+  numbered in agreement with the prior, has the higher lower bound (by 17
+  to 19 on average in the first design and by 27 to 28 in the second) and
+  a blockmodel further from zero (the mean absolute value of its entries
+  is larger in all 397, and the dyadic coefficient is further from zero in
+  396). But on average it is further from the truth, though not in every
+  data set: its blockmodel has the larger squared error in 373 of the 397,
+  and its dyadic coefficient the larger absolute error in 334. Over the
+  200 data sets of a set, the root mean squared error of the entries of
+  the blockmodel (log-odds) was 0.45 before and 0.54 to 0.57 after in the
+  first design, and 1.16 to 1.20 before and 1.58 to 1.63 after in the
+  second; as tie probabilities, their mean absolute error was 0.041 to
+  0.042 before and 0.049 to 0.052 after, and 0.035 to 0.036 before and
+  0.045 to 0.047 after. The root mean squared error of the dyadic
+  coefficient was 0.21 before and 0.26 to 0.27 after, and 0.18 before and
+  0.21 to 0.22 after. Memberships were slightly further from the truth as
+  well: the mean absolute error of a membership was 0.071 to 0.072 before
+  and 0.074 to 0.076 after, and 0.045 before and 0.049 after (larger after
+  in 364 of the 397 data sets). The later fits took more iterations
+  (median 934 to 1030 before and 1099 to 1314 after in the first design,
+  about 2200 and about 9000 in the second). With the default conv_tol and
+  vi_iter the differences have the same sign and are somewhat smaller
+  (root mean squared error of the blockmodel 0.36 to 0.37 before and 0.43
+  to 0.45 after, and 0.94 to 1.02 before and 1.27 to 1.31 after; one of
+  the sets had 100 data sets of the second design here). One-mode models
+  are not renumbered, and their fits did not change on average: in 100
+  data sets of a directed one-mode design of 50 nodes with two groups,
+  fitted in the same way (one set), the root mean squared error of the
+  blockmodel was 0.308 before and 0.306 after, and that of the dyadic
+  coefficient 0.079 both times.
+
+  The cause is the prior mean of the blockmodel, not the computation:
+  given the same starting values, the two builds returned identical fits
+  (400 data sets of one of the sets, the one-mode design included). By
+  default mu_block puts that mean at 5 for a group of senders and a group
+  of receivers with the same number and at -5 for the other pairs, with
+  variance 5, although nothing in a bipartite network relates the numbers
+  of the groups of one family to those of the other. In these two designs
+  the entries of the blockmodel are positive for the pairs of groups with
+  more ties and negative for the others (in the truth and in all 1600
+  fits), so that a fit numbered in agreement with this prior has every
+  entry pulled toward a value of its own sign, and a fit numbered against
+  it toward a value of the opposite sign. The estimates there are too
+  large in absolute value on average under either numbering, so that the
+  fits numbered against the prior were the closer ones on average: the
+  smaller error of the earlier build came from the fits that its prior
+  contradicted, about half of its fits, and the seed decided which. With
+  mu_block = c(0, 0) the fit does not depend on the numbering, and in the
+  second set of data sets the blockmodel was on average closer to the
+  truth than under the default (root mean squared error 0.40 against 0.54,
+  and 0.82 against 1.58). These two designs, and two more described under
+  mu_block in ?mmsbm, are too few to change a default, which stays as it
+  was.
+
+  What users of a development build made before these changes will see was
+  measured in these two designs only, which have two groups per family.
+  Fitted again with the same call and seed, a network gave another fit
+  whenever the earlier fit was numbered against the prior, that is in 397
+  of the 800 data sets, about half; with two groups per family such a fit
+  is known by the entries of its BlockModel off the main diagonal adding
+  up to more than those on it. In those 397 the new fit had a higher
+  LowerBound, a BlockModel that is larger on its main diagonal and further
+  from zero, and a dyadic coefficient further from zero (in 396), as said
+  above, and it took more iterations in 381. The share need not be a half
+  elsewhere: in the 360 networks with two or three groups per family
+  reported above, 17% to 47% of the fits started in agreement with the
+  prior before this change. Of the other fits of the two designs, 9 to 37
+  in a hundred changed in some estimate by more than 0.001, depending on
+  the design and the set, through the new random starting value of the
+  dyadic coefficient (see the entry on k-means). Those who compared seeds
+  and kept the fit with the highest LowerBound mostly had the present kind
+  of fit already: in the first design, with the earlier build, the best of
+  five seeds was a fit numbered in agreement with the prior in 194 and 195
+  of the 200 data sets.
+
 - Those period fits use the design and priors of the model and start from
   a prior draw of the blockmodel. Group labels are matched across periods
   on blockmodels and on the memberships of shared nodes, and a fixed rule
@@ -827,11 +913,15 @@ Known limitations
   100. In another (bipartite networks, 200 data sets per design) it was
   estimated at 0.68 where memberships were nearly pure, a coefficient of
   -1 at -1.20, and blockmodel entries of 2.5 at 3.63 and of -3 at -4.53
-  and -5.38. In the first set, intervals of plus or minus 1.96 standard
-  errors covered the true dyadic coefficient in 0% to 73% of the data
-  sets, depending on the kind of model, and the true blockmodel entries in
-  0% to 36%. Version 0.2.0.4 behaves in the same way on static one-mode
-  data (coverage of the dyadic coefficient 50% in both).
+  and -5.38. In those bipartite designs, how far these estimates are from
+  the truth depends on the prior means of the blockmodel and on how the
+  groups are numbered relative to them: see the entry on the initial
+  groups of a bipartite network above, and mu_block in ?mmsbm. In the
+  first set, intervals of plus or minus 1.96 standard errors covered the
+  true dyadic coefficient in 0% to 73% of the data sets, depending on the
+  kind of model, and the true blockmodel entries in 0% to 36%. Version
+  0.2.0.4 behaves in the same way on static one-mode data (coverage of the
+  dyadic coefficient 50% in both).
 
 - predict(type = "response") is the inverse logit of the log-odds of the
   blockmodel averaged over the memberships of sender and receiver, as in
