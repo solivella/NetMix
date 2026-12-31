@@ -4,7 +4,7 @@
 \alias{vcov.mmsbm}
 \title{Extract Variance-Covariance Matrix for a Fitted \code{mmsbm} Object}
 \usage{
-\method{vcov}{mmsbm}(object, param = "All", ...)
+\method{vcov}{mmsbm}(object, param = "All", type = c("default", "sandwich", "profile"), ...)
 }
 \arguments{
 \item{object}{An object of class \code{mmsbm}, a result of a call to \code{mmsbm}}
@@ -14,6 +14,11 @@ of \code{"MonadCoef"}, \code{"DyadCoef"}, \code{"BlockModel"} or \code{"All"} (t
 For bipartite models, the monadic coefficients of the two families of nodes are called 
 \code{"MonadCoef1"} (senders) and \code{"MonadCoef2"} (receivers) instead of \code{"MonadCoef"}.}
 
+\item{type}{Character string, which covariance matrices should be returned? \code{"default"}: those stored in the fitted 
+object, computed by \code{\link{mmsbm}} when \code{hessian = TRUE} (see Note). \code{"sandwich"} or 
+\code{"profile"}: matrices computed from the equations that the estimates solve, for models fitted with 
+\code{svi = FALSE}, whatever the value of \code{hessian} (see Details).}
+
 \item{...}{Currently ignored}
 }
 \value{
@@ -22,16 +27,89 @@ For \code{param="All"}, named list of individual return components: \code{MonadC
         a numeric covariance matrix, with rows and columns named after the parameters: \code{State:Group:predictor} for monadic 
         coefficients (ordered as the elements of the array of coefficients), the names of the predictors for dyadic coefficients, 
         and \code{sender group:receiver group} for the blockmodel (in column-major order; for undirected networks, only 
-        the elements on and below its main diagonal). Components are \code{NULL} if the model was 
-        estimated with \code{hessian = FALSE}, as is \code{DyadCoef} if the model has no dyadic predictors. A matrix of monadic 
-        coefficients is filled with \code{NA} when \code{\link{mmsbm}} could not compute it (see Note).
+        the elements on and below its main diagonal). With \code{type = "default"}, components are \code{NULL} if the model was 
+        estimated with \code{hessian = FALSE}, and a matrix of monadic 
+        coefficients is filled with \code{NA} when \code{\link{mmsbm}} could not compute it (see Note). 
+        \code{DyadCoef} is \code{NULL} if the model has no dyadic predictors. The matrices of the other types have the 
+        same names, order and scale as the default ones.
 }
 \description{
 The function returns the approximate variance-covariance matrices of the monadic coefficients, the dyadic 
-coefficients and the blockmodel of an \code{mmsbm} object estimated with \code{hessian = TRUE}.
+coefficients and the blockmodel of an \code{mmsbm} object: those that \code{mmsbm} computed and stored, if it 
+was estimated with \code{hessian = TRUE}, or, with \code{type}, matrices computed from the equations that the 
+estimates solve.
+}
+\details{
+When a model is estimated on all nodes in every iteration (\code{svi = FALSE}) and run to convergence, its estimates solve 
+two sets of equations. Given the coefficients, the probabilities of the groups instantiated in every dyad are a fixed point 
+of their update (the E-step). Given those probabilities, the gradients of the objectives of the monadic coefficients, and 
+of the blockmodel and the dyadic coefficients, are zero (the M-step). (The probabilities of hidden Markov states have an 
+update of their own, which is left out: see below.) 
+With \code{type = "profile"} and \code{type = "sandwich"} the covariance matrices are derived from these equations, for 
+all coefficients jointly, when the function is called. Both use the matrix \code{A} of derivatives of the M-step gradients 
+with respect to the coefficients, taken while the probabilities keep solving the E-step, so that the groups instantiated in 
+the dyads are not treated as known. \code{"profile"} returns the inverse of \code{-A}, the curvature along the solution of 
+the E-step, made symmetric. 
+\code{"sandwich"} returns the inverse of \code{A} times \code{V} times the transpose of that inverse, where \code{V} adds 
+up the outer products of the contributions of every dyad to the gradient of the blockmodel and the dyadic coefficients, and 
+of the contributions of every node in every time period to the gradient of the monadic coefficients. The matrices are 
+computed for the coefficients of the standardized predictors, on which the priors are defined, and expressed on the scale of 
+the coefficients that are returned. The matrix of each set of parameters is a block of one joint matrix, whose other blocks 
+are not returned.
+
+Both matrices are approximations. How close their standard errors are to the variability of the estimates was studied by 
+simulation in a limited set of designs: directed unipartite networks of 40 to 120 nodes and bipartite networks of 40 by 30 
+to 100 by 80 nodes, with binary ties, two or three groups, one hidden Markov state and one or three time periods, fitted with 
+\code{svi = FALSE} and \code{conv_tol = 1e-5}. Undirected networks, binomial ties, several hidden Markov states, indicators 
+of missing values and fixed mixed-memberships were not simulated. The matrices describe the variability of the estimates, and 
+do not correct their bias (see Note). 
+
+They are not defined for stochastic fits (\code{svi = TRUE}, the default for unipartite networks), for which the function 
+stops. For a fit that did not converge they are computed, with a warning. Before the derivatives are taken, the E-step is 
+run to convergence at the estimates, from the probabilities in the fitted object. The E-step can have more than one solution 
+at the same coefficients: the derivatives are taken along the one that the fit is on. 
+
+The M-step equations hold at the estimates only as closely as the fit was converged, and the matrices are meant for fits 
+with a small \code{conv_tol}. A fit that reports convergence at the default \code{conv_tol} can be far from solving them. 
+In fits of small simulated networks (20 to 50 nodes; seven kinds of model, 30 data sets each) with \code{svi = FALSE} and the 
+default \code{conv_tol}, all of which reported convergence, at least one standard error of type \code{"sandwich"} differed 
+by more than 25 percent from that of the same data fitted with \code{conv_tol = 1e-6} (and at most 40000 iterations) in 71 
+of 210 fits, and was more than twice or less than half of it in 33, and the matrix of type \code{"profile"} was not positive 
+definite in 8; with \code{conv_tol = 1e-5}, in 3, 1 and none of 209. Five of the fits with \code{conv_tol = 1e-6} stopped
+at 40000 iterations without reporting convergence: without those five data sets the first two figures are 66 and 28 of 205
+with the default \code{conv_tol}, and 2 and 1 of 205 with \code{conv_tol = 1e-5}.
+The function therefore gives a warning for a fit that reports convergence when one Newton step toward the solution of the
+M-step equations would move a coefficient of the standardized predictors by more than 0.05 of its standard error (the larger
+of its standard errors of the two types). That limit is a judgement: in those simulations the step was larger in 198 of the 
+210 fits with the default \code{conv_tol}, in 116 of 210 with \code{conv_tol = 1e-4}, in 1 of 209 with \code{1e-5} and in 
+none of 205 with \code{1e-6}. 
+It also gives a warning when \code{type = "profile"} and the joint matrix is not positive definite, whatever the fit: such a 
+matrix is not a covariance matrix, and some of its variances can be negative. The matrix of type \code{"sandwich"} cannot 
+have negative variances, rounding aside, which does not make it right for such a fit. 
+
+In models with more than one hidden Markov state the matrices take the probabilities of the states (\code{Kappa}) as given, 
+and leave out how they respond to the coefficients; a warning says so when, in a model with several time periods, these 
+probabilities are not all close to zero or one. 
+
+A coefficient that the data do not inform is held by its prior: it is estimated at its prior mean, or close to it, whatever 
+the data, and its variance of type \code{"sandwich"} is zero, or close to zero, while its variance of type \code{"profile"} 
+is about the one that the prior implies. This is so for the monadic coefficients of a family of nodes with a single group, of a 
+hidden Markov state that holds next to no time period (a warning says so) and of a predictor that takes a single value, and 
+for the entries of the blockmodel of a group that next to no node instantiates. For the same reason the standard errors of 
+type \code{"sandwich"} can be far smaller than those of type \code{"profile"}, with no warning, when the fitted probabilities 
+of a tie are close to zero or one in most dyads, as when the groups are nearly separated or nearly every dyad is tied: 
+the contributions of the dyads to the gradients then go to zero, and the estimates are held by the prior. 
+
+With \code{type = "sandwich"} or \code{"profile"} nothing is kept from one call to the next: every call that returns
+matrices computes the joint matrices of both types again, whichever set of parameters \code{param} names and whichever of
+the two types is asked for. In a network with many dyads most of the time of such a call can go to running the E-step to
+convergence, and the call can take longer than the estimation did.
+For these two types the fitted object must hold the priors and controls of the estimation (its element \code{control}):
+objects made by versions of the package that did not store them have to be fitted again.
 }
 \note{
-The matrix of the monadic coefficients is the inverse Hessian of minus their objective at the estimates, given the expected 
+This note is about the matrices that \code{mmsbm} stores (\code{type = "default"}). 
+      The matrix of the monadic coefficients is the inverse Hessian of minus their objective at the estimates, given the expected 
       number of times that every node instantiates each group and the probabilities of the hidden Markov states. It uses no 
       random numbers. It leaves out the uncertainty about the memberships, is too small for intercepts in bipartite networks, 
       and is not reliable, in either direction, for stochastic fits (\code{svi = TRUE}, the default for unipartite networks), 
@@ -81,6 +159,25 @@ lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
                                                         # coefficients: usually more.
 
 vcov(lazega_mmsbm, "MonadCoef")
+
+## Standard errors of the blockmodel: as stored, and from the equations
+## that the estimates solve, for which the model is fitted with a small
+## conv_tol (see Details)
+lazega_tight <- mmsbm(SocializeWith ~ Coworkers,
+                      ~  School + Practice + Status,
+                      senderID = "Lawyer1",
+                      receiverID = "Lawyer2",
+                      nodeID = "Lawyer",
+                      data.dyad = lazega_dyadic,
+                      data.monad = lazega_monadic,
+                      n.blocks = 2,
+                      mmsbm.control = list(seed = 123, 
+                                           svi = FALSE,
+                                           conv_tol = 1e-5,
+                                           vi_iter = 5000,
+                                           se_sim = 2))
+sqrt(diag(vcov(lazega_tight, "BlockModel")))
+sqrt(diag(vcov(lazega_tight, "BlockModel", type = "sandwich")))
 
 ## Bipartite network: donations from business elites (senders)
 ## to presidential campaigns (receivers), with the party of each

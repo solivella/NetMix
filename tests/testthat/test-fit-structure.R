@@ -23,7 +23,7 @@ expect_fit_structure <- function(name){
   per_family <- c("MixedMembership", "CountMatrix", "TotNodes", "MonadCoef", "n_blocks", "vcov_monad")
   shared <- c("SenderPhi", "ReceiverPhi", "BlockModel", "DyadCoef", "TransitionKernel", "Kappa", "n_states",
               "LowerBound", "LowerBound_full", "niter", "converged", "vcov_blockmodel", "vcov_dyad",
-              "monadic.data", "dyadic.data", "Y", "NodeIndex", "forms", "seed", "call", "bipartite")
+              "monadic.data", "dyadic.data", "Y", "NodeIndex", "forms", "seed", "call", "bipartite", "control")
   expected <- c(paste0(rep(per_family, each = n_fam), sfx), shared, if(bipartite && dynamic) "init")
   expect_setequal(names(fit), expected)
 

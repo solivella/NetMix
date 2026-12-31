@@ -194,9 +194,10 @@
 #'        \item{fixed_mm}{Optional character vector, with \code{"nodeID@timeID"} as elements, indicating which mixed-membership vectors
 #'                        should remain constant at their initial values throughout estimation. When only one year is observed, elements should be 
 #'                         \code{"nodeID@1"}. Elements that name no node in the model are ignored, with a warning. 
-#'                         The fitted object does not record which nodes were fixed: \code{predict}, \code{simulate} and the functions 
-#'                         built on them treat these nodes as any other, and compute their mixed-memberships from the monadic coefficients 
-#'                         and group counts, which gives values close to the fixed ones, not equal to them. 
+#'                         \code{predict}, \code{simulate} and the functions built on them do not use the record of the nodes that 
+#'                         were fixed (in the element \code{control} of the fitted object): they treat these nodes as any other, and 
+#'                         compute their mixed-memberships from the monadic coefficients and group counts, which gives values close to 
+#'                         the fixed ones, not equal to them. 
 #'                         Typically used with \code{mm_init_t}. Given per family (also accepted as \code{fixed_mm1} and \code{fixed_mm2}).}                      
 #'        \item{mm_init_t}{Matrix, \code{n.blocks} by nodes across years. Optional initial values for mixed-membership vectors.
 #'                           Although initial values need not be provided for all nodes, column names must have a \code{nodeID@timeID} format to 
@@ -337,6 +338,12 @@
 #'       \item{init}{For bipartite networks observed over several time periods (unless initial mixed-membership vectors were given for every node), a data 
 #'                   frame describing the period-specific fits used to initialize them, with a row per time period (period, seed, lower bound, 
 #'                   number of iterations and convergence).}
+#'       \item{control}{List with what \code{\link{vcov.mmsbm}} needs to know about the estimation to compute covariance matrices from the 
+#'                      fitted object: \code{svi}, whether the fit was stochastic; the prior means and variances as they were used, for the 
+#'                      coefficients of the standardized predictors (\code{mu_beta} and \code{var_beta}, lists with an array per family of 
+#'                      nodes; \code{mu_gamma}, \code{var_gamma}; \code{mu_block}, \code{var_block}); and \code{fixed_mm}, a list with, for 
+#'                      each family of nodes, the positions (among the columns of \code{MixedMembership}) of the nodes whose 
+#'                      mixed-memberships were held fixed.}
 #'     }
 #'     
 #' @section Bipartite networks:
@@ -1357,6 +1364,16 @@ mmsbm <- function(formula.dyad,
   
   ## Period-by-period fits that produced the initial mixed-memberships, if any
   fit$init <- init_info
+  
+  ## What vcov() needs to know about the estimation besides the data and the estimates
+  fit$control <- list(svi = isTRUE(as.logical(ctrl$svi)),
+                      mu_beta = ctrl$mu_beta,
+                      var_beta = ctrl$var_beta,
+                      mu_gamma = ctrl$mu_gamma,
+                      var_gamma = ctrl$var_gamma,
+                      mu_block = ctrl$mu_block,
+                      var_block = ctrl$var_block,
+                      fixed_mm = lapply(node_est, function(x)which(!x)))
   
   ##Assign class for methods
   class(fit) <- "mmsbm"

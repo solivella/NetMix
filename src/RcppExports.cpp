@@ -114,6 +114,49 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// estepSweeps
+Rcpp::List estepSweeps(arma::mat send_phi, arma::mat rec_phi, const arma::vec& y, const arma::vec& trials, const arma::vec& lin_dyad, const arma::mat& block, const arma::imat& node_pos, const Rcpp::List& alpha, const Rcpp::List& kappa, const Rcpp::List& node_est, double tol, int max_sweeps);
+RcppExport SEXP _NetMix_estepSweeps(SEXP send_phiSEXP, SEXP rec_phiSEXP, SEXP ySEXP, SEXP trialsSEXP, SEXP lin_dyadSEXP, SEXP blockSEXP, SEXP node_posSEXP, SEXP alphaSEXP, SEXP kappaSEXP, SEXP node_estSEXP, SEXP tolSEXP, SEXP max_sweepsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< arma::mat >::type send_phi(send_phiSEXP);
+    Rcpp::traits::input_parameter< arma::mat >::type rec_phi(rec_phiSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type trials(trialsSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type lin_dyad(lin_dyadSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type block(blockSEXP);
+    Rcpp::traits::input_parameter< const arma::imat& >::type node_pos(node_posSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type kappa(kappaSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type node_est(node_estSEXP);
+    Rcpp::traits::input_parameter< double >::type tol(tolSEXP);
+    Rcpp::traits::input_parameter< int >::type max_sweeps(max_sweepsSEXP);
+    rcpp_result_gen = Rcpp::wrap(estepSweeps(send_phi, rec_phi, y, trials, lin_dyad, block, node_pos, alpha, kappa, node_est, tol, max_sweeps));
+    return rcpp_result_gen;
+END_RCPP
+}
+// sandwichDyads
+Rcpp::List sandwichDyads(const arma::mat& send_phi, const arma::mat& rec_phi, const arma::vec& y, const arma::vec& trials, const arma::vec& lin_dyad, const arma::mat& z_t, const arma::mat& block, const arma::imat& par_pos, const arma::imat& node_pos, const Rcpp::List& alpha, const Rcpp::List& kappa, const Rcpp::List& node_est, const Rcpp::List& x_t);
+RcppExport SEXP _NetMix_sandwichDyads(SEXP send_phiSEXP, SEXP rec_phiSEXP, SEXP ySEXP, SEXP trialsSEXP, SEXP lin_dyadSEXP, SEXP z_tSEXP, SEXP blockSEXP, SEXP par_posSEXP, SEXP node_posSEXP, SEXP alphaSEXP, SEXP kappaSEXP, SEXP node_estSEXP, SEXP x_tSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const arma::mat& >::type send_phi(send_phiSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type rec_phi(rec_phiSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type trials(trialsSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type lin_dyad(lin_dyadSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type z_t(z_tSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type block(blockSEXP);
+    Rcpp::traits::input_parameter< const arma::imat& >::type par_pos(par_posSEXP);
+    Rcpp::traits::input_parameter< const arma::imat& >::type node_pos(node_posSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type kappa(kappaSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type node_est(node_estSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type x_t(x_tSEXP);
+    rcpp_result_gen = Rcpp::wrap(sandwichDyads(send_phi, rec_phi, y, trials, lin_dyad, z_t, block, par_pos, node_pos, alpha, kappa, node_est, x_t));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_NetMix_approxB", (DL_FUNC) &_NetMix_approxB, 4},
@@ -122,6 +165,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_NetMix_alphaLBound", (DL_FUNC) &_NetMix_alphaLBound, 8},
     {"_NetMix_alphaGrad", (DL_FUNC) &_NetMix_alphaGrad, 8},
     {"_NetMix_mmsbm_fit", (DL_FUNC) &_NetMix_mmsbm_fit, 21},
+    {"_NetMix_estepSweeps", (DL_FUNC) &_NetMix_estepSweeps, 12},
+    {"_NetMix_sandwichDyads", (DL_FUNC) &_NetMix_sandwichDyads, 13},
     {NULL, NULL, 0}
 };
 

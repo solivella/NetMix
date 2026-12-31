@@ -71,3 +71,11 @@ mmsbm_fit <- function(z_t, x_t, y, trials, time_id_dyad, time_id_node, nodes_per
     .Call(`_NetMix_mmsbm_fit`, z_t, x_t, y, trials, time_id_dyad, time_id_node, nodes_per_period, node_id_dyad, node_id_period, mu_b, var_b, mu_beta, var_beta, mu_gamma, var_gamma, pi_init, kappa_init_t, b_init_t, beta_init, gamma_init, control)
 }
 
+.estepSweeps <- function(send_phi, rec_phi, y, trials, lin_dyad, block, node_pos, alpha, kappa, node_est, tol, max_sweeps) {
+    .Call(`_NetMix_estepSweeps`, send_phi, rec_phi, y, trials, lin_dyad, block, node_pos, alpha, kappa, node_est, tol, max_sweeps)
+}
+
+.sandwichDyads <- function(send_phi, rec_phi, y, trials, lin_dyad, z_t, block, par_pos, node_pos, alpha, kappa, node_est, x_t) {
+    .Call(`_NetMix_sandwichDyads`, send_phi, rec_phi, y, trials, lin_dyad, z_t, block, par_pos, node_pos, alpha, kappa, node_est, x_t)
+}
+

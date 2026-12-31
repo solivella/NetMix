@@ -385,6 +385,19 @@ Standard errors
   so adds that standard errors of a fit that did not converge should not
   be used.
 
+- New argument type of vcov(). With type = "sandwich" or "profile" it
+  computes, for a model fitted with svi = FALSE, covariance matrices from
+  the equations that the estimates solve, in which the groups instantiated
+  in the dyads are not taken as known (see ?vcov.mmsbm); they are not
+  defined for stochastic fits. They are meant for fits with a small
+  conv_tol: vcov() gives a warning when the estimates are not close to
+  solving those equations, as in most fits with the default conv_tol in
+  the simulations described in its help, and when the matrix of type
+  "profile" is not positive definite. The default returns the stored
+  matrices, as before. Fitted objects have a new element control, which
+  holds what this needs: whether the fit was stochastic, the priors as
+  they were used and the positions of the nodes with fixed memberships.
+
 Methods and other functions
 
 - Forecasts: predict(forecast = TRUE), simulate() and gof() now take the
@@ -1076,12 +1089,13 @@ Known limitations
   started from other groups (5 to 7 percent at a density of 0.03, hardly
   any at 0.10).
 
-- Nodes whose memberships were fixed with fixed_mm are not recorded in
-  the fitted object: predict(), simulate(), covFX(), covMM() and
-  chooseK() compute their memberships as those of any other node, which
-  gives values close to the fixed ones but not equal to them (0.89 to
-  0.94 for five nodes fixed at 0.9 in an example). The same holds in
-  0.2.0.4.
+- predict(), simulate(), covFX(), covMM() and chooseK() do not use the
+  record of the nodes whose memberships were fixed with fixed_mm (in the
+  element control of the fitted object): they compute their memberships
+  as those of any other node, which gives values close to the fixed ones
+  but not equal to them (0.89 to 0.94 for five nodes fixed at 0.9 in an
+  example). Version 0.2.0.4, which kept no such record, computed them in
+  the same way.
 
 - plot(type = "blockmodel") of a model with several periods draws the
   union of the ties of all periods as the observed network, which can be
