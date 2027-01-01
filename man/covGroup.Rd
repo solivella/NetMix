@@ -9,7 +9,7 @@ covGroup(fm, cov, family = 1, groupassign = c("expected", "max"))
 \arguments{
 \item{fm}{An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.}
 
-\item{cov}{Character string identifying the monadic covariate, a variable in the monadic data used to estimate the model.}
+\item{cov}{Character string identifying the monadic covariate, named as in the \code{monadic.data} component of \code{fm}.}
 
 \item{family}{Integer. For bipartite networks, family of nodes the covariate and the latent groups belong to: 
 \code{1} for senders (the default), \code{2} for receivers.}
@@ -19,8 +19,7 @@ every node belongs to each group in proportion to its estimated mixed-membership
 every node belongs to the group it has the largest membership in.}
 }
 \value{
-A \code{ggplot} object. For numeric covariates, densities of the covariate in each latent group. Otherwise, 
-        bars with the proportion of the nodes in each level of the covariate that belong to each latent group.
+A \code{ggplot} object.
 }
 \description{
 The function plots the distribution of a monadic covariate among the nodes of each latent group: 

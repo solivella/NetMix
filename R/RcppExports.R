@@ -29,9 +29,9 @@ alphaGrad <- function(par, tot_nodes, c_t, x_t, s_mat, t_id, var_beta, mu_beta) 
 #' @title Fitter Function for dynamic MMSBM Model
 #'
 #' @description This is the interface to the C++ fitter for the dynamic mixed-membership
-#' stochastic blockmodel for network regression. Unipartite networks have a single family of nodes,
-#' which act both as senders and as receivers; bipartite networks have two (senders first, receivers second).
-#' Arguments described as "one per node family" are lists with one or two elements, accordingly.
+#' stochastic blockmodel for network regression. Unipartite networks have a single family of nodes;
+#' bipartite networks have two (senders first, receivers second). Arguments described as
+#' "one per node family" are lists with one or two elements, accordingly.
 #'
 #' @param z_t Numeric matrix; transpose of dyadic design matrix.
 #' @param x_t List of numeric matrices, one per node family; transposes of the monadic design matrices.
@@ -43,8 +43,7 @@ alphaGrad <- function(par, tot_nodes, c_t, x_t, s_mat, t_id, var_beta, mu_beta) 
 #' @param node_id_dyad Integer matrix; zero-based sender and receiver identifier per dyad. The first column indexes
 #'        nodes of the sender family, and the second column nodes of the receiver family.
 #' @param node_id_period List, one element per node family; each element is a list of integer vectors with the
-#'        zero-based identifiers of the nodes observed in each time period (every node of the period once; checked
-#'        before estimation starts).
+#'        zero-based identifiers of the nodes observed in each time period.
 #' @param mu_b Numeric matrix; matrix of prior means for elements in blockmodel matrix. Receiver blocks along rows.
 #' @param var_b Numeric matrix; matrix of prior variances for elements in blockmodel matrix. Receiver blocks along rows.
 #' @param mu_beta List of numeric arrays, one per node family; prior means of monadic coefficients (predictors by blocks by HMM states).

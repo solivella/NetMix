@@ -11,10 +11,9 @@ topmm(membership, n = 6, names = NULL, family = 1)
 with latent groups along rows and nodes (or node-time periods) along columns, such as the \code{MixedMembership} 
 component of a fitted model.}
 
-\item{n}{Integer; number of top members to return for each latent group.}
+\item{n}{Integer; number of top members to return for each latent group. Defaults to 6.}
 
-\item{names}{Optional vector of labels for the columns of the membership matrix. Defaults to its column names 
-(\code{node@time}, in a fitted model).}
+\item{names}{Optional vector of labels for the columns of the membership matrix. Defaults to its column names.}
 
 \item{family}{Integer; when \code{membership} is a bipartite model, the family of nodes to be listed: 1 (the default) 
 for senders, 2 for receivers.}

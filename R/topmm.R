@@ -6,9 +6,8 @@
 #' @param membership An object of class \code{mmsbm}, a result of a call to \code{mmsbm}; or a matrix of mixed-memberships
 #'                   with latent groups along rows and nodes (or node-time periods) along columns, such as the \code{MixedMembership} 
 #'                   component of a fitted model.
-#' @param n Integer; number of top members to return for each latent group. 
-#' @param names Optional vector of labels for the columns of the membership matrix. Defaults to its column names 
-#'              (\code{node@@time}, in a fitted model). 
+#' @param n Integer; number of top members to return for each latent group. Defaults to 6. 
+#' @param names Optional vector of labels for the columns of the membership matrix. Defaults to its column names. 
 #' @param family Integer; when \code{membership} is a bipartite model, the family of nodes to be listed: 1 (the default) 
 #'               for senders, 2 for receivers. 
 #'     

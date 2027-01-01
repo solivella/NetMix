@@ -7,9 +7,9 @@
 #' @param formula.dyad A \code{formula} object. See \code{\link{mmsbm}}.
 #' @param formula.monad An optional \code{formula} object or, for bipartite networks, list of two \code{formula}s. See \code{\link{mmsbm}}.
 #' @param bipartite Boolean. See \code{\link{mmsbm}}.
-#' @param k1 Vector of positive integer values. How many latent groups for Family 1 (or whole network, if \code{bipartite = FALSE}) should be considered in the search? 
-#'           A value of 1 is a model in which all nodes are in a single group. Defaults to  \code{c(2,3)}.
-#' @param k2 Vector of positive integer values. How many latent groups for Family 2 should be considered in the search? Only required if \code{bipartite = TRUE},
+#' @param k1 Vector of positive integers. Numbers of latent groups to consider for Family 1 (or for the whole network, 
+#'           if \code{bipartite = FALSE}). Defaults to \code{c(2,3)}.
+#' @param k2 Vector of positive integers. Numbers of latent groups to consider for Family 2. Required if \code{bipartite = TRUE},
 #'           in which case every combination of values in \code{k1} and \code{k2} is considered.
 #' @param senderID Character string. See \code{\link{mmsbm}}.
 #' @param receiverID Character string. See \code{\link{mmsbm}}.
@@ -18,21 +18,20 @@
 #' @param train.data.dyad Data frame. Dyadic data used to train the model. See \code{data.dyad} in \code{\link{mmsbm}}.
 #' @param test.data.dyad Data frame. Dyadic data used to test the fit of the model. Must include the observed edges,
 #'                       and the same identifiers and predictors as \code{train.data.dyad}.
-#' @param train.data.monad Data frame or, for bipartite networks, list of two data frames used to train the model. See \code{data.monad} in \code{\link{mmsbm}}.
-#' @param test.data.monad Optional data frame or, for bipartite networks, list of two data frames (or \code{NULL}s). If given, the mixed-memberships
-#'                        of the nodes in the test dyads are predicted from these monadic data; otherwise the test dyads must be formed by nodes
-#'                        (and time periods) in the training data, and their estimated mixed-memberships are used. See \code{new.data.monad}
-#'                        in \code{\link{predict.mmsbm}}.
+#' @param train.data.monad Optional data frame or, for bipartite networks, list of two data frames used to train the model. See \code{data.monad} in \code{\link{mmsbm}}.
+#' @param test.data.monad Optional data frame or, for bipartite networks, list of two data frames (or \code{NULL}s), used as 
+#'                        \code{new.data.monad} in \code{\link{predict.mmsbm}} to predict the mixed-memberships of the nodes in the 
+#'                        test dyads. If \code{NULL} (the default), the estimated mixed-memberships of the nodes in the training data are used,
+#'                        and test dyads of other nodes are left out of the AUC.
 #' @param n.hmmstates Integer value. See \code{\link{mmsbm}}.
 #' @param directed Boolean. See \code{\link{mmsbm}}.
-#' @param trialsID Optional character string. See \code{\link{mmsbm}}. If given, the AUC compares the successes and the
-#'                 failures in the trials of the test dyads.
-#' @param mmsbm.control A named list of optional algorithm control parameters. See \code{\link{mmsbm}}. Include a
-#'                      \code{seed} for reproducible results.
+#' @param trialsID Optional character string. See \code{\link{mmsbm}}.
+#' @param mmsbm.control A named list of optional algorithm control parameters, used for every candidate model; set \code{seed} 
+#'                      in it for reproducible results. See \code{\link{mmsbm}}.
 #'
 #' @return List with named components:
 #'     \describe{
-#'       \item{bestk}{Row of \code{k} with the best combination of numbers of groups: a data frame with one row and column 
+#'       \item{bestk}{Row of \code{k} with the largest AUC (no row if every AUC is \code{NA}): a data frame with column 
 #'                    \code{k1} (and \code{k2}, for bipartite networks).}
 #'       \item{k}{Data frame of all the numbers of groups (or, for bipartite networks, combinations of \code{k1} and \code{k2}) searched.}
 #'       \item{train_models}{List of \code{mmsbm} objects, one per row of \code{k}.}
@@ -40,16 +39,9 @@
 #'       \item{model_auc}{Vector of AUC values in the test set, one per row of \code{k}.}
 #'     }
 #'
-#' @details The AUC is the probability that a test dyad with an edge has a larger predicted probability than one 
-#'          without (ties counting one half); for binomial outcomes, successes and failures are compared in the same way. 
-#'          It is missing (\code{NA}) if the test dyads have only edges or only non-edges, or if no test dyad can be predicted. 
-#'          Each candidate model is estimated once, with the same \code{mmsbm.control} (and so from the same \code{seed}, 
-#'          if one is given); estimates, and with them the AUC, vary with the seed. \code{bestk} is the candidate with the largest AUC, 
-#'          however small its margin: look at \code{model_auc}, and prefer the smaller model when candidates are within about 0.01 of 
-#'          each other. In simulations with two groups in every family, the larger candidates often won by less than that in bipartite 
-#'          networks, where an extra group of senders was chosen in 15 of 20 data sets.
-#'          The variational lower bound of the fitted models (\code{LowerBound}) is not used: it is not comparable across 
-#'          numbers of groups (see \code{\link{mmsbm}}).
+#' @details When \code{trialsID} is given, the AUC compares the successes and the failures in the trials of the
+#'          test dyads. It is \code{NA} if the test dyads have only edges or only non-edges, or if no test dyad
+#'          can be predicted.
 #'          
 #' @author Kosuke Imai, Adeline Lo, Santiago Olivella, Tyler Pratt
 #'

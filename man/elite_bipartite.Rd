@@ -27,11 +27,7 @@ by 26 people who sat on two or more boards of economic policy-making groups. The
 Domhoff 2016, via the \code{migraph} package, subset to only include presidential candidates during the 2008 election.
 }
 \details{
-The network is two-mode (bipartite). Its senders are the 26 members of the business elite and its 
-receivers are the 6 presidential campaigns; an edge from an elite to a campaign is a donation. The data 
-frame has one row for each of the 156 pairs of an elite and a campaign, 44 of which are donations, 
-and no node-level or dyad-level predictors. To model it with \code{\link{mmsbm}}, use \code{bipartite = TRUE}, 
-\code{senderID = "Elite"} and \code{receiverID = "Campaign"}.
+The data frame has one row per pair of an elite and a campaign, and no predictors.
 }
 \examples{
 library(NetMix)
@@ -50,8 +46,7 @@ elite_mmsbm <- mmsbm(Donated ~ 1,
 ## Membership of the campaigns in each group of campaigns, in decreasing order
 head(elite_mmsbm, family = 2)
 
-## Without predictors of their memberships, all elites get practically the
-## same mixed-membership vector (see the Note in ?mmsbm)
+## Mixed-memberships of the first four elites
 round(elite_mmsbm$MixedMembership1[, 1:4], 2)
 }
 \keyword{datasets}

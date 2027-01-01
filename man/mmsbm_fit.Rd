@@ -47,8 +47,7 @@ mmsbm_fit(
 nodes of the sender family, and the second column nodes of the receiver family.}
 
 \item{node_id_period}{List, one element per node family; each element is a list of integer vectors with the
-zero-based identifiers of the nodes observed in each time period (every node of the period once; checked
-before estimation starts).}
+zero-based identifiers of the nodes observed in each time period.}
 
 \item{mu_b}{Numeric matrix; matrix of prior means for elements in blockmodel matrix. Receiver blocks along rows.}
 
@@ -81,9 +80,9 @@ Unclassed list with named components; see \code{Value} of \code{\link{mmsbm}}. N
 }
 \description{
 This is the interface to the C++ fitter for the dynamic mixed-membership
-stochastic blockmodel for network regression. Unipartite networks have a single family of nodes,
-which act both as senders and as receivers; bipartite networks have two (senders first, receivers second).
-Arguments described as "one per node family" are lists with one or two elements, accordingly.
+stochastic blockmodel for network regression. Unipartite networks have a single family of nodes;
+bipartite networks have two (senders first, receivers second). Arguments described as
+"one per node family" are lists with one or two elements, accordingly.
 }
 \section{Warning}{
 

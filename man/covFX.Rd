@@ -9,47 +9,41 @@ covFX(fm, cov, shift, max.val = FALSE, family = 1)
 \arguments{
 \item{fm}{An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.}
 
-\item{cov}{Character string identifying the monadic covariate to be shifted: a numeric predictor, named as in the 
-monadic data stored in the fitted model.}
+\item{cov}{Character string identifying the monadic covariate to be shifted: a numeric variable, named as in the 
+\code{monadic.data} component of \code{fm}.}
 
 \item{shift}{Numeric value specifying the desired increase or decrease in the monadic covariate.  The monadic predictor will be shifted by this value for all nodes and time periods.}
 
-\item{max.val}{An optional numeric value specifying the maximum possible value for the monadic covariate: shifted values 
-above it are set to it. Defaults to \code{FALSE}: no maximum.}
+\item{max.val}{An optional numeric value specifying the maximum possible value for the monadic covariate; shifted values 
+above it are set to it. Defaults to \code{FALSE} (no maximum).}
 
 \item{family}{Integer. For bipartite networks, family of nodes the covariate belongs to: \code{1} for senders (the default), 
 \code{2} for receivers.}
 }
 \value{
-List with seven named components. The names of the first five include the name of the covariate, written 
-    \code{<cov>} here (e.g. \code{"Overall Avg. Effect of Age"}):
+List with named components, where \code{<cov>} stands for the name of the covariate 
+    (e.g. \code{"Overall Avg. Effect of Age"}):
     \describe{
       \item{Overall Avg. Effect of <cov>}{Overall average effect of the covariate shift on the predicted probability of edge formation.}
       \item{Avg. Effect of <cov> by Time}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each time period.}
-      \item{Avg. Effect of <cov> by Node}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each node, over 
-                                 the dyads it takes part in. For bipartite networks, nodes are those of the chosen family, and the name of the 
+      \item{Avg. Effect of <cov> by Node}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each node. 
+                                 For bipartite networks, nodes are those of the chosen family, and the name of the 
                                  component ends in \code{" (Family 1)"} or \code{" (Family 2)"}.}
       \item{Avg. Effect of <cov> by Dyad}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each node dyad, 
                                  named \code{sender_receiver}.}
-      \item{Effect of <cov> by Dyad-Time}{Vector of estimated effects of the covariate shift on the predicted probability of edge formation for each node dyad-time unit, 
-                                 in the order of the dyads used in estimation.}
+      \item{Effect of <cov> by Dyad-Time}{Vector of estimated effects of the covariate shift on the predicted probability of edge formation for each node dyad-time unit.}
       \item{Node New Avg Predicted, Node Orig Avg Predicted}{Vectors of average predicted probabilities of edge formation 
-                                 for each node (of the chosen family, for bipartite networks), after and before the covariate shift, named after the nodes.}
+                                 for each node (of the chosen family, for bipartite networks), after and before the covariate shift.}
     }
 }
 \description{
 The function estimates the effect of a shift in monadic covariate values on the probability of edge formation in the network.
 }
 \details{
-The effect of the shift is the difference between two sets of predicted probabilities of edge formation, for the dyads used 
-         in estimation: those predicted from the shifted monadic data, and those predicted from the monadic data as they are. 
-         Both are obtained as \code{\link{predict.mmsbm}} does for new monadic data: the mixed-memberships of the nodes whose 
-         covariate is shifted are those implied by their monadic predictors alone (not their fitted values, which are also informed by 
-         the ties of each node, and which a shift in a covariate would leave almost unchanged). The two sets thus differ only 
-         because of the shift, and a shift of zero has no effect. In bipartite networks, the nodes of the other family keep their 
-         fitted mixed-memberships in both sets.
-         Note that \code{"Node Orig Avg Predicted"} holds averages of those predictions from the monadic predictors, which are 
-         not the in-sample predictions returned by \code{predict(fm, type = "response")}.
+The effect is the difference between the probabilities of edge formation predicted, for the dyads used
+         in estimation, from the shifted monadic data and from the monadic data as observed, both computed as
+         \code{\link{predict.mmsbm}} does for new monadic data. In bipartite networks, the nodes of the other family keep
+         their estimated mixed-memberships.
 }
 \examples{
 library(NetMix)

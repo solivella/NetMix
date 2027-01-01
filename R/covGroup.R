@@ -5,15 +5,14 @@
 #' any other covariate.
 #'
 #' @param fm An object of class \code{mmsbm}, a result of a call to \code{mmsbm}. 
-#' @param cov Character string identifying the monadic covariate, a variable in the monadic data used to estimate the model.  
+#' @param cov Character string identifying the monadic covariate, named as in the \code{monadic.data} component of \code{fm}.  
 #' @param family Integer. For bipartite networks, family of nodes the covariate and the latent groups belong to: 
 #'               \code{1} for senders (the default), \code{2} for receivers.  
 #' @param groupassign Character string. How are nodes assigned to latent groups? With \code{"expected"} (the default),
 #'                    every node belongs to each group in proportion to its estimated mixed-membership; with \code{"max"}, 
 #'                    every node belongs to the group it has the largest membership in.
 #'                    
-#' @return A \code{ggplot} object. For numeric covariates, densities of the covariate in each latent group. Otherwise, 
-#'         bars with the proportion of the nodes in each level of the covariate that belong to each latent group. 
+#' @return A \code{ggplot} object.
 #'         
 #' @details Requires package \code{ggplot2}.
 #' 

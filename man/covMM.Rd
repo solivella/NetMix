@@ -11,11 +11,10 @@ covMM(object, cov, data.monad = NULL, family = 1, values = NULL, ...)
 
 \item{cov}{Character string identifying the monadic covariate, a variable in \code{data.monad}.}
 
-\item{data.monad}{Optional \code{data.frame} with the monadic predictors of the nodes to average over 
-(and, for models of several time periods, their time identifier; the node identifier is not needed); 
-see \code{new.data.monad} in \code{\link{predict.mmsbm}}. 
-For bipartite networks, the data frame of the nodes of \code{family}; a list with one data frame (or 
-\code{NULL}) per family, as \code{predict.mmsbm} takes, is also accepted, and its element for \code{family} is used.
+\item{data.monad}{Optional \code{data.frame} with the monadic predictors (and, for models with several time periods, 
+the time identifier) of the nodes to average over; see \code{new.data.monad} in \code{\link{predict.mmsbm}}. 
+For bipartite networks, the data frame of the nodes of \code{family}, or a list with one data frame 
+(or \code{NULL}) per family.
 Defaults to the monadic data used to estimate the model.}
 
 \item{family}{Integer. For bipartite networks, family of nodes the covariate belongs to: \code{1} for senders 
@@ -28,7 +27,7 @@ values over the range of a numeric covariate, and to all observed values of any 
 }
 \value{
 A \code{ggplot} object, with values of the covariate along the x-axis, and the average predicted 
-        mixed-membership in each latent group along the (stacked) y-axis. The plotted values are in its \code{data} element.
+        mixed-membership in each latent group along the (stacked) y-axis.
 }
 \description{
 The function sets a monadic covariate to each of a set of values for all nodes, predicts 
@@ -36,9 +35,8 @@ their mixed-memberships from the monadic predictors, and plots the average membe
 in each latent group against the values of the covariate.
 }
 \details{
-Mixed-memberships are predicted as \code{\link{predict.mmsbm}} does for new monadic data: from the monadic 
-         predictors alone. In models with several hidden Markov states, each node-period uses the estimated state probabilities 
-         of its time period. Requires package \code{ggplot2}.
+In models with several hidden Markov states, each node-period uses the estimated state
+         probabilities of its time period. Requires package \code{ggplot2}.
 }
 \examples{
 library(NetMix)

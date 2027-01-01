@@ -2,13 +2,12 @@
 #'
 #' The function computes, for a given monadic predictor name, the pair-wise
 #' differences in coefficients associated with that predictor across blocks,
-#' along with their approximate standard errors.
+#' along with their standard errors.
 #'
 #' @param model An object of class \code{mmsbm}, a result of a call to \code{mmsbm}
 #'              with \code{hessian = TRUE}.
-#' @param .var Character string with exact name of predictor. Must match
-#'             one of the monadic predictor names reported by the \code{summary()}
-#'             function (i.e. a row name of the matrix of monadic coefficients).
+#' @param .var Character string. Name of a monadic predictor, as in the row names of the array of
+#'             monadic coefficients returned by \code{\link{coef.mmsbm}}.
 #' @param family For bipartite networks: equal to \code{1} for family 1 (senders),
 #'               or equal to \code{2} for family 2 (receivers). Defaults to \code{1}.
 #' @param hmm.state For dynamic models: integer value indicating the HMM state
@@ -18,10 +17,8 @@
 #'         for the difference between the coefficients of the predictor in the two groups, its standard error, the
 #'         corresponding z statistic, and its two-sided p-value.
 #'
-#' @note Standard errors are computed from the variance-covariance matrix of the monadic coefficients, and share its 
-#'       limitations: see the Note in \code{\link{mmsbm}}. When \code{\link{mmsbm}} could not compute that matrix for the 
-#'       family of nodes (it is filled with \code{NA}, and a warning said so when the model was estimated), the function 
-#'       stops with an error.
+#' @details Standard errors are computed from the variance-covariance matrix of the monadic coefficients stored in
+#'          the fitted model.
 #'       
 #' @author Santiago Olivella, Adeline Lo, Tyler Pratt, Kosuke Imai
 #'
@@ -30,9 +27,7 @@
 #' ## Load datasets
 #' data("lazega_dyadic")
 #' data("lazega_monadic")
-#' ## Estimate model with 2 groups. se_sim, the number of draws behind
-#' ## the standard errors of the blockmodel and of dyadic coefficients,
-#' ## which coef_delta() does not use, is kept small to save time
+#' ## Estimate model with 2 groups (se_sim is kept small to save time)
 #' lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
 #'                       ~  Age,
 #'                       senderID = "Lawyer1",

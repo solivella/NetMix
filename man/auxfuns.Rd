@@ -77,21 +77,20 @@ alphaGrad(par, tot_nodes, c_t, x_t, s_mat, t_id, var_beta, mu_beta)
 )
 }
 \arguments{
-\item{y, d_id, pi_mat, directed}{Internal arguments for blockmodel approximation: edge values, matrix with the (zero-based) positions 
-of the sender and the receiver of each dyad among the columns of \code{pi_mat}, matrix of mixed-memberships 
-(groups along rows, nodes along columns), and whether the network is directed.}
+\item{y, d_id, pi_mat, directed}{Internal arguments for blockmodel approximation: edge values, two-column matrix with the 
+zero-based columns of \code{pi_mat} that hold the sender and the receiver of each dyad, 
+matrix of mixed-memberships (groups along rows, nodes along columns), and whether the 
+network is directed.}
 
 \item{par}{Vector of parameter values.}
 
-\item{tot_nodes}{Integer vector; number of times each node takes part in a dyad (as sender or as receiver).}
+\item{tot_nodes}{Integer vector; number of times each node takes part in a dyad.}
 
-\item{c_t}{Numeric matrix; number of times each node instantiates each group (groups along rows, nodes along columns). Expected numbers, 
-which need not be whole, are used as they are.}
+\item{c_t}{Numeric matrix; (expected) number of times each node instantiates each group. Groups along rows, nodes along columns.}
 
 \item{x_t}{Numeric matrix; transposed monadic design matrices.}
 
-\item{s_mat}{Numeric matrix; weight of each HMM state (rows) in each time period (columns): indicators of the state of every period, or 
-probabilities of the states.}
+\item{s_mat}{Numeric matrix; weight of each HMM state (rows) in each time period (columns).}
 
 \item{t_id}{Integer vector; for each node, what time-period is it observed in? zero-indexed.}
 
@@ -103,7 +102,7 @@ probabilities of the states.}
 
 \item{orig}{Object to be transformed.}
 
-\item{default}{Numeric value. Default of the prior parameter to be transformed, given to the predictors that \code{orig} has no value for.}
+\item{default}{Numeric value. Prior parameter given to the predictors that \code{orig} has no value for.}
 
 \item{is_array}{Boolean. Is the object to be transformed an array?}
 
@@ -113,10 +112,10 @@ probabilities of the states.}
 
 \item{nstate}{Number of hidden Markov states in model, defaults to \code{NULL}.}
 
-\item{what}{Character string; how the parameters or the control at hand are called in messages.}
+\item{what}{Character string; name of the parameters or of the control used in messages.}
 
-\item{default_missing}{Numeric value. Default of the prior parameter for the indicators of missing values (predictors whose names
-end in \code{_missing}) that \code{orig} does not name. Defaults to \code{default}.}
+\item{default_missing}{Numeric value. As \code{default}, for the indicators of missing values (predictors whose names
+end in \code{_missing}). Defaults to \code{default}.}
 
 \item{colPalette}{A function produced by \code{colorRamp}.}
 
@@ -124,12 +123,12 @@ end in \code{_missing}) that \code{orig} does not name. Defaults to \code{defaul
 
 \item{mat}{Numeric matrix.}
 
-\item{X}{Numeric matrix; design matrix of monadic predictors.}
+\item{X}{Numeric matrix; design matrix of monadic predictors (its transpose, in \code{.vcovBeta}).}
 
 \item{beta}{Numeric array; array of coefficients associated with monadic predictors. 
 It is of dimensions Nr. Predictors by Nr. of Blocks by Nr. of HMM states.}
 
-\item{C_mat}{Numeric matrix; matrix of posterior counts of block instantiations per node (zeros for nodes without them).}
+\item{C_mat}{Numeric matrix; matrix of posterior counts of block instantiations per node.}
 
 \item{beta_coef, n.blk, n.hmm, n.nodes, mu.beta, var.beta, est_kappa, t_id_n}{Additional internal arguments for covariance estimation.}
 
@@ -139,20 +138,19 @@ It is of dimensions Nr. Predictors by Nr. of Blocks by Nr. of HMM states.}
 
 \item{soc_mats, dyads, edges, nodes_pp, dyads_pp, n.blocks, periods, ctrl}{Internal arguments for MM computation.}
 
-\item{bipartite}{Boolean. Does the network have two families of nodes (senders and receivers)?}
+\item{bipartite}{Boolean. Is the network bipartite?}
 
-\item{fit_period}{Function of a period index (periods in increasing order of time) and a seed that fits a static model 
-to that period; used to initialize mixed-memberships of bipartite networks observed over several periods.}
+\item{fit_period}{Function of a period index and a seed that fits a static model to that period; used to initialize 
+bipartite models with several time periods.}
 }
 \value{
 See individual return section for each function:
 \describe{
-      \item{approxB}{Matrix of the proportion of ties between every pair of groups implied by the mixed-memberships in \code{pi_mat}, 
+      \item{approxB}{Matrix of the proportion of ties between every pair of groups implied by \code{pi_mat}, 
                      with the groups of receivers along rows and those of senders along columns.}
-      \item{getZ}{Integer matrix with the dimensions of \code{pi_mat}: in every column, a one in the row of the group sampled 
+      \item{getZ}{Integer matrix with the dimensions of \code{pi_mat}; each column has a one in the row of the group sampled 
                   with the probabilities in that column of \code{pi_mat}, and zeros elsewhere.}
-      \item{alphaLBound}{Value of the negative of the part of the lower bound that depends on the monadic coefficients \code{par} 
-                         of one family of nodes, their prior included.}
+      \item{alphaLBound}{Negative of the part of the lower bound that depends on the monadic coefficients \code{par}, their prior included.}
       \item{alphaGrad}{One-column matrix with the gradient of \code{alphaLBound} with respect to \code{par}.}
       \item{.cbind.fill}{Matrix of \code{cbind}'ed elements in \code{...}, with missing values in each vector filled with \code{NA}.}
       \item{.scaleVars}{Design matrix of the model frame \code{x}, with its predictors centered, and those with more than two 
@@ -161,17 +159,15 @@ See individual return section for each function:
       \item{.transf_muvar}{Vector (or array, if \code{is_array}) of prior means or variances, with an element for every 
                            predictor in \code{des.mat} (and every group and hidden Markov state).}
       \item{.bar.legend}{Called for its side effect: adds a color legend to the current plot.}
-      \item{.transf}{Matrix with transformed mixed-membership vectors along its rows, s.t. no element is equal to 0.0 or 1.0.}
+      \item{.transf}{Matrix \code{mat} (mixed-membership vectors along rows), with its elements shrunk towards \code{1/ncol(mat)}.}
       \item{.compute.alpha}{List of predicted alpha matrices, one element per HMM state.}
-      \item{.e.pi}{Matrix of predicted mixed-membership vectors along its rows, with expectation computed over marginal 
-                    distribution over HMM states for each time period.}
-      \item{.initPi}{List of matrices of initial mixed-membership vectors (blocks along rows, a column named \code{node@time} per node 
+      \item{.e.pi}{Matrix of predicted mixed-memberships (groups along rows, nodes along columns): \code{alpha_list} plus 
+                   the counts in \code{C_mat}, weighted across HMM states by \code{kappa}, with columns scaled to sum to one.}
+      \item{.initPi}{List of matrices of initial mixed-memberships (blocks along rows, a column named \code{node@time} per node 
                      and time period), one per family of nodes.}
-      \item{.vcovBeta}{Approximate variance-covariance matrix of the monadic coefficients of one family of nodes: those in \code{beta_coef},
-                       which must be the coefficients of the design matrix \code{X} that the priors refer to. It is the inverse of the 
-                       Hessian of \code{alphaLBound} at \code{beta_coef}, given the expected counts in \code{C_mat} and the state 
-                       probabilities in \code{est_kappa}; a matrix of \code{NA}, with a warning, when that Hessian is not positive 
-                       definite.}
+      \item{.vcovBeta}{Variance-covariance matrix of the monadic coefficients \code{beta_coef}: the inverse of the Hessian of 
+                       \code{alphaLBound} at \code{beta_coef}, or a matrix of \code{NA}, with a warning, when that Hessian 
+                       is not positive definite.}
     }
 }
 \description{
@@ -179,9 +175,8 @@ These are various utilities and generic methods used by
 the main package function.
 }
 \details{
-These functions are meant for internal use only. In all of them, a network has one family of nodes 
-(unipartite networks) or two (bipartite networks: senders, then receivers), and node-level arguments refer to 
-the nodes of one family.
+These functions are meant for internal use only. Node-level arguments refer to the nodes of one family: 
+all nodes of a unipartite network, or the senders or the receivers of a bipartite one.
 }
 \examples{
 library(NetMix)
