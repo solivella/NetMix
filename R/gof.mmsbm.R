@@ -22,30 +22,15 @@
 #' is computed separately for pairs of nodes of each family; and "Incoming K-stars" is replaced by the distribution over stars centered on 
 #' nodes of each family. "Indegree", "Outdegree", "3-Motifs" and "Edge Shared Partners" are not defined for these networks. 
 #' 
-#' Every distribution is reported over the values (degrees, distances, numbers of partners) found in the observed or in the simulated 
-#' networks, each at its own value along the horizontal axis (a degree of zero at zero); a value found only in the simulated networks 
-#' has an observed frequency of zero, and one found only in the observed network, a simulated frequency of zero.
-#' 
-#' For bipartite networks, and for networks whose nodes are identified by character strings, structural features are computed on the nodes 
-#' that have at least one connection in the corresponding (observed or simulated) network. In unipartite networks whose nodes are identified 
-#' by numbers, the nodes of each time period are taken in the order of their identifiers, and those without a connection are also 
-#' counted, up to the last node that has one; the identifiers themselves need not be consecutive, or whole numbers. The function is only available for models of 
-#' binary edges.  
-#' 
-#' Dyads for which \code{\link{simulate.mmsbm}} returns no tie (see its Value), and dyads of \code{new.data.dyad} 
-#' whose observed tie is missing, are left out of the observed and of the simulated networks, with a warning.
+#' The function is only available for models of binary edges.
 #'  
 #'  
 #' @param x An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.
 #' @param gof_stat Character vector. Accepts any subset from "Geodesics","Degree", "Indegree", "Outdegree", "3-Motifs",
-#'                 "Dyad Shared Partners", "Edge Shared Partners", and "Incoming K-stars", or "all". Defaults to 
-#'                 \code{c("Geodesics", "Degree")}. For directed unipartite networks, "Degree" is reported as "Indegree" 
-#'                 and "Outdegree"; "Indegree", "Outdegree", "3-Motifs" and "Incoming K-stars" are not defined for undirected 
-#'                 networks, and requesting them is an error. "all" stands for the features that are defined for the network: 
-#'                 all of them in directed unipartite networks; "Geodesics", "Degree", "Dyad Shared Partners" and 
-#'                 "Edge Shared Partners" in undirected unipartite networks; and "Geodesics", "Degree", "Dyad Shared Partners" 
-#'                 and "Incoming K-stars" in bipartite networks, as described in the details. 
-#'                 See details.
+#'                 "Dyad Shared Partners", "Edge Shared Partners", and "Incoming K-stars", or "all" (every feature defined 
+#'                 for the network). Defaults to \code{c("Geodesics", "Degree")}. For directed unipartite networks, "Degree" 
+#'                 is reported as "Indegree" and "Outdegree"; "Indegree", "Outdegree", "3-Motifs" and "Incoming K-stars" are 
+#'                 not defined for undirected unipartite networks. See details.
 #' @param level Double. Level of credible interval for posterior predictive distribution around structural quantities of interest. 
 #'              Defaults to 0.95.
 #' @param samples Integer. Number of sampled networks from model's posterior predictive using \code{\link{simulate.mmsbm}}. 
@@ -54,14 +39,12 @@
 #'                      observed edges, under the name of the response in the dyadic formula of the model.
 #' @param new.data.monad See \code{\link{simulate.mmsbm}}. Enables out-of-sample checking.
 #' @param seed See \code{\link{simulate.mmsbm}}.
-#' @param ... \code{new.data.monad1} and \code{new.data.monad2}, the names under which earlier development versions took the 
-#'     new monadic data of senders and of receivers, are accepted in place of \code{new.data.monad}. Other arguments are ignored, 
-#'     with a warning for named ones.
+#' @param ... \code{new.data.monad1} and \code{new.data.monad2} (senders, receivers) are accepted in place of
+#'     \code{new.data.monad}; other arguments are ignored.
 #'
 #' @return A \code{ggplot} object, with a panel per structural feature: the observed distribution (red line) over the 
 #'         intervals, of level \code{level}, of the distributions in the simulated networks (gray bars). In models of several 
 #'         time periods, each period is a network of its own, and the observed distribution is the median over periods. 
-#'         The plotted values are in its \code{data} element.
 #'    
 #' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
 #' @examples 

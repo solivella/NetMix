@@ -9,8 +9,7 @@
 \arguments{
 \item{x}{An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.}
 
-\item{n}{Numeric or integer; specifies how many units will be identified for each group. Defaults to 6. If the model has 
-fewer units, the remaining elements are \code{NA}.}
+\item{n}{Numeric or integer; specifies how many units will be identified for each group. Defaults to 6.}
 
 \item{t}{Optional vector of time periods to be used for assessing latent group membership. Defaults to all time periods.}
 

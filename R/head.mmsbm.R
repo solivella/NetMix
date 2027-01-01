@@ -3,8 +3,7 @@
 #' The function lists the nodes (optionally, node-time periods) that most frequently instantiate membership in each latent group.
 #'
 #' @param x An object of class \code{mmsbm}, a result of a call to \code{mmsbm}. 
-#' @param n Numeric or integer; specifies how many units will be identified for each group. Defaults to 6. If the model has 
-#'          fewer units, the remaining elements are \code{NA}.
+#' @param n Numeric or integer; specifies how many units will be identified for each group. Defaults to 6.
 #' @param t Optional vector of time periods to be used for assessing latent group membership. Defaults to all time periods.
 #' @param node Logical; indicates whether latent group memberships should be averaged at the node level.  If FALSE, the function returns the node-time period units with highest estimated membership in each latent group.
 #' @param t.correct Logical; indicates whether latent group memberships should be corrected for temporal trends.  If TRUE, the average membership 

@@ -28,44 +28,26 @@ as \code{trialsID} to \code{mmsbm}).}
 \item{new.data.monad}{An optional \code{data.frame} object. See \code{new.data.dyad}. For bipartite
 networks, a list with one \code{data.frame} (or \code{NULL}) per family of nodes, senders first. 
 Every node in the dyadic data must be in the monadic data (those used to estimate the model 
-or, for nodes with new monadic data, these).}
+or, if given, these).}
 
-\item{...}{\code{new.data.monad1} and \code{new.data.monad2}, the names under which earlier development versions took the 
-new monadic data of senders and of receivers, are accepted in place of \code{new.data.monad}. Other arguments are ignored, 
-with a warning for named ones.}
+\item{...}{\code{new.data.monad1} and \code{new.data.monad2} (senders, receivers) are accepted in place of
+\code{new.data.monad}; other arguments are ignored.}
 }
 \value{
 List of length \code{nsim} of simulated networks. 
         If \code{new.data.dyad = NULL}, each element is a vector of length \code{nrow(object$dyadic.data)}. 
         Else, vector of length \code{nrow(new.data.dyad)}. Elements are zero or one or, for models with a 
-        binomial outcome (\code{trialsID}), a number of successes out of the trials of each dyad. 
-        They are \code{NA} for dyads of \code{new.data.dyad} that lack a value of a dyadic predictor (or their number 
-        of trials), and for the dyads of a node that lacks a value of a monadic predictor in \code{new.data.monad}, 
-        whose mixed-membership cannot be computed. A missing value of a predictor has this effect unless the model 
-        has an indicator of missing values for that predictor; it has none when it was estimated with 
-        \code{missing = "listwise deletion"}, or when the predictor had no missing values in the data it was 
-        estimated on. \code{\link{predict.mmsbm}} returns \code{NA} for the same dyads. 
+        binomial outcome, a number of successes out of the trials of each dyad. They are \code{NA} for dyads 
+        with a missing number of trials or a missing value of a predictor in the new data, unless the model has an 
+        indicator of missing values for that predictor. 
         If \code{seed} is not NULL, return object includes its value as attribute "seed".
 }
 \description{
 The function generates sample networks from the posterior predictive of the model represented by a fitted \code{mmsbm} object.
 }
 \details{
-Each simulated network is obtained by sampling, in turn, a hidden Markov state for every time period,
-         a mixed-membership vector for every node (from its posterior distribution given the sampled state or, for 
-         nodes in \code{new.data.monad}, from the distribution implied by their monadic predictors), the 
-         groups that the sender and the receiver of every dyad instantiate, and the edges themselves. This holds for
-         nodes of both families in bipartite networks. 
-         
-         Time periods in the data that are not among those used to estimate the model are taken to come after the last of them, 
-         and their hidden Markov states are drawn by running the chain forward: the first such period is one step of the 
-         chain after the last period of the model, the second two steps after it, and so on. They are taken in increasing order (in the 
-         order in which they appear if they are character strings or factors that are not ordered), over the data of both 
-         families of nodes in bipartite networks; as in estimation, gaps between the labels of periods are ignored. 
-         This is the rule \code{\link{predict.mmsbm}} follows with \code{forecast = TRUE}, which treats every period in its 
-         new data as coming after the model's last one. Numeric periods or dates that are not in the model and precede its last 
-         period are an error. Periods labelled by character strings or factors cannot be checked in this way: every label 
-         that is not in the model is taken as a later period, and a message lists the periods so treated.
+Time periods in the new data that are not among those used to estimate the model are taken to come
+         after the last of them, and their hidden Markov states are drawn by running the chain forward.
 }
 \examples{
 library(NetMix)

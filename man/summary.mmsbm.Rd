@@ -34,15 +34,7 @@ List with named components, which is printed and returned invisibly:
     \code{Monadic Coefficients 1} and \code{Monadic Coefficients 2}.
 }
 \description{
-The function summarizes the output of a dynMMSBM model object: its size, the estimated blockmodel and 
-regression coefficients (with standard errors, if available), and the average memberships in latent groups 
-and hidden Markov states.
-}
-\note{
-The standard errors are approximate, and intervals built from them cover the true values less often than their 
-      nominal level; see the Notes in \code{\link{mmsbm}} and \code{\link{vcov.mmsbm}}. Standard errors of the monadic 
-      coefficients of a family of nodes are reported as \code{NA} when \code{\link{mmsbm}} could not compute them, which it 
-      says in a warning when the model is estimated.
+The function summarizes the output of a dynMMSBM model object.
 }
 \examples{
 library(NetMix)

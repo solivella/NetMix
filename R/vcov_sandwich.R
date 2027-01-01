@@ -381,7 +381,7 @@
 ## which vcov() says nothing. A judgement: in fits of small simulated networks, nearly all
 ## fits with conv_tol = 1e-5 (the tolerance of the simulations in which the standard errors
 ## were studied) had a smaller step, and nearly all fits with the default conv_tol a larger
-## one (see the Details of ?vcov.mmsbm).
+## one.
 .newton_step_max <- 0.05
 
 ## Is the symmetric matrix `vc` not positive definite (or not finite)?

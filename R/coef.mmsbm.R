@@ -1,7 +1,6 @@
 #' Extract Regression Coefficients for a Fitted \code{mmsbm} Object
 #'
-#' The function returns the estimated coefficients of the monadic predictors (which describe the mixed-memberships of nodes) 
-#' and of the dyadic predictors (which describe edges) of a fitted \code{mmsbm} object. 
+#' The function returns the estimated coefficients of the monadic and of the dyadic predictors of a fitted \code{mmsbm} object. 
 #'
 #' @param object An object of class \code{mmsbm}, a result of a call to \code{mmsbm}
 #' @param param Character string, which set of coefficients should be extracted? One
@@ -9,12 +8,9 @@
 #'              the monadic coefficients of the two families of nodes are called \code{"MonadCoef1"} (senders)
 #'              and \code{"MonadCoef2"} (receivers) instead of \code{"MonadCoef"}.
 #' @param ... Currently ignored
-#' @return For \code{param="DyadCoef"}, a named numeric vector (of length zero if the model has no dyadic predictors). 
-#'         For \code{param="MonadCoef"} (or \code{"MonadCoef1"}, \code{"MonadCoef2"}), an array with predictors along rows,
-#'         latent groups along columns and HMM states along the third dimension. For \code{param="All"}, 
-#'         named list of individual return components: \code{MonadCoef} and \code{DyadCoef} or, for bipartite models, 
-#'         \code{MonadCoef1}, \code{MonadCoef2} and \code{DyadCoef}. Coefficients are on the scale of the predictors as given 
-#'         in the data. The blockmodel is not included; it is the \code{BlockModel} component of the fitted object.   
+#' @return For \code{param="DyadCoef"}, a named numeric vector (of length zero if the model has no dyadic predictors). For \code{param="MonadCoef"} (or \code{"MonadCoef1"}, 
+#'         \code{"MonadCoef2"}), an array with predictors along rows, latent groups along columns and HMM states along 
+#'         the third dimension. For \code{param="All"}, named list of individual return components.
 #'
 #' @method coef mmsbm
 #' 
