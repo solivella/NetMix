@@ -27,7 +27,7 @@ data(lazega_monadic)
 }
 \description{
 A dataset containing vertex-level predictors in the network
-of sought-after advice among lawyers in a New England law firm. More 
+of friendships among lawyers in a New England law firm. More 
 details are available in Lazega (2001).
 }
 \keyword{datasets}

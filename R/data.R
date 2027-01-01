@@ -19,7 +19,7 @@
 #' Monadic predictors in the Lazega friendship network (Lazega 2001)
 #'
 #' A dataset containing vertex-level predictors in the network
-#' of sought-after advice among lawyers in a New England law firm. More 
+#' of friendships among lawyers in a New England law firm. More 
 #' details are available in Lazega (2001).
 #'
 #' @format A data frame with 71 rows and 7 variables:
