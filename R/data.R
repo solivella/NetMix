@@ -1,4 +1,4 @@
-#' Dyadic predictors in the Lazega friendship network (Lazega 2001).
+#' Dyadic predictors in the Lazega friendship network (Lazega 2001)
 #'
 #' A dataset containing edges and dyad-level predictors in the network
 #' of friendships among lawyers in a New England law firm. More 
@@ -16,10 +16,10 @@
 #' @references Emmanuel Lazega, \emph{The Collegial Phenomenon: The Social Mechanisms of Cooperation Among Peers in a Corporate Law Partnership}, Oxford University Press (2001).
 "lazega_dyadic"
 
-#' Monadic predictors in the Lazega friendship network (Lazega 2001).
+#' Monadic predictors in the Lazega friendship network (Lazega 2001)
 #'
 #' A dataset containing vertex-level predictors in the network
-#' of sought-after advise among lawyers in a New England law firm. More 
+#' of friendships among lawyers in a New England law firm. More 
 #' details are available in Lazega (2001).
 #'
 #' @format A data frame with 71 rows and 7 variables:
@@ -38,3 +38,41 @@
 #' @source \url{https://github.com/Z-co/networkdata/blob/master/networkdata/data/lazega.rda}
 "lazega_monadic"
 
+#' Bipartite network of U.S. business elites and their presidential campaign donations
+#' 
+#' A dataset containing edges of a network formed by U.S. presidential campaign donations made 
+#' by 26 people who sat on two or more boards of economic policy-making groups. The data come from 
+#' Domhoff 2016, via the \code{migraph} package, subset to only include presidential candidates during the 2008 election. 
+#' 
+#' The data frame has one row per pair of an elite and a campaign, and no predictors.
+#' 
+#' @format A data frame with 156 rows and 3 variables:
+#' \describe{
+#'   \item{Donated}{value of edge in network: 1 if the elite donated to the campaign, 0 otherwise; numeric}
+#'   \item{Campaign}{name of presidential campaign (Clinton, Dodd, Giuliani, McCain, Obama or Romney), 
+#'         the receiver of the edge; character}
+#'   \item{Elite}{name of business elite, the sender of the edge; character}
+#' }
+#' @usage data(elite_bipartite)
+#' @source William Domhoff, 2016 \emph{"Who Rules America? Power Elite Database."}.
+#' @source \url{https://CRAN.R-project.org/package=migraph}
+#' @examples
+#' library(NetMix)
+#' data("elite_bipartite")
+#' ## Estimate a bipartite model with 2 groups of elites (senders)
+#' ## and 2 groups of campaigns (receivers)
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      data.dyad = elite_bipartite,
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#' 
+#' ## Membership of the campaigns in each group of campaigns, in decreasing order
+#' head(elite_mmsbm, family = 2)
+#' 
+#' ## Mixed-memberships of the first four elites
+#' round(elite_mmsbm$MixedMembership1[, 1:4], 2)
+"elite_bipartite"

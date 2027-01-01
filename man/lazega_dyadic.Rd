@@ -3,7 +3,7 @@
 \docType{data}
 \name{lazega_dyadic}
 \alias{lazega_dyadic}
-\title{Dyadic predictors in the Lazega friendship network (Lazega 2001).}
+\title{Dyadic predictors in the Lazega friendship network (Lazega 2001)}
 \format{
 A data frame with 5041 rows and 4 variables:
 \describe{

@@ -1,19 +1,16 @@
 useDynLib(NetMix, .registration = TRUE)
 exportPattern("^[[:alpha:]]+")
 importFrom("clue", "solve_LSAP")
-importFrom("graphics", "abline", "axis", "box", "hist", "image", "layout", 
-           "legend", "lines", "par", "plot", "points", "polygon",
-             "rasterImage", "title", "mtext", "text")
-importFrom("grDevices", "as.raster", "colorRamp", "rgb")
-importFrom("MASS", "ginv")
+importFrom("graphics", "abline", "axis", "box", "hist", "image", 
+           "legend", "par", "plot", "points", "mtext", "text")
+importFrom("grDevices", "colorRamp", "rgb")
 importFrom("Matrix", "forceSymmetric")
-importFrom("methods", "as", "formalArgs")
 importFrom("Rcpp", "evalCpp")
-importFrom("stats", "as.formula", "coef", "complete.cases", "density",
+importFrom("stats", "as.formula", "coef", "complete.cases",
              "fitted", "kmeans", "lm.fit", "median", "model.frame",
              "model.matrix", "model.response", "na.omit", "optimHess", "plogis",
-             "predict", "dlogis", "qlogis", "quantile", "rbinom", "rgamma",
-             "rmultinom", "rnorm", "sd", "simulate", "terms", "update", "update.formula")
+             "predict", "qlogis", "quantile", "rbinom", "rgamma",
+             "rmultinom", "rnorm", "sd", "simulate", "terms", "update")
 importFrom("utils", "getS3method","head")
 importClassesFrom(Matrix)
 S3method(coef, mmsbm)

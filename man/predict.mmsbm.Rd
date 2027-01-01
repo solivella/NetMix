@@ -10,29 +10,51 @@
   new.data.monad = NULL,
   forecast = FALSE,
   type = c("link", "response", "mm"),
+  samples = 1,
   ...
 )
 }
 \arguments{
 \item{object}{Object of class \code{mmsbm}.}
 
-\item{new.data.dyad}{An optional \code{data.frame} object.}
+\item{new.data.dyad}{An optional \code{data.frame} object with dyadic predictors, and sender, receiver
+(and, for models with more than one time period, time) identifiers named as in the data used
+to estimate the model. Defaults to those data.}
 
-\item{new.data.monad}{An optional \code{data.frame} object.}
+\item{new.data.monad}{An optional \code{data.frame} object with monadic predictors, and node (and time) identifiers; 
+the node identifier can be left out when \code{type = "mm"}. 
+For bipartite networks, a list with one \code{data.frame} (or \code{NULL}, to keep the nodes used to estimate 
+the model) per family of nodes, senders first. 
+Mixed-memberships of nodes with new monadic data are predicted from the monadic predictors alone.}
 
-\item{forecast}{Boolean. Should prediction forcast one step into the future? Defaults to FALSE.}
+\item{forecast}{Boolean. Should prediction forecast into the future? Defaults to FALSE. If \code{TRUE},
+the time periods in the monadic data (the new data, if given) are taken to come, in order, after the last period 
+used in estimation, each one step of the hidden Markov chain after the one before.}
 
-\item{type}{Character string. The default is to use the linear predictor of edges. The alternative
-"response" returns predicted probabilities. The alternative "mm" returns predicted mixed-membership vectors.}
+\item{type}{Character string. The default, "link", returns the linear predictor of edges (the log-odds of the 
+blockmodel, averaged over the mixed-memberships of sender and receiver, plus the effects of the dyadic predictors). 
+The alternative "response" returns its inverse logit. The alternative "mm" returns predicted mixed-membership vectors.}
 
-\item{...}{Currently ignored}
+\item{samples}{Integer. If larger than 1, predictions are computed for as many draws of the monadic and dyadic
+coefficients from normal distributions centered at their estimates, with the variance-covariance matrices 
+stored in the fitted object; the blockmodel is held at its estimate. Requires a model estimated with 
+\code{hessian = TRUE}. Defaults to 1: predictions based on the estimated coefficients.}
+
+\item{...}{\code{new.data.monad1} and \code{new.data.monad2} (senders, receivers) are accepted in place of
+\code{new.data.monad}; other arguments are ignored.}
 }
 \value{
-If \code{new.data.dyad = NULL}, vector of length \code{nrow(object$dyadic.data)}. Else, vector of length \code{nrow(new.data.dyad)}.
+For \code{type = "link"} and \code{type = "response"}, vector with one element per dyad: of
+    length \code{nrow(object$dyadic.data)} if \code{new.data.dyad = NULL}, of length \code{nrow(new.data.dyad)} otherwise.
+    For \code{type = "mm"}, matrix of predicted mixed-memberships, with one row per group and one column per row 
+    of the monadic data (named \code{"node@time"} if the data identify their nodes). For bipartite networks, a list 
+    of two such matrices named \code{MixedMembership1} (senders) and \code{MixedMembership2} (receivers). 
+    If \code{samples > 1}, results have one more dimension, of length \code{samples}.
 }
 \description{
-The function produces expected posterior edges based  
-on estimated parameters and (optionally new) predictor data
+The function produces expected posterior edges based
+on estimated parameters and (optionally new) predictor data. It can also return 
+predicted mixed-memberships of nodes.
 }
 \examples{
 library(NetMix)
@@ -49,11 +71,43 @@ lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
                       data.monad = lazega_monadic,
                       n.blocks = 2,
                       mmsbm.control = list(seed = 123,
-                                           conv_tol = 1e-2, 
+                                           svi = FALSE,
+                                           conv_tol = 1e-2,
                                            hessian = FALSE))
 
 ## Get in-sample predicted edge probabilities
 lazega_preds <- predict(lazega_mmsbm, type = "response")
+
+## Bipartite network: donations from business elites (senders)
+## to presidential campaigns (receivers), with the party of each
+## campaign as a predictor of its group memberships
+data("elite_bipartite")
+campaigns <- data.frame(Campaign = c("Clinton", "Dodd", "Giuliani",
+                                     "McCain", "Obama", "Romney"),
+                        Republican = c(0, 0, 1, 1, 0, 1))
+elite_mmsbm <- mmsbm(Donated ~ 1,
+                     list(~ 1, ~ Republican),
+                     senderID = "Elite",
+                     receiverID = "Campaign",
+                     nodeID = list(NULL, "Campaign"),
+                     data.dyad = elite_bipartite,
+                     data.monad = list(NULL, campaigns),
+                     bipartite = TRUE,
+                     n.blocks = c(2, 2),
+                     mmsbm.control = list(seed = 123,
+                                          hessian = FALSE))
+
+## In-sample predicted probabilities of a donation
+elite_preds <- predict(elite_mmsbm, type = "response")
+## Mixed-memberships of each family of nodes
+str(predict(elite_mmsbm, type = "mm"))
+## Mixed-memberships of two new campaigns, from their party alone.
+## New monadic data are a list with one element per family
+new_campaigns <- data.frame(Campaign = c("New 1", "New 2"),
+                            Republican = c(0, 1))
+predict(elite_mmsbm,
+        new.data.monad = list(NULL, new_campaigns),
+        type = "mm")$MixedMembership2
 
 }
 \author{

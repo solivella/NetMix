@@ -16,25 +16,38 @@
 \arguments{
 \item{object}{An object of class \code{mmsbm}, a result of a call to \code{mmsbm}}
 
-\item{nsim}{Number of networks to simulate}
+\item{nsim}{Number of networks to simulate. Defaults to 1.}
 
-\item{seed}{RNG seed.}
+\item{seed}{RNG seed. Defaults to \code{NULL}: the current state of the RNG is used.}
 
 \item{new.data.dyad}{An optional \code{data.frame} object. If not \code{NULL}, use these 
-dyadic predictor values instead of those used to fit the original model.}
+dyadic predictor values instead of those used to fit the original model. For models with 
+a binomial outcome, it must include the number of trials of every dyad (the variable given 
+as \code{trialsID} to \code{mmsbm}).}
 
-\item{new.data.monad}{An optional \code{data.frame} object. See \code{new.data.dyad}.}
+\item{new.data.monad}{An optional \code{data.frame} object. See \code{new.data.dyad}. For bipartite
+networks, a list with one \code{data.frame} (or \code{NULL}) per family of nodes, senders first. 
+Every node in the dyadic data must be in the monadic data (those used to estimate the model 
+or, if given, these).}
 
-\item{...}{Currently ignored}
+\item{...}{\code{new.data.monad1} and \code{new.data.monad2} (senders, receivers) are accepted in place of
+\code{new.data.monad}; other arguments are ignored.}
 }
 \value{
 List of length \code{nsim} of simulated networks. 
         If \code{new.data.dyad = NULL}, each element is a vector of length \code{nrow(object$dyadic.data)}. 
-        Else, vector of length \code{nrow(new.data.dyad)}. If \code{seed} is not NULL, return object
-        includes its value as attribute "seed".
+        Else, vector of length \code{nrow(new.data.dyad)}. Elements are zero or one or, for models with a 
+        binomial outcome, a number of successes out of the trials of each dyad. They are \code{NA} for dyads 
+        with a missing number of trials or a missing value of a predictor in the new data, unless the model has an 
+        indicator of missing values for that predictor. 
+        If \code{seed} is not NULL, return object includes its value as attribute "seed".
 }
 \description{
-The function generates one sample network from the posterior predictive of the model represented by a fitted \code{mmsbm} object.
+The function generates sample networks from the posterior predictive of the model represented by a fitted \code{mmsbm} object.
+}
+\details{
+Time periods in the new data that are not among those used to estimate the model are taken to come
+         after the last of them, and their hidden Markov states are drawn by running the chain forward.
 }
 \examples{
 library(NetMix)
@@ -51,11 +64,30 @@ lazega_mmsbm <- mmsbm(SocializeWith ~ Coworkers,
                       data.monad = lazega_monadic,
                       n.blocks = 2,
                       mmsbm.control = list(seed = 123, 
+                                           svi = FALSE,
                                            conv_tol = 1e-2,
                                            hessian = FALSE))
 
 ## Simulate 5 new networks
 lazega_sim <- simulate(lazega_mmsbm, nsim = 5, seed = 123)
+
+## Bipartite network: donations from business elites (senders)
+## to presidential campaigns (receivers)
+data("elite_bipartite")
+elite_mmsbm <- mmsbm(Donated ~ 1,
+                     senderID = "Elite",
+                     receiverID = "Campaign",
+                     data.dyad = elite_bipartite,
+                     bipartite = TRUE,
+                     n.blocks = c(2, 2),
+                     mmsbm.control = list(seed = 123,
+                                          hessian = FALSE))
+
+## Simulate 5 networks of donations
+elite_sim <- simulate(elite_mmsbm, nsim = 5, seed = 123)
+## Observed and simulated numbers of donations
+sum(elite_bipartite$Donated)
+sapply(elite_sim, sum)
 
 }
 \author{

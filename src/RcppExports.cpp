@@ -36,17 +36,28 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// getZGroup
+Rcpp::IntegerVector getZGroup(Rcpp::NumericMatrix pi_mat);
+RcppExport SEXP _NetMix_getZGroup(SEXP pi_matSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type pi_mat(pi_matSEXP);
+    rcpp_result_gen = Rcpp::wrap(getZGroup(pi_mat));
+    return rcpp_result_gen;
+END_RCPP
+}
 // alphaLBound
-double alphaLBound(arma::vec par, arma::uvec tot_nodes, arma::umat c_t, arma::mat x_t, arma::umat s_mat, arma::uvec t_id, arma::cube var_beta, arma::cube mu_beta);
+double alphaLBound(arma::vec par, arma::uvec tot_nodes, arma::mat c_t, arma::mat x_t, arma::mat s_mat, arma::uvec t_id, arma::cube var_beta, arma::cube mu_beta);
 RcppExport SEXP _NetMix_alphaLBound(SEXP parSEXP, SEXP tot_nodesSEXP, SEXP c_tSEXP, SEXP x_tSEXP, SEXP s_matSEXP, SEXP t_idSEXP, SEXP var_betaSEXP, SEXP mu_betaSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< arma::vec >::type par(parSEXP);
     Rcpp::traits::input_parameter< arma::uvec >::type tot_nodes(tot_nodesSEXP);
-    Rcpp::traits::input_parameter< arma::umat >::type c_t(c_tSEXP);
+    Rcpp::traits::input_parameter< arma::mat >::type c_t(c_tSEXP);
     Rcpp::traits::input_parameter< arma::mat >::type x_t(x_tSEXP);
-    Rcpp::traits::input_parameter< arma::umat >::type s_mat(s_matSEXP);
+    Rcpp::traits::input_parameter< arma::mat >::type s_mat(s_matSEXP);
     Rcpp::traits::input_parameter< arma::uvec >::type t_id(t_idSEXP);
     Rcpp::traits::input_parameter< arma::cube >::type var_beta(var_betaSEXP);
     Rcpp::traits::input_parameter< arma::cube >::type mu_beta(mu_betaSEXP);
@@ -55,16 +66,16 @@ BEGIN_RCPP
 END_RCPP
 }
 // alphaGrad
-arma::vec alphaGrad(arma::vec par, arma::uvec tot_nodes, arma::umat c_t, arma::mat x_t, arma::umat s_mat, arma::uvec t_id, arma::cube var_beta, arma::cube mu_beta);
+arma::vec alphaGrad(arma::vec par, arma::uvec tot_nodes, arma::mat c_t, arma::mat x_t, arma::mat s_mat, arma::uvec t_id, arma::cube var_beta, arma::cube mu_beta);
 RcppExport SEXP _NetMix_alphaGrad(SEXP parSEXP, SEXP tot_nodesSEXP, SEXP c_tSEXP, SEXP x_tSEXP, SEXP s_matSEXP, SEXP t_idSEXP, SEXP var_betaSEXP, SEXP mu_betaSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< arma::vec >::type par(parSEXP);
     Rcpp::traits::input_parameter< arma::uvec >::type tot_nodes(tot_nodesSEXP);
-    Rcpp::traits::input_parameter< arma::umat >::type c_t(c_tSEXP);
+    Rcpp::traits::input_parameter< arma::mat >::type c_t(c_tSEXP);
     Rcpp::traits::input_parameter< arma::mat >::type x_t(x_tSEXP);
-    Rcpp::traits::input_parameter< arma::umat >::type s_mat(s_matSEXP);
+    Rcpp::traits::input_parameter< arma::mat >::type s_mat(s_matSEXP);
     Rcpp::traits::input_parameter< arma::uvec >::type t_id(t_idSEXP);
     Rcpp::traits::input_parameter< arma::cube >::type var_beta(var_betaSEXP);
     Rcpp::traits::input_parameter< arma::cube >::type mu_beta(mu_betaSEXP);
@@ -73,32 +84,76 @@ BEGIN_RCPP
 END_RCPP
 }
 // mmsbm_fit
-Rcpp::List mmsbm_fit(const arma::mat& z_t, const arma::mat& x_t, const arma::vec& y, const arma::uvec& time_id_dyad, const arma::uvec& time_id_node, const arma::uvec& nodes_per_period, const arma::umat& node_id_dyad, const arma::field<arma::uvec>& node_id_period, const arma::mat& mu_b, const arma::mat& var_b, const arma::cube& mu_beta, const arma::cube& var_beta, const arma::vec& mu_gamma, const arma::vec& var_gamma, const arma::mat& pi_init, arma::mat& kappa_init_t, arma::mat& b_init_t, arma::cube& beta_init_r, arma::vec& gamma_init_r, Rcpp::List& control);
-RcppExport SEXP _NetMix_mmsbm_fit(SEXP z_tSEXP, SEXP x_tSEXP, SEXP ySEXP, SEXP time_id_dyadSEXP, SEXP time_id_nodeSEXP, SEXP nodes_per_periodSEXP, SEXP node_id_dyadSEXP, SEXP node_id_periodSEXP, SEXP mu_bSEXP, SEXP var_bSEXP, SEXP mu_betaSEXP, SEXP var_betaSEXP, SEXP mu_gammaSEXP, SEXP var_gammaSEXP, SEXP pi_initSEXP, SEXP kappa_init_tSEXP, SEXP b_init_tSEXP, SEXP beta_init_rSEXP, SEXP gamma_init_rSEXP, SEXP controlSEXP) {
+Rcpp::List mmsbm_fit(const arma::mat& z_t, const Rcpp::List& x_t, const arma::vec& y, const arma::vec& trials, const arma::uvec& time_id_dyad, const Rcpp::List& time_id_node, const Rcpp::List& nodes_per_period, const arma::umat& node_id_dyad, const Rcpp::List& node_id_period, const arma::mat& mu_b, const arma::mat& var_b, const Rcpp::List& mu_beta, const Rcpp::List& var_beta, const arma::vec& mu_gamma, const arma::vec& var_gamma, const Rcpp::List& pi_init, arma::mat& kappa_init_t, arma::mat& b_init_t, const Rcpp::List& beta_init, arma::vec& gamma_init, Rcpp::List& control);
+RcppExport SEXP _NetMix_mmsbm_fit(SEXP z_tSEXP, SEXP x_tSEXP, SEXP ySEXP, SEXP trialsSEXP, SEXP time_id_dyadSEXP, SEXP time_id_nodeSEXP, SEXP nodes_per_periodSEXP, SEXP node_id_dyadSEXP, SEXP node_id_periodSEXP, SEXP mu_bSEXP, SEXP var_bSEXP, SEXP mu_betaSEXP, SEXP var_betaSEXP, SEXP mu_gammaSEXP, SEXP var_gammaSEXP, SEXP pi_initSEXP, SEXP kappa_init_tSEXP, SEXP b_init_tSEXP, SEXP beta_initSEXP, SEXP gamma_initSEXP, SEXP controlSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::mat& >::type z_t(z_tSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type x_t(x_tSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type x_t(x_tSEXP);
     Rcpp::traits::input_parameter< const arma::vec& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type trials(trialsSEXP);
     Rcpp::traits::input_parameter< const arma::uvec& >::type time_id_dyad(time_id_dyadSEXP);
-    Rcpp::traits::input_parameter< const arma::uvec& >::type time_id_node(time_id_nodeSEXP);
-    Rcpp::traits::input_parameter< const arma::uvec& >::type nodes_per_period(nodes_per_periodSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type time_id_node(time_id_nodeSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type nodes_per_period(nodes_per_periodSEXP);
     Rcpp::traits::input_parameter< const arma::umat& >::type node_id_dyad(node_id_dyadSEXP);
-    Rcpp::traits::input_parameter< const arma::field<arma::uvec>& >::type node_id_period(node_id_periodSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type node_id_period(node_id_periodSEXP);
     Rcpp::traits::input_parameter< const arma::mat& >::type mu_b(mu_bSEXP);
     Rcpp::traits::input_parameter< const arma::mat& >::type var_b(var_bSEXP);
-    Rcpp::traits::input_parameter< const arma::cube& >::type mu_beta(mu_betaSEXP);
-    Rcpp::traits::input_parameter< const arma::cube& >::type var_beta(var_betaSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type mu_beta(mu_betaSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type var_beta(var_betaSEXP);
     Rcpp::traits::input_parameter< const arma::vec& >::type mu_gamma(mu_gammaSEXP);
     Rcpp::traits::input_parameter< const arma::vec& >::type var_gamma(var_gammaSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type pi_init(pi_initSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type pi_init(pi_initSEXP);
     Rcpp::traits::input_parameter< arma::mat& >::type kappa_init_t(kappa_init_tSEXP);
     Rcpp::traits::input_parameter< arma::mat& >::type b_init_t(b_init_tSEXP);
-    Rcpp::traits::input_parameter< arma::cube& >::type beta_init_r(beta_init_rSEXP);
-    Rcpp::traits::input_parameter< arma::vec& >::type gamma_init_r(gamma_init_rSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type beta_init(beta_initSEXP);
+    Rcpp::traits::input_parameter< arma::vec& >::type gamma_init(gamma_initSEXP);
     Rcpp::traits::input_parameter< Rcpp::List& >::type control(controlSEXP);
-    rcpp_result_gen = Rcpp::wrap(mmsbm_fit(z_t, x_t, y, time_id_dyad, time_id_node, nodes_per_period, node_id_dyad, node_id_period, mu_b, var_b, mu_beta, var_beta, mu_gamma, var_gamma, pi_init, kappa_init_t, b_init_t, beta_init_r, gamma_init_r, control));
+    rcpp_result_gen = Rcpp::wrap(mmsbm_fit(z_t, x_t, y, trials, time_id_dyad, time_id_node, nodes_per_period, node_id_dyad, node_id_period, mu_b, var_b, mu_beta, var_beta, mu_gamma, var_gamma, pi_init, kappa_init_t, b_init_t, beta_init, gamma_init, control));
+    return rcpp_result_gen;
+END_RCPP
+}
+// estepSweeps
+Rcpp::List estepSweeps(arma::mat send_phi, arma::mat rec_phi, const arma::vec& y, const arma::vec& trials, const arma::vec& lin_dyad, const arma::mat& block, const arma::imat& node_pos, const Rcpp::List& alpha, const Rcpp::List& kappa, const Rcpp::List& node_est, double tol, int max_sweeps);
+RcppExport SEXP _NetMix_estepSweeps(SEXP send_phiSEXP, SEXP rec_phiSEXP, SEXP ySEXP, SEXP trialsSEXP, SEXP lin_dyadSEXP, SEXP blockSEXP, SEXP node_posSEXP, SEXP alphaSEXP, SEXP kappaSEXP, SEXP node_estSEXP, SEXP tolSEXP, SEXP max_sweepsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< arma::mat >::type send_phi(send_phiSEXP);
+    Rcpp::traits::input_parameter< arma::mat >::type rec_phi(rec_phiSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type trials(trialsSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type lin_dyad(lin_dyadSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type block(blockSEXP);
+    Rcpp::traits::input_parameter< const arma::imat& >::type node_pos(node_posSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type kappa(kappaSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type node_est(node_estSEXP);
+    Rcpp::traits::input_parameter< double >::type tol(tolSEXP);
+    Rcpp::traits::input_parameter< int >::type max_sweeps(max_sweepsSEXP);
+    rcpp_result_gen = Rcpp::wrap(estepSweeps(send_phi, rec_phi, y, trials, lin_dyad, block, node_pos, alpha, kappa, node_est, tol, max_sweeps));
+    return rcpp_result_gen;
+END_RCPP
+}
+// sandwichDyads
+Rcpp::List sandwichDyads(const arma::mat& send_phi, const arma::mat& rec_phi, const arma::vec& y, const arma::vec& trials, const arma::vec& lin_dyad, const arma::mat& z_t, const arma::mat& block, const arma::imat& par_pos, const arma::imat& node_pos, const Rcpp::List& alpha, const Rcpp::List& kappa, const Rcpp::List& node_est, const Rcpp::List& x_t);
+RcppExport SEXP _NetMix_sandwichDyads(SEXP send_phiSEXP, SEXP rec_phiSEXP, SEXP ySEXP, SEXP trialsSEXP, SEXP lin_dyadSEXP, SEXP z_tSEXP, SEXP blockSEXP, SEXP par_posSEXP, SEXP node_posSEXP, SEXP alphaSEXP, SEXP kappaSEXP, SEXP node_estSEXP, SEXP x_tSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const arma::mat& >::type send_phi(send_phiSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type rec_phi(rec_phiSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type trials(trialsSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type lin_dyad(lin_dyadSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type z_t(z_tSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type block(blockSEXP);
+    Rcpp::traits::input_parameter< const arma::imat& >::type par_pos(par_posSEXP);
+    Rcpp::traits::input_parameter< const arma::imat& >::type node_pos(node_posSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type kappa(kappaSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type node_est(node_estSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type x_t(x_tSEXP);
+    rcpp_result_gen = Rcpp::wrap(sandwichDyads(send_phi, rec_phi, y, trials, lin_dyad, z_t, block, par_pos, node_pos, alpha, kappa, node_est, x_t));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -106,9 +161,12 @@ END_RCPP
 static const R_CallMethodDef CallEntries[] = {
     {"_NetMix_approxB", (DL_FUNC) &_NetMix_approxB, 4},
     {"_NetMix_getZ", (DL_FUNC) &_NetMix_getZ, 1},
+    {"_NetMix_getZGroup", (DL_FUNC) &_NetMix_getZGroup, 1},
     {"_NetMix_alphaLBound", (DL_FUNC) &_NetMix_alphaLBound, 8},
     {"_NetMix_alphaGrad", (DL_FUNC) &_NetMix_alphaGrad, 8},
-    {"_NetMix_mmsbm_fit", (DL_FUNC) &_NetMix_mmsbm_fit, 20},
+    {"_NetMix_mmsbm_fit", (DL_FUNC) &_NetMix_mmsbm_fit, 21},
+    {"_NetMix_estepSweeps", (DL_FUNC) &_NetMix_estepSweeps, 12},
+    {"_NetMix_sandwichDyads", (DL_FUNC) &_NetMix_sandwichDyads, 13},
     {NULL, NULL, 0}
 };
 

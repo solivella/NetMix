@@ -11,13 +11,117 @@ double logSumExp(const arma::vec& invec)
   return offset + log(res);
 }
 
+/**
+ OBJECTIVE OF THE MONADIC COEFFICIENTS AND ITS GRADIENT
+ */
+
+arma::cube alphaFromBeta(const arma::mat& x_t, const arma::cube& beta)
+{
+  const arma::uword N_NODE = x_t.n_cols, N_PRED = x_t.n_rows,
+    N_BLK = beta.n_cols, N_STATE = beta.n_slices;
+  arma::cube alpha(N_BLK, N_NODE, N_STATE, arma::fill::zeros);
+  double linpred;
+  for(arma::uword m = 0; m < N_STATE; ++m){
+    for(arma::uword p = 0; p < N_NODE; ++p){
+      for(arma::uword g = 0; g < N_BLK; ++g){
+        linpred = 0.0;
+        for(arma::uword x = 0; x < N_PRED; ++x){
+          linpred += x_t(x, p) * beta(x, g, m);
+        }
+        alpha(g, p, m) = exp(linpred);
+      }
+    }
+  }
+  return alpha;
+}
+
+double alphaObjective(const arma::cube& alpha, const arma::mat& c_t, const arma::uvec& tot_nodes,
+                      const arma::uvec& t_id, const arma::mat& weight, const arma::uvec* in_batch, double scale,
+                      const arma::cube& beta, const arma::cube& mu_beta, const arma::cube& var_beta)
+{
+  const arma::uword N_NODE = alpha.n_cols, N_BLK = alpha.n_rows,
+    N_STATE = alpha.n_slices, N_PRED = beta.n_rows;
+  double res = 0.0, res_before = 0.0, res_int = 0.0, alpha_row = 0.0, alpha_val = 0.0;
+  for(arma::uword m = 0; m < N_STATE; ++m){
+    res_before = res;
+#pragma omp parallel for firstprivate(alpha_val, alpha_row, res_int) reduction(+: res)
+    for(arma::uword p = 0; p < N_NODE; ++p){
+      if(!in_batch || ((*in_batch)[p] == 1)){
+        alpha_row = 0.0;
+        res_int = 0.0;
+        for(arma::uword g = 0; g < N_BLK; ++g){
+          alpha_val = alpha(g, p, m);
+          alpha_row += alpha_val;
+          res_int += lgammaDiff(alpha_val, c_t(g, p));
+        }
+        res_int += -lgammaDiff(alpha_row, tot_nodes[p]);
+        const double w = weight(m, t_id[p]);
+        res += res_int * w;
+      }
+    }
+    //Only the node sum of this state is scaled: neither those of the
+    //states before it nor their priors, which res already holds
+    if(scale != 1.0){
+      res = res_before + scale * (res - res_before);
+    }
+
+    //Prior for beta
+    for(arma::uword g = 0; g < N_BLK; ++g){
+      for(arma::uword x = 0; x < N_PRED; ++x){
+        res -= 0.5 * pow(beta(x, g, m) - mu_beta(x, g, m), 2.0) / var_beta(x, g, m);
+      }
+    }
+  }
+  return res;
+}
+
+void alphaGradient(double *gr, const arma::cube& alpha, const arma::mat& x_t, const arma::mat& c_t,
+                   const arma::uvec& tot_nodes, const arma::uvec& t_id, const arma::mat& weight,
+                   const arma::uvec* in_batch, double scale,
+                   const arma::cube& beta, const arma::cube& mu_beta, const arma::cube& var_beta)
+{
+  const arma::uword N_NODE = alpha.n_cols, N_BLK = alpha.n_rows,
+    N_STATE = alpha.n_slices, N_PRED = x_t.n_rows;
+  double res = 0.0, alpha_row = 0.0, prior_gr = 0.0;
+  for(arma::uword m = 0; m < N_STATE; ++m){
+    for(arma::uword g = 0; g < N_BLK; ++g){
+      for(arma::uword x = 0; x < N_PRED; ++x){
+        res = 0.0;
+#pragma omp parallel for firstprivate(alpha_row) reduction(+: res)
+        for(arma::uword p = 0; p < N_NODE; ++p){
+          if(!in_batch || ((*in_batch)[p] == 1)){
+            alpha_row = 0.0;
+            for(arma::uword h = 0; h < N_BLK; ++h){
+              alpha_row += alpha(h, p, m);
+            }
+            const double w = weight(m, t_id[p]);
+            if(alpha_row < LARGE_ALPHA){
+              res += (R::digamma(alpha_row) - R::digamma(alpha_row + tot_nodes[p])
+                        + R::digamma(alpha(g, p, m) + c_t(g, p)) - R::digamma(alpha(g, p, m)))
+                * w * alpha(g, p, m) * x_t(x, p);
+            } else {
+              res += (digammaDiff(alpha(g, p, m), c_t(g, p)) - digammaDiff(alpha_row, tot_nodes[p]))
+                * w * alpha(g, p, m) * x_t(x, p);
+            }
+          }
+        }
+        res *= scale;
+        prior_gr = (beta(x, g, m) - mu_beta(x, g, m)) / var_beta(x, g, m);
+        gr[x + N_PRED * (g + N_BLK * m)] = -(res - prior_gr);
+      }
+    }
+  }
+}
+
 /*
  // Adaptation of vmmin in optim.c to
- // enable use in threaded call
+ // enable use in threaded call. The arguments are those of vmmin();
+ // trace and nREPORT are kept for that reason and are not used:
+ // nothing is printed.
  */
 void vmmin_ours(int n0, double *b, double *Fmin, optimfn fminfn, optimgr fmingr,
-                int maxit, int trace, int *mask,
-                double abstol, double reltol, int nREPORT, void *ex,
+                int maxit, int /* trace */, int *mask,
+                double abstol, double reltol, int /* nREPORT */, void *ex,
                 int *fncount, int *grcount, int *fail)
 {
   bool accpoint, enough;

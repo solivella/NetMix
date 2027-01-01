@@ -1,23 +1,43 @@
 #' Predict edges based on estimated mmsbm model
 #'
-#' The function produces expected posterior edges based  
-#' on estimated parameters and (optionally new) predictor data 
+#' The function produces expected posterior edges based
+#' on estimated parameters and (optionally new) predictor data. It can also return 
+#' predicted mixed-memberships of nodes.
 #'
 #' @param object Object of class \code{mmsbm}.
-#' @param new.data.dyad An optional \code{data.frame} object. 
-#' @param new.data.monad An optional \code{data.frame} object. 
-#' @param forecast Boolean. Should prediction forcast one step into the future? Defaults to FALSE.
-#' @param type Character string. The default is to use the linear predictor of edges. The alternative
-#'     "response" returns predicted probabilities. The alternative "mm" returns predicted mixed-membership vectors.  
-#' @param ... Currently ignored  
-#'     
-#' @return If \code{new.data.dyad = NULL}, vector of length \code{nrow(object$dyadic.data)}. Else, vector of length \code{nrow(new.data.dyad)}.
-#' 
+#' @param new.data.dyad An optional \code{data.frame} object with dyadic predictors, and sender, receiver
+#'     (and, for models with more than one time period, time) identifiers named as in the data used
+#'     to estimate the model. Defaults to those data.
+#' @param new.data.monad An optional \code{data.frame} object with monadic predictors, and node (and time) identifiers; 
+#'     the node identifier can be left out when \code{type = "mm"}. 
+#'     For bipartite networks, a list with one \code{data.frame} (or \code{NULL}, to keep the nodes used to estimate 
+#'     the model) per family of nodes, senders first. 
+#'     Mixed-memberships of nodes with new monadic data are predicted from the monadic predictors alone. 
+#' @param forecast Boolean. Should prediction forecast into the future? Defaults to FALSE. If \code{TRUE},
+#'     the time periods in the monadic data (the new data, if given) are taken to come, in order, after the last period 
+#'     used in estimation, each one step of the hidden Markov chain after the one before.
+#' @param type Character string. The default, "link", returns the linear predictor of edges (the log-odds of the 
+#'     blockmodel, averaged over the mixed-memberships of sender and receiver, plus the effects of the dyadic predictors). 
+#'     The alternative "response" returns its inverse logit. The alternative "mm" returns predicted mixed-membership vectors.
+#' @param samples Integer. If larger than 1, predictions are computed for as many draws of the monadic and dyadic
+#'     coefficients from normal distributions centered at their estimates, with the variance-covariance matrices 
+#'     stored in the fitted object; the blockmodel is held at its estimate. Requires a model estimated with 
+#'     \code{hessian = TRUE}. Defaults to 1: predictions based on the estimated coefficients.
+#' @param ... \code{new.data.monad1} and \code{new.data.monad2} (senders, receivers) are accepted in place of
+#'     \code{new.data.monad}; other arguments are ignored.
+#'
+#' @return For \code{type = "link"} and \code{type = "response"}, vector with one element per dyad: of
+#'     length \code{nrow(object$dyadic.data)} if \code{new.data.dyad = NULL}, of length \code{nrow(new.data.dyad)} otherwise.
+#'     For \code{type = "mm"}, matrix of predicted mixed-memberships, with one row per group and one column per row 
+#'     of the monadic data (named \code{"node@time"} if the data identify their nodes). For bipartite networks, a list 
+#'     of two such matrices named \code{MixedMembership1} (senders) and \code{MixedMembership2} (receivers). 
+#'     If \code{samples > 1}, results have one more dimension, of length \code{samples}.
+#'
 #' @method predict mmsbm
-#' 
+#'
 #' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
-#' 
-#' @examples 
+#'
+#' @examples
 #' library(NetMix)
 #' ## Load datasets
 #' data("lazega_dyadic")
@@ -32,116 +52,131 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123,
-#'                                            conv_tol = 1e-2, 
+#'                                            svi = FALSE,
+#'                                            conv_tol = 1e-2,
 #'                                            hessian = FALSE))
-#' 
+#'
 #' ## Get in-sample predicted edge probabilities
 #' lazega_preds <- predict(lazega_mmsbm, type = "response")
-#' 
+#'
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers), with the party of each
+#' ## campaign as a predictor of its group memberships
+#' data("elite_bipartite")
+#' campaigns <- data.frame(Campaign = c("Clinton", "Dodd", "Giuliani",
+#'                                      "McCain", "Obama", "Romney"),
+#'                         Republican = c(0, 0, 1, 1, 0, 1))
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      list(~ 1, ~ Republican),
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      nodeID = list(NULL, "Campaign"),
+#'                      data.dyad = elite_bipartite,
+#'                      data.monad = list(NULL, campaigns),
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#'
+#' ## In-sample predicted probabilities of a donation
+#' elite_preds <- predict(elite_mmsbm, type = "response")
+#' ## Mixed-memberships of each family of nodes
+#' str(predict(elite_mmsbm, type = "mm"))
+#' ## Mixed-memberships of two new campaigns, from their party alone.
+#' ## New monadic data are a list with one element per family
+#' new_campaigns <- data.frame(Campaign = c("New 1", "New 2"),
+#'                             Republican = c(0, 1))
+#' predict(elite_mmsbm,
+#'         new.data.monad = list(NULL, new_campaigns),
+#'         type = "mm")$MixedMembership2
+#'
 
 
 
-predict.mmsbm <- function(object, 
+predict.mmsbm <- function(object,
                           new.data.dyad = NULL,
-                          new.data.monad  = NULL, 
+                          new.data.monad  = NULL,
                           forecast = FALSE,
                           type = c("link", "response","mm"),
+                          samples = 1,
                           ...)
 {
   type <- match.arg(type)
-  if(!is.null(new.data.dyad)){
-    sid <- object$forms$senderID
-    rid <- object$forms$receiverID
-    dyad <- new.data.dyad
-    if(is.null(object$forms$timeID)){
-      tid <- "(tid)"
-      dyad[,tid] <- 1
-    } else {
-      tid <- object$forms$timeID
+  if(!(isTRUE(forecast) || isFALSE(forecast))){
+    stop("'forecast' must be TRUE or FALSE.")
+  }
+  if(!((length(samples) == 1L) && is.numeric(samples) && (samples >= 1) && (samples %% 1 == 0))){
+    stop("'samples' must be a positive integer.")
+  }
+  fams <- seq_len(.nfam(object))
+  rf <- .rfam(object)
+  new.data.monad <- .newMonad(object, new.data.monad, list(...), "predict()")
+  monad <- lapply(fams, function(f).predMonad(object, f, new.data.monad[[f]]))
+
+  ## Monadic coefficients (estimates, or draws from their sampling distribution), and
+  ## the expected mixed-memberships they imply for every node
+  beta <- lapply(fams, function(f){
+    vc <- .fam(object, "vcov_monad", f)
+    if(samples > 1){
+      .needVcovMonad(object, vc, f, "Sampling regression coefficients (samples > 1) requires")
     }
-  } else {
-    sid <- "(sid)"
-    rid <- "(rid)"
-    tid <- "(tid)"
-    dyad <- object$dyadic.data
-  }
-  dform <- object$forms$formula.dyad
-  if(any(grepl("missing", names(object$DyadCoef)))){
-    dform <- update(as.formula(dform), 
-                    paste(c("~ .", names(object$DyadCoef)[grep("missing", 
-                                    names(object$DyadCoef))]), collapse=" + "))
-  }
-  X_d <- model.matrix(eval(dform), dyad)
-  if(length(object$DyadCoef)==0){
-    object$DyadCoef <- as.vector(0)
-  } else {
-    object$DyadCoef <- c(0, object$DyadCoef)
-  }
-  if(!is.null(new.data.monad)){
-    nid <- ifelse(object$forms$nodeID %in% colnames(new.data.monad), object$forms$nodeID, "(nid)")
-    monad <- new.data.monad
-    if(is.null(object$forms$timeID)){
-      tid <- "(tid)"
-      monad[,tid] <- 1
-    } else {
-      tid <- object$forms$timeID
+    .coefDraws(.fam(object, "MonadCoef", f), vc, samples)
+  })
+  ## Hidden Markov state probabilities of every period. With forecast = TRUE the periods that
+  ## are forecast are those of the new monadic data: a family of nodes without new data keeps
+  ## the periods of the model, and the probabilities estimated for them (without any new data, 
+  ## every period of the data used in estimation is forecast)
+  times <- lapply(monad, function(m)m$data[,m$tid])
+  is_new <- !vapply(new.data.monad, is.null, TRUE)
+  ahead <- forecast & (is_new | !any(is_new))
+  kappa <- list(if(any(!ahead)) .predKappa(object, times[!ahead], "none"),
+                if(any(ahead)) .predKappa(object, times[ahead], "all"))
+  p <- lapply(fams, function(f){
+    kappa_f <- kappa[[ahead[f] + 1L]][,as.character(times[[f]]), drop = FALSE]
+    lapply(beta[[f]], function(b){
+      .e.pi(.compute.alpha(monad[[f]]$X, b), kappa_f, monad[[f]]$C_mat)
+    })
+  })
+  if(type == "mm"){
+    ## Columns are named as the mixed-memberships of the fitted model are: "node@time" (new
+    ## monadic data that do not identify their nodes: after their rows)
+    mm <- lapply(fams, function(f){
+      res <- if(samples == 1) p[[f]][[1]] else simplify2array(p[[f]])
+      nodes <- if(.hasNodeID(monad[[f]])){
+        paste(monad[[f]]$data[,monad[[f]]$nid], monad[[f]]$data[,monad[[f]]$tid], sep = "@")
+      } else {
+        rownames(monad[[f]]$data)
+      }
+      dimnames(res) <- c(list(paste("Group", seq_len(nrow(res))), nodes),
+                         if(samples > 1) list(NULL))
+      res
+    })
+    if(length(fams) == 1L){
+      return(mm[[1]])
     }
-    C_mat <- matrix(0, ncol = object$forms$n.blocks, nrow = nrow(monad))
-  } else {
-    nid <- "(nid)"
-    tid <- "(tid)"
-    monad <- object$monadic.data
-    C_mat <- object$CountMatrix
-  }
-  n_blk <- object$n_blocks
-  mform <- object$forms$formula.monad
-  if(any(grepl("missing", rownames(object$MonadCoef)))){
-    mform <- update(as.formula(mform), 
-                    paste(c("~ .", rownames(object$MonadCoef)[grep("missing", 
-                                      rownames(object$MonadCoef))]), collapse=" + "))
+    names(mm) <- paste0("MixedMembership", fams)
+    return(mm)
   }
 
-    if(is.null(mform)){
-      X_m <- model.matrix(~ 1, data = monad)
-    } else {
-      X_m <- model.matrix(eval(mform), monad)
-    }
-    alpha <- .compute.alpha(X_m, object$MonadCoef)
-    if(forecast){
-      ts <- unique(monad[,tid])
-      new_kappa <- as.matrix(object$Kappa[,ncol(object$Kappa)] %*% .mpower(object$TransitionKernel, forecast))
-      new_kappa1 <- matrix(new_kappa, nrow=ncol(new_kappa), ncol=nrow(monad[monad[,tid]==ts[1],]),byrow=FALSE)
-      if(length(ts) > 1){
-        for(t in 2:length(ts)){
-          new_kappa <- rbind(new_kappa, new_kappa[t-1,] %*% .mpower(object$TransitionKernel, forecast))
-          new_kappa1 <- cbind(new_kappa1, matrix(new_kappa[t,], nrow=ncol(new_kappa), ncol=nrow(monad[monad[,tid]==ts[t],]),byrow=FALSE))
-        }
-      }
-      p <- .e.pi(alpha, new_kappa1, C_mat)
-    } else {
-      if(!(tid %in% colnames(monad))){tid <- "(tid)"}
-      p <- .e.pi(alpha, object$Kappa[,as.character(monad[,tid])], C_mat)
-    }
-  if(type == "mm"){
-    return(p)
+  dyad <- .predDyad(object, new.data.dyad)
+  ind <- .dyadNodes(object, dyad, monad[c(1L, rf)])
+  if(anyNA(unlist(ind))){
+    warning("Some nodes in the dyadic data are not in the monadic data; predictions for their dyads are missing.")
   }
-  
-  s_ind <- match(paste(dyad[,sid],dyad[,tid],sep="@"), 
-                 paste(monad[,nid],monad[,tid],sep="@"))
-  r_ind <- match(paste(dyad[,rid],dyad[,tid],sep="@"), 
-                 paste(monad[,nid],monad[,tid],sep="@"))
-  pi_s <- p[,s_ind]
-  pi_r <- p[,r_ind]
-  n_dyad <- nrow(X_d)
-  eta_dyad <- array(0.0, n_dyad)
-  for(i in 1:n_dyad){ 
-      eta_dyad[i] <- pi_s[,i] %*% object$BlockModel %*% pi_r[,i]
-  }
-  eta_dyad <- eta_dyad + c(X_d %*% (object$DyadCoef))
+  gamma <- .coefDraws(object$DyadCoef, object$vcov_dyad, samples)
+  n_dyad <- nrow(dyad$X)
+  eta_dyad <- vapply(seq_len(samples),
+                     function(j){
+                       eta <- .blockTerm(p[[1]][[j]][,ind$s, drop = FALSE],
+                                         p[[rf]][[j]][,ind$r, drop = FALSE],
+                                         object$BlockModel)
+                       c(eta + c(dyad$X %*% c(0, gamma[[j]])))
+                     },
+                     numeric(n_dyad))
+  eta_dyad <- if(samples == 1) c(eta_dyad) else matrix(eta_dyad, n_dyad, samples)
   if(type == "link"){
-    return(c(eta_dyad))
-  } else if (type == "response") {
-    return(plogis(c(eta_dyad)))
+    return(eta_dyad)
+  } else {
+    return(plogis(eta_dyad))
   }
 }
-

@@ -3,19 +3,34 @@
 #' The function estimates the effect of a shift in monadic covariate values on the probability of edge formation in the network. 
 #'
 #' @param fm An object of class \code{mmsbm}, a result of a call to \code{mmsbm}. 
-#' @param cov Character string identifying the monadic covariate to be shifted.  
+#' @param cov Character string identifying the monadic covariate to be shifted: a numeric variable, named as in the 
+#'            \code{monadic.data} component of \code{fm}.  
 #' @param shift Numeric value specifying the desired increase or decrease in the monadic covariate.  The monadic predictor will be shifted by this value for all nodes and time periods.
-#' @param max.val An optional numeric value specifying the maximum possible value for the monadic covariate.
+#' @param max.val An optional numeric value specifying the maximum possible value for the monadic covariate; shifted values 
+#'                above it are set to it. Defaults to \code{FALSE} (no maximum).
+#' @param family Integer. For bipartite networks, family of nodes the covariate belongs to: \code{1} for senders (the default), 
+#'               \code{2} for receivers. 
 #'
 #'     
-#' @return List with named components:
+#' @return List with named components, where \code{<cov>} stands for the name of the covariate 
+#'     (e.g. \code{"Overall Avg. Effect of Age"}):
 #'     \describe{
-#'       \item{Overall Avg. Effect}{Overall average effect of the covariate shift on the predicted probability of edge formation.}
-#'       \item{Avg. Effect by Time}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each time period.}
-#'       \item{Avg. Effect by Node}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each node.}
-#'       \item{Avg. Effect by Dyad}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each node dyad.}
-#'       \item{Avg. Effect Dyad-Time}{Vector of estimated effects of the covariate shift on the predicted probability of edge formation for each node dyad-time unit.}
+#'       \item{Overall Avg. Effect of <cov>}{Overall average effect of the covariate shift on the predicted probability of edge formation.}
+#'       \item{Avg. Effect of <cov> by Time}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each time period.}
+#'       \item{Avg. Effect of <cov> by Node}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each node. 
+#'                                  For bipartite networks, nodes are those of the chosen family, and the name of the 
+#'                                  component ends in \code{" (Family 1)"} or \code{" (Family 2)"}.}
+#'       \item{Avg. Effect of <cov> by Dyad}{Vector of average effects of the covariate shift on the predicted probability of edge formation for each node dyad, 
+#'                                  named \code{sender_receiver}.}
+#'       \item{Effect of <cov> by Dyad-Time}{Vector of estimated effects of the covariate shift on the predicted probability of edge formation for each node dyad-time unit.}
+#'       \item{Node New Avg Predicted, Node Orig Avg Predicted}{Vectors of average predicted probabilities of edge formation 
+#'                                  for each node (of the chosen family, for bipartite networks), after and before the covariate shift.}
 #'     }
+#'     
+#' @details The effect is the difference between the probabilities of edge formation predicted, for the dyads used
+#'          in estimation, from the shifted monadic data and from the monadic data as observed, both computed as
+#'          \code{\link{predict.mmsbm}} does for new monadic data. In bipartite networks, the nodes of the other family keep
+#'          their estimated mixed-memberships.
 #' 
 #' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
 #' 
@@ -34,6 +49,7 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123, 
+#'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2, 
 #'                                            hessian = FALSE))
 #' 
@@ -41,27 +57,71 @@
 #' fx_list <- covFX(lazega_mmsbm, cov = "Age", shift = -10)
 #' fx_list[["Overall Avg. Effect of Age"]]
 #' 
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers), with the party of each
+#' ## campaign as a predictor of its group memberships
+#' data("elite_bipartite")
+#' campaigns <- data.frame(Campaign = c("Clinton", "Dodd", "Giuliani",
+#'                                      "McCain", "Obama", "Romney"),
+#'                         Republican = c(0, 0, 1, 1, 0, 1))
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      list(~ 1, ~ Republican),
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      nodeID = list(NULL, "Campaign"),
+#'                      data.dyad = elite_bipartite,
+#'                      data.monad = list(NULL, campaigns),
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#' 
+#' ## Effect of every campaign (family 2) being a Republican one
+#' elite_fx <- covFX(elite_mmsbm, cov = "Republican", shift = 1,
+#'                   max.val = 1, family = 2)
+#' elite_fx[["Overall Avg. Effect of Republican"]]
+#' elite_fx[["Avg. Effect of Republican by Node (Family 2)"]]
+#' 
 
 
 
-covFX <- function(fm, cov, shift, max.val=FALSE){
-  predict.ties <- predict(fm, type="response")
-  monadic.data2 <- fm$monadic.data
-  monadic.data2[,cov] <- fm$monadic.data[,cov] + shift
-  if(!isFALSE(max.val)){
-    monadic.data2[which(fm$monadic.data[,cov] == max(fm$monadic.data[,cov])),cov] <- max.val
+covFX <- function(fm, cov, shift, max.val=FALSE, family=1){
+  monadic.data <- .famdata(fm, family)
+  predictors <- setdiff(colnames(monadic.data), c("(nid)", "(tid)"))
+  if(!((length(cov) == 1L) && (cov %in% predictors))){
+    stop("'cov' must be one of the monadic predictors of the model", 
+         if(length(predictors) > 0) paste0(": ", paste(predictors, collapse = ", ")) else ", which has none", ".")
   }
-  predict.ties2 <- predict(fm, new.data.monad=monadic.data2, type="response")
-  FX <- list(mean(predict.ties2 - predict.ties), #avg
-             tapply(predict.ties2-predict.ties, fm$dyadic.data[,"(tid)"], mean), #time
-             sapply(unique(fm$monadic.data[,"(nid)"]), function(x){ #node
-               mean((predict.ties2-predict.ties)[fm$dyadic.data[,"(sid)"]==x | fm$dyadic.data[,"(rid)"]==x])}),
-             tapply(predict.ties2-predict.ties, paste(fm$dyadic.data[,"(sid)"], fm$dyadic.data[,"(rid)"], sep="_"), mean),#dyad
-             predict.ties2 - predict.ties) #dyad-time
-  names(FX[[3]]) <- unique(fm$monadic.data[,"(nid)"])
-  names(FX[[5]]) <- paste(fm$dyadic.data[,"(sid)"], fm$dyadic.data[,"(rid)"], sep="_")
+  if(!(is.numeric(monadic.data[,cov]) || is.logical(monadic.data[,cov]))){
+    stop("'", cov, "' is not a numeric predictor, so it cannot be shifted.")
+  }
+  monadic.data2 <- monadic.data
+  monadic.data2[,cov] <- monadic.data[,cov] + shift
+  if(!isFALSE(max.val)){
+    monadic.data2[,cov] <- pmin(monadic.data2[,cov], max.val)
+  }
+  ## Probabilities before and after the shift are predicted in the same way, from the monadic
+  ## predictors of the nodes of the family, so that they differ only because of the shift
+  predict.ties <- lapply(list(monadic.data, monadic.data2), function(dat){
+    new.data.monad <- vector("list", .nfam(fm))
+    new.data.monad[[family]] <- dat
+    predict(fm, new.data.monad=new.data.monad, type="response")
+  })
+  effect <- predict.ties[[2]] - predict.ties[[1]]
+  dyad_names <- paste(fm$dyadic.data[,"(sid)"], fm$dyadic.data[,"(rid)"], sep="_")
+  FX <- list(mean(effect), #avg
+             tapply(effect, fm$dyadic.data[,"(tid)"], mean), #time
+             .nodeAvg(fm, effect, family), #node
+             tapply(effect, dyad_names, mean),#dyad
+             effect, #dyad-time
+             .nodeAvg(fm, predict.ties[[2]], family),
+             .nodeAvg(fm, predict.ties[[1]], family))
+  names(FX[[5]]) <- dyad_names
   names(FX) <- c(paste("Overall Avg. Effect of", cov), paste("Avg. Effect of", cov, "by Time"),
                  paste("Avg. Effect of", cov, "by Node"), paste("Avg. Effect of", cov, "by Dyad"),
-                 paste("Effect of", cov, "by Dyad-Time"))
+                 paste("Effect of", cov, "by Dyad-Time"), "Node New Avg Predicted", "Node Orig Avg Predicted")
+  if(.nfam(fm) > 1L){
+    names(FX)[3] <- paste0(names(FX)[3], " (Family ", family, ")")
+  }
   return(FX)
 }

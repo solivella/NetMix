@@ -1,12 +1,8 @@
 #ifndef MMMODEL_CLASS
 #define MMMODEL_CLASS
 
+#include <algorithm>
 #include <vector>
-
-// #ifndef DEBUG_MODE
-// #define DEBUG_MODE
-// #define ARMA_EXTRA_DEBUG
-// #endif 
 
 #include <RcppArmadillo.h>
 #include "AuxFuns.h"
@@ -15,183 +11,206 @@
 #endif
 
 
+/**
+ Node-level state of one node family.
+
+ A unipartite network has a single family, whose nodes act both as senders
+ and as receivers; a bipartite network has one family of senders and one of
+ receivers. A "node" is a node-period unit throughout. Matrices carry
+ units along columns (hence the "_t" suffixes).
+ */
+struct Family
+{
+  Family(const arma::mat& x_t,
+         const arma::uvec& time_id_node,
+         const arma::uvec& nodes_per_period,
+         const arma::field<arma::uvec>& node_id_period,
+         const arma::cube& mu_beta,
+         const arma::cube& var_beta,
+         const arma::cube& beta_init,
+         const arma::uvec& batch_size,
+         const arma::uvec& node_est,
+         arma::uword n_blk,
+         arma::uword n_state,
+         arma::uword n_time);
+
+  const arma::uword N_NODE,
+  N_BLK,
+  N_PRED,
+  N_NODE_BATCH;
+
+  const arma::mat x_t;         // N_PRED x N_NODE monadic design
+
+  const arma::cube mu_beta,    // N_PRED x N_BLK x N_STATE
+  var_beta,
+  beta_init;
+
+  const arma::uvec time_id_node,
+  n_nodes_time,                // nodes per period
+  n_nodes_batch,               // nodes sampled per period
+  node_est;                    // 1 = estimate memberships, 0 = keep fixed
+
+  const arma::field<arma::uvec> node_id_period;
+
+  arma::cube beta,
+  betaold,
+  alpha;                       // N_BLK x N_NODE x N_STATE
+
+  arma::mat alpha_term,        // N_STATE x N_TIME, enters the HMM update (computed over all nodes)
+  e_c_t;                       // N_BLK x N_NODE expected block counts
+
+  arma::uvec tot_nodes,        // dyad roles played by each node
+  node_in_batch,
+  node_batch;
+
+  arma::vec batch_weight;      // N_TIME, weight of a period's batch nodes relative to N_NODE / N_NODE_BATCH
+
+  std::vector<int> maskalpha;
+};
+
 
 class MMModel
 {
 public:
   MMModel(const arma::mat& z_t,
-          //const arma::mat& z_t_ho,
-          const arma::mat& x_t,
+          const Rcpp::List& x_t,
           const arma::vec& y,
-          //const arma::vec& y_ho,
+          const arma::vec& trials,
           const arma::uvec& time_id_dyad,
-          const arma::uvec& time_id_node,
-          const arma::uvec& nodes_per_period,
+          const Rcpp::List& time_id_node,
+          const Rcpp::List& nodes_per_period,
           const arma::umat& node_id_dyad,
-          //const arma::umat& node_id_dyad_ho,
-          const arma::field<arma::uvec>& node_id_period,
+          const Rcpp::List& node_id_period,
           const arma::mat& mu_b,
           const arma::mat& var_b,
-          const arma::cube& mu_beta,
-          const arma::cube& var_beta,
+          const Rcpp::List& mu_beta,
+          const Rcpp::List& var_beta,
           const arma::vec& mu_gamma,
           const arma::vec& var_gamma,
-          const arma::mat& pi_init,
-          arma::mat& kappa_init_t,
-          arma::mat& b_init_t,
-          arma::cube& beta_init_r,
-          arma::vec& gamma_init_r,
-          //double sparsity,
-          Rcpp::List& control
-  );
-  ~MMModel();
-  
-  
+          const Rcpp::List& pi_init,
+          const arma::mat& kappa_init_t,
+          const arma::mat& b_init_t,
+          const Rcpp::List& beta_init,
+          const arma::vec& gamma_init,
+          const Rcpp::List& control);
+
   void sampleDyads(arma::uword iter);
   void updatePhi();
   void updateKappa();
-  void optim_ours(bool);
-  double LL();
+  void optim_ours(bool alpha);
   double LB();
-  //double llho();
-  
-  
-  arma::mat getPostMM();
-  arma::vec getPostMM(arma::uword);
-  arma::mat getC();
-  arma::mat getPhi(bool);
-  arma::uvec getN();
-  arma::mat getWmn();
-  arma::mat getKappa();
-  arma::mat getB();
-  void getB(arma::mat&);
-  arma::vec getGamma();
-  void getGamma(arma::vec&);
-  arma::cube getBeta();
-  void getBeta(arma::cube&);
-  void convCheck(bool& conv,
-                 const arma::cube& beta_new,
-                 const arma::cube& beta_old,
-                 const arma::mat& b_new,  
-                 const arma::mat& b_old, 
-                 const arma::vec& gamma_new, 
-                 const arma::vec& gamma_old, 
-                 const double& tol);
-  
-  
-  
+  bool convCheck(const std::vector<arma::cube>& beta_old,
+                 const arma::mat& b_old,
+                 const arma::vec& gamma_old,
+                 double tol) const;
+
+  arma::uword nFamilies() const;
+  arma::mat getPostMM(arma::uword f) const;
+  arma::mat getC(arma::uword f) const;
+  const arma::uvec& getN(arma::uword f) const;
+  const arma::cube& getBeta(arma::uword f) const;
+  const arma::mat& getPhi(bool send) const;
+  const arma::mat& getB() const;
+  const arma::vec& getGamma() const;
+  const arma::mat& getKappa() const;
+  arma::mat getWmn() const;
+
 private:
-  
-  const arma::uword N_NODE,
-  N_DYAD,
-  N_BLK,
+
+  std::vector<Family> fam;
+
+  // Family of the sender (role 0) and of the receiver (role 1) of a dyad.
+  const arma::uword fam_of_role[2];
+
+  const bool symmetric,        // blockmodel shares B(h, g) and B(g, h)
+  opt_restart,                 // restart every M-step from the initial values
+  phi_shuffle;                 // randomize which end of a dyad is updated first
+
+  const arma::uword N_DYAD,
+  N_BLK_S,                     // blocks of the sender family
+  N_BLK_R,                     // blocks of the receiver family
   N_STATE,
   N_TIME,
-  N_MONAD_PRED,
   N_DYAD_PRED,
   N_B_PAR,
-  OPT_ITER,
-  N_NODE_BATCH,
-  N_THREAD;
-  //N_DYAD_HO;
-  
+  OPT_ITER;
+
   const double eta,
   forget_rate,
-  delay;//,
-  //sparsity;
-  
+  delay;
+
   const arma::vec var_gamma,
-  mu_gamma;
-  const arma::cube var_beta,
-  mu_beta;
-  
-  double fminAlpha,
-  fminTheta,
-  reweightFactor,
-  step_size;
-  
-  
-  int fncountAlpha,
-  fncountTheta,
-  grcountAlpha,
-  grcountTheta,
-  m_failAlpha,
-  m_failTheta;
-  
-  
-  bool verbose,
-  directed;
-  
-  const arma::vec y;// y_ho;
-  
-  const arma::uvec time_id_dyad,
-  time_id_node,
-  n_nodes_time,
-  n_nodes_batch,
-  node_est;
-  
-  arma::uvec tot_nodes,
-  node_in_batch,
-  dyad_in_batch,
-  node_batch;
-  
-  std::vector<int> maskalpha,
-  masktheta;
-  
-  arma::field<arma::uvec> node_id_period;
-  
-  arma::vec theta_par, thetaold,
-  e_wm,
-  alpha_gr, theta_gr,
-  gamma,
+  mu_gamma,
   gamma_init;
-  
-  const arma::umat node_id_dyad;// node_id_dyad_ho; //matrix (column major)
-  arma::umat par_ind;
-  
-  const arma::mat x_t, //matrix (column major)
-  z_t,
-  //z_t_ho,
+
+  double reweightFactor,
+  step_size;
+
+  const arma::vec y,
+  trials,
+  log_choose;                  // log binomial coefficient of each dyad
+
+  const arma::uvec time_id_dyad;
+
+  arma::uvec dyad_in_batch,
+  n_dyads_time;                // dyads per period
+
+  arma::vec dyad_weight;       // N_TIME, weight of a period's batch dyads relative to reweightFactor
+
+  std::vector<int> masktheta;
+
+  arma::vec theta_par,         // blockmodel parameters followed by gamma
+  thetaold,
+  e_wm,
+  gamma,
+  phi_log;                     // unnormalized log phi of the indicator being updated
+
+  const arma::umat node_id_dyad;
+  arma::umat par_ind;          // position of B(h, g) in theta_par
+
+  const arma::mat z_t,
   mu_b_t,
   var_b_t;
-  
+
   arma::mat kappa_t,
-  b_t,
-  alpha_term,
+  b_t,                         // N_BLK_R x N_BLK_S
   send_phi,
   rec_phi,
-  e_wmn_t,
-  e_c_t;
-  
-  arma::cube alpha, //3d array (column major)
-  theta,
-  beta, betaold,
-  beta_init;
-  
-  //std::vector< Array<double> > new_e_c_t; //For reduce op.
-  //arma::mat new_e_c_t;
-  
-  arma::cube::iterator beta_end;
-  arma::vec::iterator theta_par_end;
-  
-  
-  void computeAlpha(bool= false);
-  void computeTheta(bool = false);
-  double alphaLB(bool = false);
-  static double alphaLBW(int, double*, void*);
-  void alphaGr(int, double*);
-  static void alphaGrW(int, double*, double*, void*);
-  double thetaLB(bool = false, bool = false);
-  static double thetaLBW(int, double*, void*);
-  void thetaGr(int, double*);
-  static void thetaGrW(int, double*, double*, void*);
+  e_wmn_t;
 
-  void updatePhiInternal(arma::uword, arma::uword,
-                         double*,
-                         double* ,
-                         double*,
-                         arma::uword* );
-  
+  arma::cube theta;            // N_BLK_R x N_BLK_S x N_DYAD edge probabilities
+
+  // vmmin_ours() hands a single pointer to its callbacks; the monadic
+  // objective also needs to know which family is being optimized.
+  struct AlphaContext
+  {
+    MMModel* model;
+    arma::uword family;
+  };
+
+  static std::vector<Family> makeFamilies(const Rcpp::List& x_t,
+                                          const Rcpp::List& time_id_node,
+                                          const Rcpp::List& nodes_per_period,
+                                          const Rcpp::List& node_id_period,
+                                          const Rcpp::List& mu_beta,
+                                          const Rcpp::List& var_beta,
+                                          const Rcpp::List& beta_init,
+                                          const Rcpp::List& control);
+
+  void computeAlpha(arma::uword f, bool all = false);
+  void computeTheta(bool all = false);
+  double alphaLB(arma::uword f, bool all = false);
+  void alphaGr(arma::uword f, int N_PAR, double *gr);
+  arma::mat batchWeight(const Family& fm) const;
+  double thetaLB(bool entropy = false, bool all = false);
+  void thetaGr(int N_PAR, double *gr);
+  static double alphaLBW(int, double*, void*);
+  static void alphaGrW(int, double*, double*, void*);
+  static double thetaLBW(int, double*, void*);
+  static void thetaGrW(int, double*, double*, void*);
+  double hmmLB() const;
+
+  void updatePhiInternal(arma::uword dyad, arma::uword role);
 };
 
 #endif //MMMODEL_CLASS

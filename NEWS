@@ -1,3 +1,47 @@
+NetMix 0.3.0
+--------------------------------------
+New features
+
+- Add bipartite (two-mode) networks, static or dynamic, to mmsbm()
+  (bipartite = TRUE): senders and receivers have their own latent
+  groups, node-level predictors and coefficients
+- Add binomial ties (argument trialsID of mmsbm())
+- Add chooseK(), covMM(), covGroup(), coef_delta() and topmm()
+- Add argument type to vcov(): "sandwich" and "profile" covariance
+  matrices, for models estimated with svi = FALSE
+- Add arguments samples to predict(), family to head(), plot() and
+  covFX(), and nodelabel to plot(); add plot type "effectchange"
+- Add controls opt_restart, phi_shuffle, beta_init_ols, b_init_mm,
+  init_nstarts, init_svi, init_batch_size, init_vi_iter, init_conv_tol
+  and init_parallel
+- Allow a single latent group (n.blocks = 1)
+- Add data set elite_bipartite
+
+Changes
+
+- The new arguments bipartite and trialsID of mmsbm() come before
+  mmsbm.control: a list of controls passed by position must now be
+  named (mmsbm.control = )
+- Estimates, lower bounds and standard errors differ from those of
+  0.2.0.4: errors in the estimation algorithm were corrected, and the
+  computation of standard errors was revised
+- Take numeric and date time periods in increasing order of timeID
+- Priors given for some predictors only (mu_beta, var_beta, mu_gamma,
+  var_gamma) leave the default prior for the other predictors
+- Ignore, with a warning, elements of mmsbm.control that are not
+  control parameters
+- covFX() returns a list of seven elements instead of five
+- Change the arguments of the internal function mmsbm_fit()
+- Suggest ggraph, future, future.apply and parallelly; scales, methods
+  and poisbinom are no longer used
+
+Bug fixes
+
+- Fix forecasts, and predictions and simulations with new data, in
+  predict(), simulate() and gof()
+- Fix methods called on models that were fitted inside functions
+- Fix bugs in covFX(), head(), plot() and gof()
+
 NetMix 0.2.0.4
 --------------------------------------
 - Replace deprecated OpenMP '-' reduction operator

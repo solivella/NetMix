@@ -11,6 +11,10 @@ getZ <- function(pi_mat) {
     .Call(`_NetMix_getZ`, pi_mat)
 }
 
+.getZGroup <- function(pi_mat) {
+    .Call(`_NetMix_getZGroup`, pi_mat)
+}
+
 #' @rdname auxfuns
 alphaLBound <- function(par, tot_nodes, c_t, x_t, s_mat, t_id, var_beta, mu_beta) {
     .Call(`_NetMix_alphaLBound`, par, tot_nodes, c_t, x_t, s_mat, t_id, var_beta, mu_beta)
@@ -23,39 +27,54 @@ alphaGrad <- function(par, tot_nodes, c_t, x_t, s_mat, t_id, var_beta, mu_beta) 
 
 #' @name mmsbm_fit
 #' @title Fitter Function for dynamic MMSBM Model
-#' 
+#'
 #' @description This is the interface to the C++ fitter for the dynamic mixed-membership
-#' stochastic blockmodel for network regression.
-#' 
+#' stochastic blockmodel for network regression. Unipartite networks have a single family of nodes;
+#' bipartite networks have two (senders first, receivers second). Arguments described as
+#' "one per node family" are lists with one or two elements, accordingly.
+#'
 #' @param z_t Numeric matrix; transpose of dyadic design matrix.
-#' @param x_t Numeric matrix; transpose of monadic design matrix.
+#' @param x_t List of numeric matrices, one per node family; transposes of the monadic design matrices.
 #' @param y Numeric vector; vector of edge values. Must have same number of elements as \code{ncol(z_t)}.
+#' @param trials Numeric vector; number of binomial trials of each dyad. All ones for binary edges.
 #' @param time_id_dyad Integer vector; zero-based time-period identifier for each dyad.
-#' @param time_id_node Integer vector; zero-based time-period identifier for each node.
-#' @param nodes_per_period Integer vector; total number of unique nodes observed in each time period.
-#' @param node_id_dyad Integer matrix; zero-based sender and receiver identifier per dyad.
-#' @param node_id_period List of integer vectors; identifiers of the nodes observed in each time period.
-#' @param mu_b Numeric matrix; matrix of prior means for elements in blockmodel matrix.
-#' @param var_b Numeric matrix; matrix of prior variances for elements in blockmodel matrix.
-#' @param mu_beta Numeric array; prior means of monadic coefficients (predictors by blocks by HMM states).
-#' @param var_beta Numeric array; prior variances of monadic coefficients (predictors by blocks by HMM states).
+#' @param time_id_node List of integer vectors, one per node family; zero-based time-period identifier for each node.
+#' @param nodes_per_period List of integer vectors, one per node family; total number of unique nodes observed in each time period.
+#' @param node_id_dyad Integer matrix; zero-based sender and receiver identifier per dyad. The first column indexes
+#'        nodes of the sender family, and the second column nodes of the receiver family.
+#' @param node_id_period List, one element per node family; each element is a list of integer vectors with the
+#'        zero-based identifiers of the nodes observed in each time period.
+#' @param mu_b Numeric matrix; matrix of prior means for elements in blockmodel matrix. Receiver blocks along rows.
+#' @param var_b Numeric matrix; matrix of prior variances for elements in blockmodel matrix. Receiver blocks along rows.
+#' @param mu_beta List of numeric arrays, one per node family; prior means of monadic coefficients (predictors by blocks by HMM states).
+#' @param var_beta List of numeric arrays, one per node family; prior variances of monadic coefficients (predictors by blocks by HMM states).
 #' @param mu_gamma Numeric vector; prior means of dyadic coefficients.
 #' @param var_gamma Numeric vector; prior variances of dyadic coefficients.
-#' @param pi_init Numeric matrix; matrix of initial mixed-memberships. Nodes along columns.
+#' @param pi_init List of numeric matrices, one per node family; matrices of initial mixed-memberships. Nodes along columns.
 #' @param kappa_init_t Numeric matrix; matrix of initial marginal HMM state probabilities. Time-periods along columns.
-#' @param b_init_t Numeric matrix; square matrix of initial values of blockmodel.
-#' @param beta_init_r Numeric array; initial values of monadic coefficients (predictors by blocks by HMM states).
-#' @param gamma_init_r Numeric vector; vector of initial values of dyadic coefficients.
-#' @param control List; see the \code{mmsbm.control} argument of \code{\link{mmsbm}}.
-#' 
-#' @return Unclassed list with named components; see \code{Value} of \code{\link{mmsbm}}
+#' @param b_init_t Numeric matrix; initial values of blockmodel. Receiver blocks along rows.
+#' @param beta_init List of numeric arrays, one per node family; initial values of monadic coefficients (predictors by blocks by HMM states).
+#' @param gamma_init Numeric vector; vector of initial values of dyadic coefficients.
+#' @param control List; see the \code{mmsbm.control} argument of \code{\link{mmsbm}}. Elements \code{blocks},
+#'        \code{batch_size} and \code{node_est} hold one value per node family.
+#'
+#' @return Unclassed list with named components; see \code{Value} of \code{\link{mmsbm}}. Node-level components
+#'         (\code{MixedMembership}, \code{CountMatrix}, \code{TotNodes}, \code{MonadCoef}) are lists with one element per node family.
 #' @section Warning:
 #'          This function is for internal use only. End-users should always resort to \code{\link{mmsbm}}.
-#'          In particular, that interface post-processes the return value of this internal in important ways. 
-#'          
-#' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (adelinel@@princeton.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
+#'          In particular, that interface post-processes the return value of this internal in important ways.
+#'
+#' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
 #' @keywords internal
-mmsbm_fit <- function(z_t, x_t, y, time_id_dyad, time_id_node, nodes_per_period, node_id_dyad, node_id_period, mu_b, var_b, mu_beta, var_beta, mu_gamma, var_gamma, pi_init, kappa_init_t, b_init_t, beta_init_r, gamma_init_r, control) {
-    .Call(`_NetMix_mmsbm_fit`, z_t, x_t, y, time_id_dyad, time_id_node, nodes_per_period, node_id_dyad, node_id_period, mu_b, var_b, mu_beta, var_beta, mu_gamma, var_gamma, pi_init, kappa_init_t, b_init_t, beta_init_r, gamma_init_r, control)
+mmsbm_fit <- function(z_t, x_t, y, trials, time_id_dyad, time_id_node, nodes_per_period, node_id_dyad, node_id_period, mu_b, var_b, mu_beta, var_beta, mu_gamma, var_gamma, pi_init, kappa_init_t, b_init_t, beta_init, gamma_init, control) {
+    .Call(`_NetMix_mmsbm_fit`, z_t, x_t, y, trials, time_id_dyad, time_id_node, nodes_per_period, node_id_dyad, node_id_period, mu_b, var_b, mu_beta, var_beta, mu_gamma, var_gamma, pi_init, kappa_init_t, b_init_t, beta_init, gamma_init, control)
+}
+
+.estepSweeps <- function(send_phi, rec_phi, y, trials, lin_dyad, block, node_pos, alpha, kappa, node_est, tol, max_sweeps) {
+    .Call(`_NetMix_estepSweeps`, send_phi, rec_phi, y, trials, lin_dyad, block, node_pos, alpha, kappa, node_est, tol, max_sweeps)
+}
+
+.sandwichDyads <- function(send_phi, rec_phi, y, trials, lin_dyad, z_t, block, par_pos, node_pos, alpha, kappa, node_est, x_t) {
+    .Call(`_NetMix_sandwichDyads`, send_phi, rec_phi, y, trials, lin_dyad, z_t, block, par_pos, node_pos, alpha, kappa, node_est, x_t)
 }
 

@@ -3,23 +3,36 @@
 #' The function provides a variety of plotting options for a fitted \code{mmsbm} object.
 #'
 #' @param x An object of class \code{mmsbm}, a result of a call to \code{mmsbm}.
-#' @param type character string denoting the type of plot. The default, "\code{groups}," plots the estimated matrix of 
-#' group by group edge formation probabilities as a network plot, with nodes representing groups (sized proportional to relative membership) 
-#' and edge colors encoding probability of between-group ties. "\code{blockmodel}" plots the same information,
-#' but using a tile plot instead of a network plot.  "\code{membership}" plots average membership in
-#' each latent group by time period. "\code{effect}" provides a series of plots showing the estimated effect 
-#' of a shfit in monadic covariate values.
-#' @param FX with \code{type == "effect"}; a list resulting from a call to \code{covFX}.
-#' @param node with \code{type == "membership"}; a character string specifying the node for which group membership should be plotted.
-#' @param ... Currently ignored
+#' @param type character string denoting the type of plot. The default, "\code{groups}," plots the estimated matrix of
+#' group by group edge formation probabilities as a network plot, with nodes representing groups (sized proportional to relative membership)
+#' and edge colors encoding probability of between-group ties. For bipartite models, the groups of senders (labelled G1, G2, ...) are drawn 
+#' above those of receivers (H1, H2, ...).
+#' "\code{blockmodel}" plots the same information, but using a tile plot instead of a network plot; it is preceded by a plot of the observed
+#' network, with nodes sorted by the group they are most likely to instantiate. 
+#' "\code{membership}" plots average membership in each latent group by time period ("\code{membership_1}" and "\code{membership_2}" 
+#' are accepted as shorthand for the senders and the receivers of bipartite models). "\code{effect}" provides a series of plots
+#' showing the estimated effect of a shift in monadic covariate values. "\code{effectchange}" plots the average predicted probability of edge
+#' formation of each node before and after such a shift. "\code{hmm}" plots the estimated probability of each hidden Markov state by time period.
+#' @param FX with \code{type == "effect"} or \code{type == "effectchange"}; a list resulting from a call to \code{covFX}.
+#' @param node with \code{type == "membership"}; identifier(s) of the node(s) for which group membership should be plotted. Defaults to all nodes.
+#' @param family for bipartite models, with \code{type == "membership"}, \code{type == "effect"} or \code{type == "effectchange"}; integer indicating
+#' the family of nodes to be plotted: 1 (the default) for senders, 2 for receivers.
+#' @param nodelabel with \code{type == "effect"} or \code{type == "effectchange"}; optional vector of labels to be used in the node-level plot
+#' instead of the node identifiers, with one element per row of the monadic data (of family \code{family}) used to estimate the model, in the same order.
+#' @param ... With \code{type == "groups"}, optional \code{vertex.label} and \code{vertex.color}: vectors of labels and colors for the
+#' groups (for bipartite models, those of senders followed by those of receivers). Ignored otherwise.
 #'
-#' @return The requested plot object. 
-#' 
+#' @return For types \code{"membership"} and \code{"hmm"}, and for type \code{"groups"} of bipartite models, the requested plot as
+#' a \code{ggplot} object. Other types are drawn on the current graphics device, and return \code{NULL} invisibly.
+#'
+#' @details Types \code{"blockmodel"}, \code{"membership"} and \code{"hmm"} require package \code{ggplot2}; so does type \code{"groups"}
+#' for bipartite models, together with package \code{ggraph}.
+#'
 #' @method plot mmsbm
 #'
-#' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aaylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
-#' 
-#' @examples 
+#' @author Santiago Olivella (olivella@@unc.edu), Adeline Lo (aylo@@wisc.edu), Tyler Pratt (tyler.pratt@@yale.edu), Kosuke Imai (imai@@harvard.edu)
+#'
+#' @examples
 #' library(NetMix)
 #' ## Load datasets
 #' data("lazega_dyadic")
@@ -34,159 +47,323 @@
 #'                       data.monad = lazega_monadic,
 #'                       n.blocks = 2,
 #'                       mmsbm.control = list(seed = 123,
+#'                                            svi = FALSE,
 #'                                            conv_tol = 1e-2,
 #'                                            hessian = FALSE))
-#' 
+#'
 #' ## Plot blockmodel as network
 #' plot(lazega_mmsbm)
-#' 
+#'
+#' ## Bipartite network: donations from business elites (senders)
+#' ## to presidential campaigns (receivers)
+#' data("elite_bipartite")
+#' elite_mmsbm <- mmsbm(Donated ~ 1,
+#'                      senderID = "Elite",
+#'                      receiverID = "Campaign",
+#'                      data.dyad = elite_bipartite,
+#'                      bipartite = TRUE,
+#'                      n.blocks = c(2, 2),
+#'                      mmsbm.control = list(seed = 123,
+#'                                           hessian = FALSE))
+#'
+#' ## Groups of elites (above) and of campaigns (below), and average
+#' ## membership of campaigns in each of their groups
+#' ## (strictly require ggplot2 and ggraph)
+#' if(requireNamespace("ggplot2", quietly = TRUE)){
+#'   if(requireNamespace("ggraph", quietly = TRUE)){
+#'     plot(elite_mmsbm)
+#'   }
+#'   plot(elite_mmsbm, type = "membership", family = 2)
+#' }
+#'
 
-
-
-plot.mmsbm <- function(x, type="groups", FX=NULL, node=NULL, ...){ # network graph showing B-matrix
-  if(type %in% c("blockmodel", "membership", "hmm")){
-    if (!requireNamespace("ggplot2", quietly = TRUE)) {
-      stop("Package \"ggplot2\" needed to produce requested plot. Please install it.",
-           call. = FALSE)
-    }
+plot.mmsbm <- function(x, type="groups", FX=NULL, node=NULL, family=1, nodelabel=NULL, ...){
+  ## Names that earlier bipartite versions of the package gave to the membership plots
+  if(identical(type, "membership_1") || identical(type, "membership_2")){
+    family <- match(type, c("membership_1", "membership_2"))
+    type <- "membership"
   }
-  
-  if(type=="groups"){
+  type <- match.arg(type, c("groups", "blockmodel", "membership", "effect", "effectchange", "hmm"))
+  if((type %in% c("effect", "effectchange")) && !(is.list(FX) && (length(FX) >= 5L))){
+    stop("Plots of type \"", type, "\" need 'FX', the result of a call to covFX().")
+  }
+  switch(type,
+         groups = .plotGroups(x, ...),
+         blockmodel = .plotBlockmodel(x),
+         membership = .plotMembership(x, node, family),
+         effect = .plotEffect(x, FX, family, nodelabel),
+         effectchange = .plotEffectChange(x, FX, family, nodelabel),
+         hmm = .plotShares(x$Kappa, colnames(x$Kappa), "Kappa", "State", "HMM State"))
+}
+
+## Blockmodel as a network of groups: nodes are groups, sized by average membership in them,
+## and edges are colored by the probability of a tie between members of the groups they join.
+## Groups of a single family are drawn on a circle; those of two families, on two rows.
+.plotGroups <- function(x, vertex.label = NULL, vertex.color = NULL, ...){
+  fams <- seq_len(.nfam(x))
+  n_blocks <- vapply(fams, function(f)nrow(.fam(x, "MixedMembership", f)), 1L)
+  n_vertex <- sum(n_blocks)
+  membership <- unlist(lapply(fams, function(f)rowMeans(.fam(x, "MixedMembership", f)))) * 100
+  if(is.null(vertex.label)){
+    vertex.label <- paste0(rep(c("G", "H")[fams], n_blocks), sequence(n_blocks))
+  }
+  if(is.null(vertex.color)){
+    vertex.color <- if(length(fams) > 1L) "gray50" else "white"
+  }
+  if((length(vertex.label) != n_vertex) || !(length(vertex.color) %in% c(1L, n_vertex))){
+    stop("'vertex.label' and 'vertex.color' must have one element per group (", n_vertex, ").")
+  }
+  edge_prob <- plogis(x$BlockModel)
+
+  if(length(fams) == 1L){
     colRamp <- colorRamp(c("#DCDCDC","#808080","#000000"))
     g.mode <- ifelse(x$forms$directed, "directed", "undirected")
-    adj_mat <- x$BlockModel
-    dimnames(adj_mat) <- list(paste("G",1:nrow(adj_mat), sep=""),
-                              paste("G", 1:ncol(adj_mat), sep=""))
-    block.G <- igraph::graph.adjacency(plogis(adj_mat), mode=g.mode, weighted=TRUE)
-    e.weight <- (1/diff(range(igraph::E(block.G)$weight))) * (igraph::E(block.G)$weight - max(igraph::E(block.G)$weight)) + 1
+    block.G <- igraph::graph_from_adjacency_matrix(edge_prob, mode=g.mode, weighted=TRUE)
+    ## Edges are shaded by where their probability lies in the range of all of them (a single
+    ## group, or equal probabilities, have no range)
+    e.weight <- if(diff(range(igraph::E(block.G)$weight)) > 0){
+      (1/diff(range(igraph::E(block.G)$weight))) * (igraph::E(block.G)$weight - max(igraph::E(block.G)$weight)) + 1
+    } else {
+      rep(1, igraph::ecount(block.G))
+    }
     e.cols <- rgb(colRamp(e.weight), maxColorValue = 255)
     times.arg <- if(g.mode == "directed") {
-      x$n_blocks
+      n_blocks
     } else {
-      rev(seq_len(x$n_blocks))
+      rev(seq_len(n_blocks))
     }
-    v.size <- rowMeans(x$MixedMembership)*100 + 20
-    radian.rescale <- function(x, start=0, direction=1) {
-      c.rotate <- function(x) (x + start) %% (2 * pi) * direction
-      c.rotate(scales::rescale(x, c(0, 2 * pi), range(x)))
-    }
-    loop.rads <- radian.rescale(x=1:x$n_blocks, direction=-1, start=0)
+    ## Loops point away from the center of the circle
+    loop.rads <- -(((seq_len(n_blocks) - 1) / max(n_blocks - 1, 1) * (2 * pi)) %% (2 * pi))
     loop.rads <- rep(loop.rads, times = times.arg)
     igraph::plot.igraph(block.G, main = "",
                         edge.width=4, edge.color=e.cols,  edge.curved = x$forms$directed, edge.arrow.size = 0.65,
                         edge.loop.angle = loop.rads,
-                        vertex.size=v.size, vertex.color="white", vertex.frame.color="black",
-                        vertex.label.font=2, vertex.label.cex=1, vertex.label.color="black",
+                        vertex.size=membership + 20, vertex.color=vertex.color, vertex.frame.color="black",
+                        vertex.label=vertex.label, vertex.label.font=2, vertex.label.cex=1, vertex.label.color="black",
                         layout = igraph::layout_in_circle)
     .bar.legend(colRamp, range(igraph::E(block.G)$weight))
+    return(invisible(NULL))
   }
-  
-  if(type=="blockmodel"){
-    x$dyadic.data$Y <- x$Y
-    nodes <- unique(x$monadic.data$`(nid)`)
-    MMat <- sapply(nodes,function(y){
-      Dsub <- x$dyadic.data[x$dyadic.data$`(sid)`==y | x$dyadic.data$`(rid)`==y,]
-      return(sapply(nodes, function(y){sum(Dsub$Y[Dsub$`(sid)`==y | Dsub$`(rid)`==y])}))
-    })
-    diag(MMat) <- 0
-    clusters <- head(x, n=length(nodes))
-    csort <- sort(sapply(nodes, function(y){which.max(sapply(clusters, "[[", y))}))
-    corder <- unlist(sapply(1:x$n_blocks, function(z){sort(clusters[[z]][names(csort)[csort==z]], decreasing=T)}))
-    MMat <- MMat[names(corder), names(corder)]
-    plot(1, 1,
-         xlim = c(.5, length(nodes) + .5),
-         ylim = c(.5, length(nodes) + .5),
-         main = "",
-         xlab = "",
-         ylab = "",
-         type = "n", axes = FALSE)
-    polygon.color <- c("white", "black")
-    for (i in 1:length(nodes)) {
-      for (t in 1:length(nodes)) {
-        temp <- ifelse(MMat[i,t] > 0, 2, 1)
-        polygon(c(.5 + t - 1, .5 + t, .5 + t, .5 + t - 1),
-                length(nodes) - c(i-.5, i-.5, i+.5, i+.5),
-                density = NA,
-                border = polygon.color[temp],
-                col = polygon.color[temp]) 
-      } 
-    }
-    par(xpd=FALSE)
-    for(i in 1:x$n_blocks){
-      if(i < x$n_blocks){
-        abline(h=length(nodes)-length(which(csort %in% 1:i))-.5, col="red", lty=2, lwd=2)
-        abline(v=length(which(csort %in% 1:i))+.5, col="red", lty=2, lwd=2)
-      }
-    }
-    
-    v.size <- rowMeans(x$MixedMembership)
-    bm <- x$BlockModel
-    bm[upper.tri(bm)] <- NA
-    dm <- data.frame(Sender = rep(paste("Group", 1:nrow(bm)), times = x$n_blocks),
-                     Receiver = rep(paste("Group", 1:nrow(bm)), each = x$n_blocks),
-                     Val = plogis(c(bm)))
-    dm <- dm[complete.cases(dm),]
-    dm$Sender  <- factor(dm$Sender, levels=rev(paste("Group", 1:nrow(bm))))
-    p <- ggplot2::ggplot(ggplot2::aes_string(y = "Sender", x = "Receiver", fill="Val"), data = dm) +
-      ggplot2::ggtitle("Edge Formation Between Blocs") + 
-      ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5)) +
-      ggplot2::geom_tile(color = "white") + 
-      ggplot2::theme_bw() +
-      ggplot2::scale_size(guide='none') +
-      ggplot2::scale_fill_gradient2(low = "#FEE0D2", mid = "#FB6A4A", high = "#99000D",
-                                    midpoint = max(dm$Val)/2, limit = c(0,max(dm$Val)), name="Edge\nProbability")
-    print(p)
-  }
-  
-  if(type=="membership"){
-    ifelse(is.null(node), 
-           nr <- 1:nrow(x$monadic.data),
-           nr <- which(x$monadic.data$`(nid)`==node))
-    avgmems <- lapply(1:nrow(x$MixedMembership), function(y){
-      tapply(x$MixedMembership[y,nr], x$monadic.data[nr,"(tid)"], mean)})
-    avgmems <- as.data.frame(cbind(rep(unique(as.character(x$monadic.data[nr,"(tid)"])), nrow(x$MixedMembership)),unlist(avgmems),
-                                   rep(1:nrow(x$MixedMembership), each=length(unique(x$monadic.data[nr,"(tid)"])))))
-    colnames(avgmems) <- c("Time", "Avg.Membership", "Group")
-    avgmems$Group <- factor(avgmems$Group, levels=length(unique(avgmems$Group)):1)
-    if(!inherits(avgmems$Avg.Membership,"numeric")){avgmems$Avg.Membership <- as.numeric(as.character(avgmems$Avg.Membership))}
-    if(!inherits(avgmems$Time, "numeric")){avgmems$Time <- as.numeric(as.character(avgmems$Time))}
-    return(ggplot2::ggplot() + 
-             ggplot2::geom_area(ggplot2::aes_string(y = "Avg.Membership", x = "Time", fill="Group"), data = avgmems,
-                                stat="identity", position="stack") + 
-             ggplot2::guides(fill=ggplot2::guide_legend(title="Group")))
-  }
-  
-  if(type=="effect"){
-    stopifnot(is.list(FX))
-    cov <- strsplit(names(FX)[1], " ")[[1]][5]
-    ymax <- max(hist(FX[[5]])[["counts"]])
-    hist(FX[[5]], main=paste("Distribution of Marginal Effects:", strsplit(names(FX)[1], " ")[[1]][5]),
-         xlab=paste("Effect of", cov, "on Pr(Edge Formation)"))
-    
-    plot(unique(x$dyadic.data[,"(tid)"]), tapply(FX[[5]], x$dyadic.data[,"(tid)"], mean), type="o",
-         xlab="Time", ylab=paste("Effect of", cov, "on Pr(Edge Formation)"), main="Marginal Effect over Time")
-    
-    nodenames <- names(sort(table(x$monadic.data[,"(nid)"]), decreasing=TRUE))
-    nodes <- sort(FX[[3]])[names(sort(FX[[3]])) %in% nodenames]
-    plot(1, type="n", xlab="Node-Level Estimated Effect", ylab="", 
-         xlim=c(min(nodes), max(nodes) + 0.001),
-         ylim = c(0, length(nodes)), yaxt="n")
-    for(i in 1:length(nodes)){
-      points(nodes[i],i, pch=19)
-      text(nodes[i],i, names(nodes)[i], pos=4, cex=0.7)
-    }
-  }
-  
-  if(type=="hmm"){
-    hms <- as.data.frame(do.call(rbind, lapply(1:nrow(x$Kappa), function(x){
-      cbind(1:ncol(x$Kappa), x$Kappa[x,], x)
-    })))
-    colnames(hms) <- c("Time", "Kappa", "State")
-    hms$State <- as.factor(hms$State)
-    return(ggplot2::ggplot() + 
-             ggplot2::geom_area(ggplot2::aes_string(y = "Kappa", x = "Time", fill="State"), data = hms,
-                                stat="identity", position="stack") + 
-             ggplot2::guides(fill=ggplot2::guide_legend(title="HMM State")))
-  }
+
+  .needPackage(c("ggplot2", "ggraph"))
+  in_family <- rep(fams, n_blocks)
+  edges <- data.frame(from = c(row(edge_prob)), to = n_blocks[1] + c(col(edge_prob)), weight = c(edge_prob))
+  vertices <- data.frame(name = seq_len(n_vertex), label = vertex.label, membership = membership,
+                         stringsAsFactors = FALSE)
+  block.G <- igraph::graph_from_data_frame(edges, directed = FALSE, vertices = vertices)
+  ## Families on centered rows, senders above receivers, groups in order
+  x_pos <- sequence(n_blocks) - (n_blocks[in_family] + 1) / 2
+  y_pos <- max(fams) - in_family
+  ggraph::ggraph(block.G, layout = "manual", x = x_pos, y = y_pos) +
+    ggraph::geom_edge_link(.aesNames(colour = "weight"), linewidth = 1.5) +
+    ggraph::geom_node_point(.aesNames(size = "membership"), colour = vertex.color,
+                            show.legend = FALSE) +
+    ggraph::scale_edge_colour_gradient("Edge\nProbability",
+                                       low = "gray90", high = "black",
+                                       limits = c(0, 1),
+                                       guide = ggraph::guide_edge_colourbar()) +
+    ggplot2::scale_size_area(max_size = 15, guide = "none") +
+    ggraph::geom_node_text(.aesNames(label = "label"),
+                           fontface = "bold",
+                           size = 5,
+                           nudge_y = ifelse(y_pos > 0, 0.17, -0.17)) +
+    ggplot2::scale_x_continuous(expand = c(0, 0.5)) +
+    ggplot2::scale_y_continuous(expand = c(0, 0.3)) +
+    ggplot2::theme_void() +
+    ggplot2::theme(legend.justification = "center",
+                   legend.title = ggplot2::element_text(size = 12)) +
+    ggplot2::coord_cartesian(clip = "off")
 }
 
+## Observed network with nodes sorted by the group they most often instantiate, followed
+## by a tile plot of the probabilities of ties between groups
+.plotBlockmodel <- function(x){
+  .needPackage("ggplot2")
+  fams <- seq_len(.nfam(x))
+  sorted <- lapply(fams, function(f){
+    nodes <- as.character(unique(.famdata(x, f)[,"(nid)"]))
+    clusters <- head(x, n = length(nodes), family = f)
+    node.mems <- vapply(clusters, function(y)y[nodes], numeric(length(nodes)))
+    csort <- apply(node.mems, 1, which.max)
+    corder <- order(csort, -node.mems[cbind(seq_along(nodes), csort)])
+    breaks <- cumsum(tabulate(csort, ncol(node.mems)))
+    list(nodes = nodes[corder],
+         breaks = breaks[(breaks > 0) & (breaks < length(nodes))])
+  })
+  senders <- sorted[[1]]
+  receivers <- sorted[[.rfam(x)]]
+  MMat <- tapply(x$Y, list(factor(x$dyadic.data[,"(sid)"], levels = senders$nodes),
+                           factor(x$dyadic.data[,"(rid)"], levels = receivers$nodes)), sum)
+  MMat[is.na(MMat)] <- 0
+  ## In a single family of nodes, ties are shown regardless of their direction
+  if(length(fams) == 1L){
+    MMat <- MMat + t(MMat)
+    diag(MMat) <- 0
+  }
+  axis_lab <- if(length(fams) > 1L) paste("Family", c(1, .rfam(x)), "Nodes") else c("", "")
+  plot(1, 1,
+       xlim = c(.5, ncol(MMat) + .5),
+       ylim = c(.5, nrow(MMat) + .5),
+       main = "",
+       xlab = axis_lab[2],
+       ylab = axis_lab[1],
+       type = "n", axes = FALSE)
+  polygon.color <- c("white", "black")[1 + (MMat > 0)]
+  graphics::rect(col(MMat) - .5, nrow(MMat) - row(MMat) + .5,
+                 col(MMat) + .5, nrow(MMat) - row(MMat) + 1.5,
+                 border = polygon.color,
+                 col = polygon.color)
+  abline(h = nrow(MMat) - senders$breaks + .5,
+         v = receivers$breaks + .5,
+         col="red", lty=2, lwd=2, xpd = FALSE)
+
+  bm <- x$BlockModel
+  if(!x$forms$directed){
+    bm[upper.tri(bm)] <- NA
+  }
+  dm <- data.frame(Sender = rep(rownames(bm), times = ncol(bm)),
+                   Receiver = rep(colnames(bm), each = nrow(bm)),
+                   Val = plogis(c(bm)))
+  dm <- dm[complete.cases(dm),]
+  dm$Sender  <- factor(dm$Sender, levels=rev(rownames(bm)))
+  dm$Receiver  <- factor(dm$Receiver, levels=colnames(bm))
+  p <- ggplot2::ggplot(.aesNames(y = "Sender", x = "Receiver", fill="Val"), data = dm) +
+    ggplot2::ggtitle("Edge Formation Between Blocs") +
+    ggplot2::geom_tile(color = "white") +
+    ggplot2::theme_bw() +
+    ggplot2::scale_fill_gradient2(low = "#FEE0D2", mid = "#FB6A4A", high = "#99000D",
+                                  midpoint = max(dm$Val)/2, limits = c(0,max(dm$Val)), name="Edge\nProbability")
+  print(p)
+  invisible(NULL)
+}
+
+## Average membership in each latent group by time period, among the nodes of a family
+.plotMembership <- function(x, node, family){
+  monad <- .famdata(x, family)
+  MixedMembership <- .fam(x, "MixedMembership", family)
+  if(is.null(node)){
+    nr <- seq_len(nrow(monad))
+  } else {
+    nr <- which(monad[,"(nid)"] %in% node)
+    if(!length(nr)){
+      stop("No node identified as ", paste(node, collapse = ", "), " in the monadic data of the model.")
+    }
+  }
+  avgmems <- lapply(1:nrow(MixedMembership), function(y){
+    tapply(MixedMembership[y,nr], monad[nr,"(tid)"], mean)})
+  .plotShares(do.call(rbind, avgmems), colnames(x$Kappa), "Avg.Membership", "Group", "Group")
+}
+
+## Stacked plot of shares over time. `shares` has one row per category and one column per
+## time period, named after it; `periods` are the time periods of the model, in order;
+## `value` and `category` name the shares and their categories in the plot
+.plotShares <- function(shares, periods, value, category, legend){
+  .needPackage("ggplot2")
+  time <- .timeAxis(colnames(shares), periods)
+  dat <- data.frame(rep(time$at, nrow(shares)),
+                    c(t(shares)),
+                    factor(rep(1:nrow(shares), each = ncol(shares)), levels = nrow(shares):1))
+  colnames(dat) <- c("Time", value, category)
+  ## An area needs at least two periods
+  geom <- if(ncol(shares) > 1L) ggplot2::geom_area else ggplot2::geom_bar
+  p <- ggplot2::ggplot() +
+    geom(.aesNames(y = value, x = "Time", fill = category), data = dat,
+         stat="identity", position="stack") +
+    ggplot2::guides(fill=ggplot2::guide_legend(title=legend))
+  ## Default axis breaks are of no use for a single period, or for periods that are not numbers
+  if(!time$is_number || (ncol(shares) == 1L)){
+    p <- p + ggplot2::scale_x_continuous(breaks = time$at, labels = time$labels)
+  }
+  return(p)
+}
+
+## Positions along an axis of the time periods in `labels`: their values if they are
+## numbers, their order among the time periods of the model otherwise
+.timeAxis <- function(labels, periods){
+  at <- suppressWarnings(as.numeric(labels))
+  is_number <- !anyNA(at)
+  list(at = if(is_number) at else match(labels, periods),
+       labels = labels,
+       is_number = is_number)
+}
+
+## Effects of a shift in a monadic covariate, as computed by covFX(): their distribution
+## over dyads, their average by time period, and their average by node
+.plotEffect <- function(x, FX, family, nodelabel){
+  ## Stops, before anything is drawn, if `FX` is not for the nodes of this family
+  nodes <- .nodeEffects(x, FX, family)
+  cov <- strsplit(names(FX)[1], " ")[[1]][5]
+  hist(FX[[5]], main=paste("Distribution of Marginal Effects:", cov),
+       xlab=paste("Effect of", cov, "on Pr(Edge Formation)"))
+
+  time <- .timeAxis(names(FX[[2]]), colnames(x$Kappa))
+  in_time <- order(time$at)
+  plot(time$at[in_time], FX[[2]][in_time], type="o",
+       xlab="Time", ylab=paste("Effect of", cov, "on Pr(Edge Formation)"), main="Marginal Effect over Time",
+       xaxt = if(time$is_number) "s" else "n")
+  if(!time$is_number){
+    axis(1, at = time$at, labels = time$labels)
+  }
+
+  nodes_labels <- .nodeLabels(x, names(nodes), family, nodelabel)
+  plot(1, type="n", xlab="Node-Level Estimated Effect", ylab="",
+       xlim=c(min(nodes), max(nodes) + 0.001),
+       ylim = c(0, length(nodes)), yaxt="n")
+  for(i in seq_along(nodes)){
+    points(nodes[i],i, pch=19)
+    text(nodes[i],i, nodes_labels[i], pos=4, cex=0.7)
+  }
+  invisible(NULL)
+}
+
+## Average predicted probability of edge formation of each node before (gray) and after
+## (black) a shift in a monadic covariate, with nodes sorted by the effect of the shift.
+.plotEffectChange <- function(x, FX, family, nodelabel){
+  nodes <- names(.nodeEffects(x, FX, family))
+  predicted <- FX[c("Node Orig Avg Predicted", "Node New Avg Predicted")]
+  if(any(vapply(predicted, function(p)is.null(p) || !all(nodes %in% names(p)), TRUE))){
+    stop("'FX' must hold the average predicted probabilities of every node before and after the shift, ",
+         "as returned by covFX() (elements \"Node Orig Avg Predicted\" and \"Node New Avg Predicted\").")
+  }
+  orig_nodes <- predicted[[1]][nodes]
+  predicted_nodes <- predicted[[2]][nodes]
+  plot(1, type="n", xlab="Node-Level Avg. Predicted Pr(Edge Formation)", ylab="",
+       xlim=c(min(c(predicted_nodes,orig_nodes)), max(c(predicted_nodes,orig_nodes)) + 0.001),
+       ylim = c(0, length(nodes)), yaxt="n")
+  graphics::segments(orig_nodes, seq_along(nodes), predicted_nodes, seq_along(nodes), lty="dashed", col="gray")
+  points(orig_nodes, seq_along(nodes), pch=19, col="gray")
+  points(predicted_nodes, seq_along(nodes), pch=19)
+  text(pmax(predicted_nodes, orig_nodes), seq_along(nodes),
+       .nodeLabels(x, nodes, family, nodelabel), pos=4, cex=0.5)
+  legend("top", legend = c("Original", "Shifted"), pch = 19, col = c("gray", "black"), bty = "n",
+         horiz = TRUE, inset = c(0, -0.1), xpd = TRUE)
+  invisible(NULL)
+}
+
+## Node-level effects in `FX`, the result of covFX(), for the nodes of a family; sorted
+.nodeEffects <- function(x, FX, family){
+  nodes <- sort(FX[[3]])
+  nodes <- nodes[names(nodes) %in% .famdata(x, family)[,"(nid)"]]
+  ## covFX() records the family in the name of the node-level effects of bipartite models
+  fx_family <- suppressWarnings(as.integer(sub("^.*\\(Family ([0-9]+)\\)$", "\\1", names(FX)[3])))
+  if(!is.na(fx_family) && (fx_family != family)){
+    stop("'FX' holds the effects of a covariate of the nodes of family ", fx_family, ": use family = ", fx_family, ".")
+  }
+  if(length(nodes) == 0L){
+    stop("None of the nodes with effects in 'FX' is in the monadic data of the model.")
+  }
+  nodes
+}
+
+## Labels of the nodes of a family identified by `ids`: the identifiers, unless `nodelabel`
+## has a label for each row of the monadic data of the family
+.nodeLabels <- function(x, ids, family, nodelabel){
+  if(is.null(nodelabel)){
+    return(ids)
+  }
+  nid <- .famdata(x, family)[,"(nid)"]
+  if(length(nodelabel) != length(nid)){
+    stop("'nodelabel' must have one element per row of the monadic data of the model (", length(nid), ").")
+  }
+  nodelabel[match(ids, nid)]
+}
